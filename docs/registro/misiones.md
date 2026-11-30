@@ -2,9 +2,13 @@
 
 [Volver al índice](README.md)
 
-## Objetivo (propuesta, por confirmar)
+## Objetivo (confirmado por Nicolas)
 
-Convertir los objetivos grandes en pasos concretos y ordenarlos por impacto, para que siempre esté claro qué mueve de verdad un objetivo y qué se puede posponer o eliminar.
+Las misiones son las acciones pequeñas que cumplen los proyectos grandes y construyen los reinos.
+
+- **Para qué existe:** convertir cada proyecto grande (un reino) en pasos concretos que se puedan hacer hoy, ordenados por impacto, para que siempre esté claro qué mueve de verdad el proyecto y qué se puede posponer o eliminar.
+- **Cómo encaja:** cada misión de un reino es una construcción; al completarla, se levanta en el mapa. Las 3 de hoy salen de aquí y se hacen con Deep Work.
+- **Señal de que cumple:** ninguna misión es tan grande que no sepas por dónde empezar, y las que hay acercan algún reino.
 
 ## Hecho (publicado, hasta la V3.5)
 

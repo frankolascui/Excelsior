@@ -2,9 +2,13 @@
 
 [Volver al índice](README.md)
 
-## Objetivo (propuesta, por confirmar)
+## Objetivo (Nicolas: «más o menos bien», ampliado)
 
-Ver el progreso a largo plazo (nivel, atributos y avatar) y las metas que lo guían. Se mira poco, pero cuando se mira debe dejar claro hacia dónde vas.
+Ver el progreso a largo plazo (nivel, atributos y avatar) y las metas que lo guían.
+
+- **Para qué existe:** recordar en quién te estás convirtiendo, no solo qué hiciste hoy.
+- **Cómo encaja:** todo lo de las demás áreas acaba aquí como XP, atributos y logros. Los objetivos a 3 meses y los rituales marcan la dirección.
+- **Señal de que cumple:** se mira poco, pero cuando se mira deja claro hacia dónde vas y qué te falta.
 
 ## Hecho (publicado, hasta la V3.5)
 

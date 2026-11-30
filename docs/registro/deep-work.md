@@ -4,9 +4,13 @@
 
 Deep Work tiene dos pestañas: **Foco** (el temporizador) y **Academy** (estudio: apuntes, tarjetas y exámenes). Academy era una web aparte y entró en la app con la V3.0; la web antigua de Academy está cerrada.
 
-## Objetivo (propuesta, por confirmar)
+## Objetivo (Nicolas: «más o menos bien», ampliado)
 
 Medir y proteger el tiempo de foco real, incluido el estudio, para que cada minuto de trabajo profundo cuente y se vea cuánto rinde de verdad.
+
+- **Para qué existe:** las misiones se hacen aquí. Es donde el plan se convierte en horas reales de trabajo.
+- **Cómo encaja:** una sesión puede ir unida a una misión (y por tanto a un reino) o ser libre. Academy es la parte de estudio: repasar, hacer simulacros y preparar exámenes también es Deep Work.
+- **Señal de que cumple:** sabes cuántas horas de foco real haces y cuántas son productivas, no solo cuánto tiempo estuviste sentado.
 
 ## Hecho: Foco (publicado, hasta la V3.5)
 

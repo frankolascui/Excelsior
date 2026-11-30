@@ -2,9 +2,13 @@
 
 [Volver al índice](README.md)
 
-## Objetivo (propuesta, por confirmar)
+## Objetivo (Nicolas: «más o menos bien», ampliado)
 
-Sostener pocos hábitos a la vez (lo ideal, entre 4 y 7) hasta que salgan solos, retirarlos y pasar al siguiente. La racha y la regla de no fallar dos días seguidos importan más que la cantidad.
+Sostener pocos hábitos a la vez (lo ideal, entre 4 y 7) hasta que salgan solos, retirarlos y pasar al siguiente.
+
+- **Para qué existe:** los proyectos avanzan con misiones, pero la base diaria (dormir, entrenar, estudiar, foco) se sostiene con hábitos.
+- **Cómo encaja:** varios se marcan solos desde otras áreas (la noche en Salud, Estudiar en Academy, el foco en Deep Work). La escalera y la sobrecarga progresiva hacen que crezcan poco a poco.
+- **Señal de que cumple:** la racha y la regla de no fallar dos días seguidos importan más que la cantidad de hábitos.
 
 ## Hecho (publicado, hasta la V3.5)
 

@@ -4,9 +4,13 @@
 
 Necesita cuenta (con invitado no funciona). No pide nivel mínimo. Llegó con la V2.0.
 
-## Objetivo (propuesta, por confirmar)
+## Objetivo (Nicolas: «más o menos bien», ampliado)
 
 Rendir cuentas y compararse de forma sana con gente cercana: ver cómo van tus amigos y que ellos vean cómo vas tú.
+
+- **Para qué existe:** cumplir delante de alguien ayuda a cumplir.
+- **Cómo encaja:** es la base de Gremios (solo se invita a amigos) y de los grupos de estudio de Academy. El ranking es solo entre amigos.
+- **Señal de que cumple:** tus amigos te empujan a no bajar el ritmo, sin que la app se convierta en una red social.
 
 ## Hecho (publicado, hasta la V3.5)
 

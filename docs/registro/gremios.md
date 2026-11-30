@@ -4,9 +4,13 @@
 
 Necesita cuenta. Se entra por invitación desde el nivel 5 y se funda un gremio desde el nivel 10. Llegó con la V2.0.
 
-## Objetivo (propuesta, por confirmar)
+## Objetivo (Nicolas: «más o menos bien», ampliado)
 
 Cumplir por el grupo: retos en equipo con amigos donde fallar tú se nota en los demás.
+
+- **Para qué existe:** lleva la rendición de cuentas de Amigos un paso más allá, con una meta común y plazo.
+- **Cómo encaja:** los aportes salen de lo que ya haces (foco, hábitos, XP). El tope por persona obliga a que aporten todos.
+- **Señal de que cumple:** el gremio gana encargos sin que lo haga uno solo.
 
 ## Hecho (publicado, hasta la V3.5)
 

@@ -4,9 +4,13 @@
 
 Se desbloquea en el nivel 5. Tiene los bosses y la tienda de recompensas.
 
-## Objetivo (propuesta, por confirmar)
+## Objetivo (Nicolas: «más o menos bien», ampliado)
 
 Dar retos con plazo que empujen a mantener el ritmo unos días seguidos, y convertir lo ganado en premios reales que tú eliges.
+
+- **Para qué existe:** los reinos son a largo plazo; la Arena da tensión a corto plazo (un boss con 7 a 14 días de vida).
+- **Cómo encaja:** el daño sale de lo que ya haces (XP, foco, hábitos, un atributo). No pide trabajo aparte. Las monedas de bosses, reinos y salud se gastan en la tienda.
+- **Señal de que cumple:** el boss te hace hacer un poco más esa semana, y los premios que compras los disfrutas sin culpa.
 
 ## Hecho: bosses (publicado, hasta la V3.5)
 

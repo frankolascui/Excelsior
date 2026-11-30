@@ -4,9 +4,14 @@
 
 Se desbloquea en el nivel 3. Un reino es un área grande (por ejemplo, Programación) y sus ciudades son proyectos concretos. El Reino de la Salud es un reino especial que se construye con el sueño y los entrenos; era la web aparte Excelsior Health y entró en la app con la V3.0.
 
-## Objetivo (propuesta, por confirmar)
+## Objetivo (confirmado por Nicolas)
 
-Ver los proyectos grandes y la salud crecer como algo construido, para que el progreso a largo plazo se note y dé ganas de seguir.
+Los reinos son la parte grande: los proyectos grandes de tu vida. Engloban a las misiones, que son las acciones pequeñas con las que se construyen.
+
+- **Para qué existe:** ver los proyectos grandes crecer como algo construido, para que el progreso a largo plazo se note y dé ganas de seguir.
+- **Salud:** el Reino de la Salud está aquí porque la salud es el proyecto más grande de la vida. Se construye durmiendo y entrenando con constancia.
+- **Cómo encaja:** reino (área grande) → ciudades (proyectos concretos) → construcciones (misiones). Cada misión completada levanta un edificio.
+- **Señal de que cumple:** cada proyecto importante tiene su reino y se ve cuánto ha crecido y si lleva tiempo parado.
 
 ## Hecho: reinos de proyectos (publicado, hasta la V3.5)
 

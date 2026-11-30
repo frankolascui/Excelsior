@@ -8,7 +8,7 @@ Actualizado: 30 de noviembre de 2026.
 
 - **Publicado**: está en la web (excelsiorapp.netlify.app). La última versión publicada es la **V3.5 «Reinos y desafío»** (23 de noviembre de 2026).
 - **En la vista previa**: está hecho y se puede probar en GitHub Pages (frankolascui.github.io/Excelsior), pero aún no está publicado en la web.
-- **Objetivo (propuesta)**: lo he propuesto a partir de lo que Nicolas ha dicho del proyecto. Falta que Nicolas lo confirme o lo cambie.
+- **Objetivo**: para qué existe el área, cómo encaja con las demás y cómo se nota que cumple. Reinos y Misiones los definió Nicolas el 30 de noviembre; el resto los dio por buenos y están ampliados.
 - **Por aclarar**: cosas que no he podido confirmar en el código o que dependen de una decisión pendiente.
 - **Lo que queda por hacer**: se rellena en el siguiente paso del registro.
 
@@ -18,13 +18,15 @@ Excelsior RPG organiza lo que hay que hacer. Debe usarse lo mínimo posible para
 
 ## Áreas
 
-| Área | Objetivo (propuesta) | Archivo |
+Cómo se unen: **Reinos** (proyectos grandes) → **Misiones** (acciones pequeñas) → **Hoy** (qué hago ahora) → **Deep Work** (hacerlo). **Hábitos** sostienen la base diaria, **Arena** da retos cortos, **Amigos** y **Gremios** dan rendición de cuentas y **Personaje** muestra el progreso a largo plazo.
+
+| Área | Objetivo | Archivo |
 |---|---|---|
-| Hoy | Saber en segundos qué hacer ahora y marcarlo con pocos toques. | [hoy.md](hoy.md) |
-| Misiones | Partir los objetivos en pasos concretos, ordenados por impacto. | [misiones.md](misiones.md) |
+| Hoy | Saber en segundos qué hacer ahora, y revisar el día y la semana. | [hoy.md](hoy.md) |
+| Reinos | Los proyectos grandes de la vida, la salud el primero; engloban las misiones (confirmado). | [reinos.md](reinos.md) |
+| Misiones | Las acciones pequeñas que cumplen los proyectos y construyen los reinos (confirmado). | [misiones.md](misiones.md) |
 | Hábitos | Sostener pocos hábitos hasta automatizarlos y pasar al siguiente. | [habitos.md](habitos.md) |
 | Deep Work | Medir y proteger el tiempo de foco real, también el de estudio. | [deep-work.md](deep-work.md) |
-| Reinos | Ver los proyectos grandes y la salud crecer como algo construido. | [reinos.md](reinos.md) |
 | Arena | Retos con plazo que mantienen el ritmo, y premios reales. | [arena.md](arena.md) |
 | Amigos | Rendir cuentas y compararse sano con gente cercana. | [amigos.md](amigos.md) |
 | Gremios | Cumplir por el grupo en retos de equipo con amigos. | [gremios.md](gremios.md) |
