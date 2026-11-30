@@ -1799,3 +1799,8 @@ svg .node-icon { color: var(--fg); }
 .realm-iso-scroll::-webkit-scrollbar { display: none; }
 .realm-iso-inner { position: relative; }
 .realm-iso .c-ghost { display: none; } /* en el mapa del reino no se enseña la próxima pieza del castillo */
+
+/* Pestañas Foco / Academy de Deep Work. Van aquí y no en academy.css porque esa hoja solo se carga al abrir
+   Academy: antes los botones saltaban de sitio la primera vez que se pulsaba uno u otro. */
+.deep-tabs-row { max-width: 960px; margin: 0 auto 14px; display: flex; justify-content: center; }
+.deep-tabs-row .deep-tabs { flex: none; }

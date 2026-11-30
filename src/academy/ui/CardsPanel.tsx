@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { createCards, deleteCard, listCards, updateCard, type NewCard } from '../study/api';
+import { createCards, deleteCard, deleteTopicCards, listCards, updateCard, type NewCard } from '../study/api';
 
 type NewRow = NewCard & { note_key?: string | null };
 import { routeToHash } from '../study/logic';
@@ -94,6 +94,11 @@ export function CardsPanel({ subjectId, topicId, onTopicsChanged, access = 'owne
           >
             <Icon name="play" /> Repasar
           </a>
+          {cards.length > 0 && <Menu label="Más opciones de las tarjetas" items={[
+            { icon: 'trash', label: 'Borrar todas las tarjetas', danger: true, onSelect: async () => {
+              if (await askConfirm({ title: `¿Borrar las ${cards.length} tarjetas de este tema?`, message: 'Se borran todas, con su historial de repasos. No se puede deshacer.', confirmLabel: 'Borrar todas', danger: true })) act(() => deleteTopicCards(topicId), sfx.remove);
+            } },
+          ]} />}
         </div>}
       </div>
       {importing && (

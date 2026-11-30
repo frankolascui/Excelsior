@@ -176,6 +176,10 @@ export async function updateCard(id: string, patch: Partial<Omit<CardRow, 'id' |
 export async function deleteCard(id: string) {
   check(await sb().from('study_cards').delete().eq('id', id));
 }
+/** Borra todas TUS tarjetas de un tema (con su historial de repasos). */
+export async function deleteTopicCards(topicId: string) {
+  check(await sb().from('study_cards').delete().eq('topic_id', topicId).eq('user_id', me()));
+}
 
 /** Medianoche de hoy en tu hora local: el «día» de estudio empieza ahí. */
 export function startOfToday(now = new Date()): Date {
