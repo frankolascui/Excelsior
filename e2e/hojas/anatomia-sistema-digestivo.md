@@ -21,6 +21,24 @@
 
 ![Lámina del estómago (foto de prueba)](estomago.png)
 
+## 2. El recorrido del bolo
+
+```pizarra
+boca = caja(0, 0, 4, 1.6, "Boca")
+eso = caja(0, 3, 4, 1.6, "Esófago")
+flecha(boca, eso, "deglución")
+---
+est = elipse(-0.5, 6, 5, 2.4, "Estómago") color=rojo relleno
+flecha(eso, est)
+jugo = texto(8.5, 7.2, "ácido + pepsina")
+flecha(7, 7.2, 4.6, 7.2) color=naranja discontinua
+---
+int = caja(0, 10, 4, 1.6, "Intestino\ndelgado") color=dorado
+flecha(est, int, "quimo")
+abs = rombo(7, 9.7, 4, 2.2, "¿Absorbe?") color=azul
+flecha(int, abs)
+```
+
 **Compruébalo**
 1. ¿Qué órgano une la boca con el estómago?
 

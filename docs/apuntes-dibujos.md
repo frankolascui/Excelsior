@@ -1,11 +1,70 @@
 # Apuntes de Academy · Dibujos e imágenes
 
-La hoja sigue siendo un `.md`. Hay dos formas de meter dibujos:
+La hoja sigue siendo un `.md`. Según la asignatura, el dibujo se mete de una forma u otra:
 
-1. **Dibujos SVG escritos dentro del `.md`** (bloques ```` ```svg ````). Lo mejor para Mates, Anatomía y Dibujo Técnico: el dibujo va en el mismo archivo.
-2. **Imágenes guardadas en la app** (`![pie](estomago.png)`). Para fotos, láminas o capturas.
+| Asignatura | Cómo | Por qué |
+|---|---|---|
+| **Mates y Dibujo Técnico** | Bloque ```` ```geometria ```` | La app dibuja la figura exacta (JSXGraph) a partir de pasos escritos. Nada de dibujar a mano. |
+| **Esquemas y procesos** (Biología, Historia…) | Bloque ```` ```pizarra ```` | Cajas, círculos y flechas con trazo a mano alzada (rough.js), como una pizarra. |
+| **Anatomía** | Lámina real como imagen: `![pie](lamina.png)` | Un dibujo hecho a mano nunca llega a una lámina de verdad. Se importa la lámina. |
+| Casos raros | Bloque ```` ```svg ```` | Sigue funcionando, pero ya no es la forma recomendada. |
 
-Toca cualquier dibujo o imagen para verlo a pantalla completa con zoom.
+Toca «Ampliar» o cualquier imagen para verla a pantalla completa con zoom.
+
+## 0. Bloques ```geometria (`study/geometry.ts` + `ui/Geometry.tsx`)
+
+Cada línea es una orden. La app solo **lee** las órdenes (no ejecuta nada de la hoja) y se las pasa a JSXGraph, que calcula cortes, perpendiculares, etc. con exactitud.
+
+```geometria
+A = punto(0, 0)
+B = punto(6, 0)
+s = segmento(A, B)
+---
+c1 = circulo(A, B) discontinua color=azul     // centro A, pasa por B
+c2 = circulo(B, A) discontinua color=verde
+---
+P = interseccion(c1, c2, 0)
+Q = interseccion(c1, c2, 1)
+m = recta(P, Q) color=rojo nombre="Mediatriz"
+```
+
+- `---` empieza un **paso nuevo**: la figura sale con ◀ Paso 1/3 ▶ para ver la construcción poco a poco.
+- Órdenes: `punto, segmento, recta, semirrecta, vector, circulo, arco, semicircunferencia, poligono, medio, mediatriz, perpendicular, paralela, bisectriz, interseccion, angulo, tangente, circunscrita, inscrita, texto, funcion`.
+- Opciones detrás: `color=rojo` (o `#rrggbb`), `discontinua`, `grosor=3`, `nombre="…"`, `oculto`.
+- Líneas sueltas: `claro` (fondo blanco), `ejes`, `cuadricula`.
+- `funcion("x^2/2 - 2", -4, 4)`: en la fórmula solo valen `x`, números, `+ - * / ^` y `sin cos tan sqrt exp log abs pi e`. Así no se puede colar código.
+- Si una línea está mal, se ve el texto y debajo «Dibujo con error. Línea 5: …».
+
+## 0 bis. Bloques ```pizarra (`study/sketch.ts` + `ui/Sketch.tsx`)
+
+Para esquemas: cajas, círculos, rombos, flechas y textos con trazo a mano. Las medidas van en **cuadros**: `x` hacia la derecha, `y` hacia **abajo** (como se lee una hoja).
+
+```pizarra
+boca = caja(0, 0, 4, 1.6, "Boca")
+eso  = caja(0, 3, 4, 1.6, "Esófago")
+flecha(boca, eso, "deglución")
+---
+est = elipse(-0.5, 6, 5, 2.4, "Estómago") color=rojo relleno
+flecha(eso, est)
+texto(8.5, 7.2, "ácido + pepsina")
+```
+
+- Figuras: `caja(x, y, ancho, alto, "texto")`, `elipse(…)` y `rombo(…)` igual, `circulo(x centro, y centro, radio, "texto")`.
+- Uniones: `flecha(a, b, "texto")` o `linea(a, b)` entre figuras (salen del borde, no del centro), o con números: `flecha(x1, y1, x2, y2)`.
+- Sueltos: `texto(x, y, "texto")`, `trazo(x1, y1, x2, y2, x3, y3…)`.
+- `\n` dentro del texto parte la línea. `---` = paso nuevo. `claro` = papel blanco en vez de pizarra oscura.
+- Opciones: `color=…`, `relleno` (rayado), `relleno=solido`, `discontinua`, `grosor=…`.
+- El trazo sale siempre igual (semilla fija): no «tiembla» al pasar de paso.
+- La letra a mano es Caveat (Google Fonts, como el resto de letras de la app). Sin conexión se usa la cursiva del sistema.
+
+## 0 ter. Láminas reales de Anatomía
+
+Las láminas se importan como imagen junto al `.md` (ver punto 2). Fuentes libres:
+
+- **Servier Medical Art** (smart.servier.com): licencia CC BY 4.0. Hay que citarla en el pie: `![Estómago (Servier Medical Art, CC BY 4.0)](estomago.png)`.
+- **Wikimedia Commons**: cada archivo dice su licencia (muchas son de dominio público o CC BY-SA). Copiar el autor en el pie.
+
+Para estudiar los nombres de una lámina, lo práctico es usar una lámina **sin rótulos** y escribir los nombres en un «Compruébalo».
 
 ## 1. Bloques ```svg (`study/svg.ts` → `cleanSvg`)
 

@@ -202,6 +202,8 @@ export function PageView({ subjectId, topicId, pageId, edit: wantEdit }: Props) 
             <p className="small mono">## Apartado · ### Subapartado · ## Apartado ★ (de examen) · **negrita** · ==subrayado== · - lista · 1. lista · | tabla | · $x^2$ · $$fórmula$$</p>
             <p className="small mono">&gt; recuadro · {(Object.keys(CALLOUTS) as CalloutKind[]).map((k) => `> [!${CALLOUTS[k].mark}] ${CALLOUTS[k].title.replace(/ \(.*/, '')}`).join(' · ')}</p>
             <p className="small mono">```(sin lenguaje) esquema con flechas ``` · ```mermaid diagrama ``` · **Compruébalo** + 1. pregunta … y al final ## Soluciones con 1. respuesta</p>
+            <p className="small mono">```geometria  A = punto(0,0) · s = segmento(A,B) · c = circulo(A,B) · m = mediatriz(A,B) · funcion("x^2") · ejes · cuadricula · --- = paso ```</p>
+            <p className="small mono">```pizarra  a = caja(x,y,ancho,alto,"Texto") · circulo(x,y,r,"T") · elipse · rombo · flecha(a,b,"T") · texto(x,y,"T") · relleno · color=rojo · --- = paso ```</p>
             <p className="small mono">```svg dibujo ``` (class="claro" = fondo blanco · class="etiqueta" = nombre que se tapa · &lt;g class="paso"&gt; = paso a paso) · ![pie de foto](foto.png): pega o arrastra la imagen aquí</p>
           </details>
           <div className="editor">

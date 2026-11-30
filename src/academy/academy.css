@@ -841,3 +841,14 @@
 .acad-zoom .geo-board.claro { background: #fff; }
 .acad .geo-board svg, .acad-zoom .geo-board svg { font-family: inherit; }
 .acad .geo-board text, .acad-zoom .geo-board text { font-family: 'Alegreya Sans', system-ui, sans-serif; }
+
+/* Pizarra a mano (```pizarra, rough.js): tiza clara sobre fondo oscuro, o lápiz sobre papel con «claro». */
+.acad .md .sketch-board, .acad-zoom .sketch-board {
+  --sk-bg: #1b2420; width: 100%; display: grid; place-items: center; padding: 10px;
+  border-radius: 14px; border: 1px solid var(--line); background: var(--sk-bg); color: #eef2ee; box-sizing: border-box;
+}
+.acad .md .sketch-board.claro, .acad-zoom .sketch-board.claro { --sk-bg: #fdfcf7; color: #1f2937; border-color: #d8d8e0; }
+.acad .sketch-board svg, .acad-zoom .sketch-board svg { width: 100%; height: auto; display: block; overflow: visible; }
+.acad .sketch-board text.halo, .acad-zoom .sketch-board text.halo { paint-order: stroke; stroke: var(--sk-bg); stroke-width: 6px; stroke-linejoin: round; }
+.acad-zoom .sketch-board { width: min(94vw, 1200px); max-height: 86vh; }
+.acad-zoom .sketch-board svg { max-height: calc(86vh - 20px); }

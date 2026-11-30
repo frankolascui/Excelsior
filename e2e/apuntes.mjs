@@ -289,6 +289,7 @@ const stored = storage.get(`${ME}/${anat.id}/estomago.png`);
 check(stored.type === 'image/webp' && stored.bytes.length < readFileSync('e2e/hojas/estomago.png').length, `se reduce a WebP (${stored.type}, ${stored.bytes.length} bytes)`);
 await openSheet(page, anat.id);
 await page.waitForSelector('.md-figure img', { timeout: 8000 });
+await page.waitForFunction(() => { const i = document.querySelector('.md-figure img'); return i && i.complete && i.naturalWidth > 0; }, null, { timeout: 5000 }).catch(() => {});
 check(await page.locator('.md-figure img').evaluate((i) => i.complete && i.naturalWidth > 0), 'la imagen se ve en la hoja');
 check(await page.isVisible('.md-caption:has-text("Lámina del estómago")'), 'con su pie de foto');
 const svgHtml = await page.locator('.svg-box').innerHTML();
@@ -298,6 +299,16 @@ check(await page.locator('.svg-box .etiqueta.tapada').count() === 3, '«Tapar no
 await page.locator('.svg-box .tapa').first().click();
 check(await page.locator('.svg-box .etiqueta.tapada').count() === 2, 'tocar una etiqueta tapada la destapa');
 await page.locator('.paper').screenshot({ path: `${out}/apuntes-11-anatomia.png` });
+// Pizarra a mano
+await page.waitForSelector('.sketch-board svg g path', { timeout: 8000 });
+check(await page.isVisible('.sketch-figure .steps-n:has-text("Paso 1/3")'), 'la pizarra tiene 3 pasos');
+check(await page.locator('.sketch-board svg > g').count() === 3, 'paso 1: dos cajas y una flecha');
+check(await page.isVisible('.sketch-board text:has-text("deglución")'), 'la flecha lleva su texto');
+await page.click('.sketch-figure button[aria-label="Paso siguiente"]');
+await page.click('.sketch-figure button[aria-label="Paso siguiente"]');
+check(await page.locator('.sketch-board svg > g').count() === 11, 'paso 3: se ve todo');
+check(await page.isVisible('.sketch-board tspan:has-text("delgado")'), '«\\n» parte el texto en dos líneas');
+await page.locator('.sketch-figure').screenshot({ path: `${out}/apuntes-13-pizarra.png` });
 await page.locator('.md-figure img').click();
 await page.waitForSelector('.acad-zoom');
 await page.mouse.wheel(0, -400);
