@@ -1,22 +1,40 @@
-import { lazy, Suspense, useEffect, useRef, useState } from 'react';
-import { getPage, listSubjects, listTopics, updatePage } from '../study/api';
-import { smartFormat } from '../study/format';
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
+import { getPage, getSubject, listTopics, replacePageContent, updatePage } from '../study/api';
+import { canEdit, subjectAccess, type Access } from '../study/groups';
+import { headingsOf, sectionsOf, smartFormat, starOnly, stripLeadingTitle } from '../study/format';
+import { splitChecks, withCheckSlots, type CheckItem } from '../study/checks';
+import { CALLOUTS, insertCallout, type CalloutKind } from '../study/callouts';
 import { routeToHash } from '../study/logic';
 import { pastedMarkdown } from '../study/paste';
 import type { Page, Subject } from '../study/types';
 import { sfx } from '../sfx';
 import { Icon } from './Icon';
 import { askConfirm } from './Dialog';
+import { Menu } from './Kit';
 
 // Las fórmulas (KaTeX) pesan mucho: se cargan solo al abrir una hoja.
 const md = () => import('./Markdown');
 const Markdown = lazy(() => md().then((m) => ({ default: m.Markdown })));
 const Toc = lazy(() => md().then((m) => ({ default: m.Toc })));
 
+/**
+ * Lo que se dibuja de una hoja: las preguntas de «Compruébalo» con su solución unida
+ * y, al leer, sin el # Título repetido. En el editor el texto se ve tal cual.
+ */
+function useSheet(content: string, title: string | null) {
+  return useMemo(() => {
+    const text = title === null ? content : stripLeadingTitle(content, title);
+    return withCheckSlots(splitChecks(text).segments);
+  }, [content, title]);
+}
+
 interface Props { subjectId: string; topicId: string; pageId: string; edit: boolean }
 
 /** Una hoja: se lee como unos apuntes cuidados y se edita en Markdown con vista previa al lado. */
-export function PageView({ subjectId, topicId, pageId, edit }: Props) {
+export function PageView({ subjectId, topicId, pageId, edit: wantEdit }: Props) {
+  const [access, setAccess] = useState<Access | undefined>(undefined);
+  const editable = canEdit(access ?? null);
+  const edit = wantEdit && editable;
   const [page, setPage] = useState<Page | null>(null);
   const [subject, setSubject] = useState<Subject | null>(null);
   const [topicName, setTopicName] = useState('…');
@@ -26,13 +44,16 @@ export function PageView({ subjectId, topicId, pageId, edit }: Props) {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const area = useRef<HTMLTextAreaElement>(null);
+  const reading = useSheet(page?.content ?? '', page?.title ?? '');
+  const preview = useSheet(content, null);
 
   useEffect(() => {
     getPage(pageId).then((p) => { setPage(p); setTitle(p.title); setContent(p.content); }).catch((e) => setError(e.message));
-    Promise.all([listSubjects(), listTopics(subjectId)]).then(([ss, ts]) => {
-      setSubject(ss.find((s) => s.id === subjectId) ?? null);
+    Promise.all([getSubject(subjectId), listTopics(subjectId)]).then(async ([sub, ts]) => {
+      setSubject(sub);
+      setAccess(sub ? await subjectAccess(subjectId, sub.user_id) : null);
       setTopicName(ts.find((t) => t.id === topicId)?.title ?? '…');
-    }).catch(() => {});
+    }).catch(() => setAccess(null));
   }, [pageId, subjectId, topicId]);
 
   const dirty = page !== null && (title !== page.title || content !== page.content);
@@ -79,6 +100,29 @@ export function PageView({ subjectId, topicId, pageId, edit }: Props) {
     sfx.check();
   }
 
+  /** Botón «Recuadro ▾»: mete la marca en el cursor del editor. */
+  function addCallout(kind: CalloutKind) {
+    const el = area.current;
+    const a = el?.selectionStart ?? content.length;
+    const b = el?.selectionEnd ?? a;
+    const r = insertCallout(content, a, b, kind);
+    setContent(r.text);
+    setBeforeFormat(null);
+    requestAnimationFrame(() => { if (el) { el.focus(); el.selectionStart = el.selectionEnd = r.cursor; } });
+  }
+
+  /** Deshace la última importación: el contenido de antes vuelve y el de ahora queda guardado por si acaso. */
+  async function restorePrevious() {
+    if (!page || page.prev_content == null) return;
+    try {
+      const now = page.content;
+      await replacePageContent(page.id, { content: page.prev_content }, now);
+      setPage({ ...page, content: page.prev_content, prev_content: now });
+      setContent(page.prev_content);
+      sfx.undo();
+    } catch (err) { setError((err as Error).message); sfx.error(); }
+  }
+
   const go = async (editMode: boolean) => {
     if (!editMode && dirty && !(await askConfirm({ title: 'Tienes cambios sin guardar', message: 'Si sales ahora, se perderán.', confirmLabel: 'Salir sin guardar', danger: true }))) return;
     if (!editMode && dirty && page) { setTitle(page.title); setContent(page.content); }
@@ -86,7 +130,7 @@ export function PageView({ subjectId, topicId, pageId, edit }: Props) {
     location.hash = routeToHash({ view: 'hoja', subjectId, topicId, pageId, edit: editMode });
   };
 
-  if (!page) return <p className="muted">{error ?? 'Abriendo hoja…'}</p>;
+  if (!page || access === undefined) return <p className="muted">{error ?? 'Abriendo hoja…'}</p>;
 
   const spine = { '--spine': subject?.color ?? 'var(--c2)' } as React.CSSProperties;
 
@@ -113,6 +157,7 @@ export function PageView({ subjectId, topicId, pageId, edit }: Props) {
           </div>
           <div className="row toolbar">
             <button className="secondary" onClick={formatAll} title="Viñetas, títulos y conceptos en negrita"><Icon name="sparkles" /> Ordenar formato</button>
+            <CalloutPicker onPick={addCallout} />
             {beforeFormat !== null && (
               <button className="ghost small" onClick={() => { setContent(beforeFormat); setBeforeFormat(null); sfx.undo(); }}><Icon name="undo" size={16} /> Deshacer</button>
             )}
@@ -120,7 +165,9 @@ export function PageView({ subjectId, topicId, pageId, edit }: Props) {
           </div>
           <details className="cheats">
             <summary className="muted small">Chuleta de formato</summary>
-            <p className="small mono">## Apartado · ### Subapartado · **negrita** · - lista · 1. lista · &gt; recuadro · | tabla | · $x^2$ · $$fórmula$$</p>
+            <p className="small mono">## Apartado · ### Subapartado · ## Apartado ★ (de examen) · **negrita** · ==subrayado== · - lista · 1. lista · | tabla | · $x^2$ · $$fórmula$$</p>
+            <p className="small mono">&gt; recuadro · {(Object.keys(CALLOUTS) as CalloutKind[]).map((k) => `> [!${CALLOUTS[k].mark}] ${CALLOUTS[k].title.replace(/ \(.*/, '')}`).join(' · ')}</p>
+            <p className="small mono">```(sin lenguaje) esquema con flechas ``` · ```mermaid diagrama ``` · **Compruébalo** + 1. pregunta … y al final ## Soluciones con 1. respuesta</p>
           </details>
           <div className="editor">
             <textarea
@@ -131,7 +178,7 @@ export function PageView({ subjectId, topicId, pageId, edit }: Props) {
               spellCheck
               placeholder="Escribe o pega aquí tus apuntes…"
             />
-            <div className="preview panel"><Suspense fallback={null}><Markdown text={content} /></Suspense></div>
+            <div className="preview panel"><Suspense fallback={null}><Markdown text={preview.markdown} checks={preview.blocks} /></Suspense></div>
           </div>
         </div>
       ) : (
@@ -140,16 +187,165 @@ export function PageView({ subjectId, topicId, pageId, edit }: Props) {
             <header className="paper-head">
               <p className="eyebrow">{topicName}</p>
               <h1 className="page-title">{page.title}</h1>
-              <button className="ghost small" onClick={() => go(true)}><Icon name="edit" size={16} /> Editar</button>
+              {editable && (
+                <div className="paper-actions">
+                  <button className="ghost small" onClick={() => go(true)}><Icon name="edit" size={16} /> Editar</button>
+                  {page.prev_content != null && <Menu label="Más opciones de la hoja" items={[
+                    { icon: 'undo', label: 'Volver a la versión anterior', onSelect: restorePrevious },
+                  ]} />}
+                </div>
+              )}
             </header>
-            <Suspense fallback={null}><Toc text={page.content} /></Suspense>
             {page.content.trim()
-              ? <Suspense fallback={<p className="muted">Cargando…</p>}><Markdown text={page.content} /></Suspense>
-              : <p className="muted">Hoja en blanco. Pulsa Editar para escribir o pegar tus apuntes.</p>}
+              ? <StudyModes pageId={page.id} markdown={reading.markdown} checks={reading.blocks} />
+              : <p className="muted">{editable ? 'Hoja en blanco. Pulsa Editar para escribir o pegar tus apuntes.' : 'Hoja en blanco.'}</p>}
           </article>
         </div>
       )}
       {error && <p className="error">{error}</p>}
     </section>
+  );
+}
+
+/** «Recuadro ▾»: la lista de los seis tipos; al elegir uno se mete en el cursor. */
+function CalloutPicker({ onPick }: { onPick: (k: CalloutKind) => void }) {
+  const ref = useRef<HTMLDetailsElement>(null);
+  return (
+    <details className="callout-picker" ref={ref}>
+      <summary className="secondary">Recuadro ▾</summary>
+      <ul className="menu-list" role="menu">
+        {(Object.keys(CALLOUTS) as CalloutKind[]).map((k) => (
+          <li key={k}>
+            <button type="button" role="menuitem" title={CALLOUTS[k].hint}
+              onMouseDown={(e) => e.preventDefault() /* el editor no pierde lo que tenías elegido */}
+              onClick={() => { ref.current?.removeAttribute('open'); onPick(k); }}>
+              <span className={`callout-dot callout-${k}`} /> {CALLOUTS[k].title}
+            </button>
+          </li>
+        ))}
+      </ul>
+    </details>
+  );
+}
+
+type Mode = 'leer' | 'frio' | 'estrella';
+const MODES: { id: Mode; label: string; hint: string }[] = [
+  { id: 'leer', label: 'Leer', hint: 'La hoja entera' },
+  { id: 'frio', label: 'Esquema en frío', hint: 'Solo los títulos: recuerda y luego abre' },
+  { id: 'estrella', label: 'Solo ★', hint: 'Lo marcado para el examen' },
+];
+const modeKey = (id: string) => `excelsior:hoja-modo:${id}`;
+const recallKey = (id: string) => `excelsior:hoja-recuerdo:${id}`;
+function readLocal<T>(key: string, fallback: T): T {
+  try { const v = localStorage.getItem(key); return v ? (JSON.parse(v) as T) : fallback; } catch { return fallback; }
+}
+function writeLocal(key: string, value: unknown) {
+  try { localStorage.setItem(key, JSON.stringify(value)); } catch { /* sin almacenamiento */ }
+}
+
+/**
+ * Tres formas de usar la hoja (se recuerda la elegida en cada hoja, en este navegador):
+ * Leer (entera), Esquema en frío (solo títulos; recuerdas y abres) y Solo ★ (lo de examen).
+ */
+function StudyModes({ pageId, markdown, checks }: { pageId: string; markdown: string; checks: CheckItem[][] }) {
+  const starred = useMemo(() => starOnly(markdown), [markdown]);
+  const [mode, setMode] = useState<Mode>(() => readLocal<Mode>(modeKey(pageId), 'leer'));
+  const shown: Mode = mode === 'estrella' && !starred ? 'leer' : mode;
+  const pick = (m: Mode) => { setMode(m); writeLocal(modeKey(pageId), m); sfx.tick(); };
+  return (
+    <>
+      <div className="study-modes">
+        <div className="segmented" role="radiogroup" aria-label="Cómo usar la hoja">
+          {MODES.map((m) => {
+            const off = m.id === 'estrella' && !starred;
+            return (
+              <button key={m.id} type="button" role="radio" aria-checked={shown === m.id} disabled={off}
+                title={off ? 'Esta hoja no marca nada con ★' : m.hint} onClick={() => pick(m.id)}>
+                {m.label}
+              </button>
+            );
+          })}
+        </div>
+        {!starred && <span className="muted small">Esta hoja no marca nada con ★</span>}
+      </div>
+      {shown === 'leer' && (
+        <>
+          <Suspense fallback={null}><Toc text={markdown} /></Suspense>
+          <Suspense fallback={<p className="muted">Cargando…</p>}><Markdown text={markdown} checks={checks} /></Suspense>
+        </>
+      )}
+      {shown === 'estrella' && (
+        <>
+          <p className="mode-note muted small"><Icon name="star" size={14} /> Solo los apartados con ★ y los recuadros «Esto cae en el examen». Para el repaso del día antes.</p>
+          <Suspense fallback={<p className="muted">Cargando…</p>}><Markdown text={starred} checks={checks} /></Suspense>
+        </>
+      )}
+      {shown === 'frio' && <ColdOutline key={markdown} pageId={pageId} markdown={markdown} checks={checks} />}
+    </>
+  );
+}
+
+/** Esquema en frío: solo los títulos. Escribe de memoria lo que recuerdes y luego abre cada apartado. */
+function ColdOutline({ pageId, markdown, checks }: { pageId: string; markdown: string; checks: CheckItem[][] }) {
+  const sections = useMemo(() => sectionsOf(markdown).filter((s) => s.heading), [markdown]);
+  const [open, setOpen] = useState<Set<number>>(() => new Set());
+  const [last, setLast] = useState(() => readLocal<{ n: number; total: number; on: string } | null>(recallKey(pageId), null));
+  const [answered, setAnswered] = useState<number | null>(null);
+  const all = sections.length > 0 && open.size === sections.length;
+  const show = (i: number) => { setOpen((s) => new Set(s).add(i)); sfx.tick(); };
+
+  if (!sections.length) return <p className="muted">Esta hoja no tiene apartados (##): no hay esquema que recordar.</p>;
+  return (
+    <div className="cold">
+      <p className="mode-note">
+        <Icon name="layers" size={16} /> Escribe de memoria lo que recuerdes de cada apartado y luego ábrelo.
+        {last && <span className="muted small"> La última vez recordabas {last.n} de {last.total}.</span>}
+      </p>
+      <ol className="cold-list">
+        {sections.map((s, i) => {
+          const subs = headingsOf(s.body).filter((h) => h.level === 3);
+          return (
+            <li key={i} className={open.has(i) ? 'cold-item is-open' : 'cold-item'}>
+              {open.has(i) ? (
+                <Suspense fallback={<p className="muted">Cargando…</p>}><Markdown text={`${s.raw}\n\n${s.body}`} checks={checks} /></Suspense>
+              ) : (
+                <>
+                  <div className="cold-head">
+                    <h2 className="cold-title">{s.heading!.text.replace(/★/g, '').trim()}{s.star && <span className="exam-badge" />}</h2>
+                    <button type="button" className="secondary small" onClick={() => show(i)}><Icon name="eye" size={14} /> Mostrar</button>
+                  </div>
+                  {subs.length > 0 && <ul className="cold-subs">{subs.map((h) => <li key={h.slug}>{h.text.replace(/★/g, '').trim()}</li>)}</ul>}
+                </>
+              )}
+            </li>
+          );
+        })}
+      </ol>
+      {!all && open.size < sections.length && (
+        <button type="button" className="link small" onClick={() => setOpen(new Set(sections.map((_, i) => i)))}>Abrir todos</button>
+      )}
+      {all && (
+        <div className="recall">
+          {answered === null ? (
+            <>
+              <p>¿Cuántos apartados recordabas?</p>
+              <div className="recall-btns">
+                {Array.from({ length: sections.length + 1 }, (_, n) => (
+                  <button key={n} type="button" className="secondary small" onClick={() => {
+                    const r = { n, total: sections.length, on: new Date().toISOString().slice(0, 10) };
+                    writeLocal(recallKey(pageId), r);
+                    setLast(r);
+                    setAnswered(n);
+                    sfx.saved();
+                  }}>{n}</button>
+                ))}
+              </div>
+            </>
+          ) : (
+            <p>Anotado: {answered} de {sections.length}. {answered === sections.length ? 'Lo tienes.' : 'Repasa los que no salían y vuelve a intentarlo mañana.'}</p>
+          )}
+        </div>
+      )}
+    </div>
   );
 }

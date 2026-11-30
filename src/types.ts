@@ -47,6 +47,11 @@ export interface Quest {
   impact?: Impact;
   /** Cuándo decidiste conservarla en la limpieza (no vuelve a preguntar en 14 días). */
   keptAt?: number;
+  /**
+   * Misión de un simulacro de Academy: se completa sola al entregarlo y «Empezar» lo abre.
+   * Con `plan`, es un simulacro que el plan del examen pide y que aún no has creado en Academy.
+   */
+  academy?: { simId: string; subjectId: string; plan?: { examId: string; n: number } };
 }
 
 export type Impact = 'alto' | 'medio' | 'bajo';
@@ -138,6 +143,8 @@ export interface HabitLadder {
   steps: LadderStep[];
   /** Lunes (YYYY-MM-DD) de la semana 1. */
   startedOn: string;
+  /** Día en que la creaste: esa primera semana solo cuenta desde ahí. */
+  createdOn?: string;
   /** Escalón de esta semana (-1 = aún no ha empezado). */
   current: number;
   /** Lunes de la semana en curso del escalón actual (lo anterior ya se evaluó). */
@@ -332,6 +339,8 @@ export interface GameState {
   newsLatest?: string;
   /** Minutos al día para repasar en Academy (sin campo = sin límite). */
   academyBudgetMin?: number;
+  /** Simulacros de Academy cuya misión borraste: no vuelve a crearse. */
+  academyIgnored?: string[];
   /** Pausas de las tarjetas de Academy (vacaciones): esos días no vencen repasos ni cuenta el hábito. */
   studyPauses?: StudyPause[];
   /** Avatares a los que ya has ascendido con su ritual. Sin el campo (partidas antiguas) se calculan como antes. */

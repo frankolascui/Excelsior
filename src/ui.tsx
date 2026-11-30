@@ -17,6 +17,7 @@ import { DayPips, FocusMinInput, HabitGoal, HabitHistory, habitShields, MinimumI
 import { progressionText } from './progression';
 import { shieldableDay, shieldsLeft } from './economy';
 import { SubAdd } from './tree-ui';
+import { BlockAdd, type BlockWhen } from './block-add';
 import { AvatarPortrait, initialOf } from './portrait';
 import { openSystemHabit } from './nav-state';
 import { Icon } from './icons';
@@ -107,9 +108,21 @@ export function deadlineLabel(day: string, now: number): { text: string; tone: '
   return { text: `vence el ${shortDate(day)}`, tone: 'later' };
 }
 
+// Submisiones desplegadas: plegadas por defecto (la lista se ve más limpia); se recuerda en este navegador.
+const FOLD_KEY = 'excelsior:unfolded';
+function unfoldedSet(): Set<string> {
+  try { return new Set(JSON.parse(localStorage.getItem(FOLD_KEY) ?? '[]') as string[]); } catch { return new Set(); }
+}
+const isUnfolded = (id: string) => unfoldedSet().has(id);
+function rememberFold(id: string, open: boolean) {
+  const set = unfoldedSet();
+  if (open) set.add(id); else set.delete(id);
+  try { localStorage.setItem(FOLD_KEY, JSON.stringify([...set].slice(-200))); } catch { /* sin almacenamiento */ }
+}
+
 export function QuestItem({
   quest, kingdom, onComplete, onStart, onDelete, onUndo, onEdit, onDeadline, onRepeat, onImpact, priority,
-  path, progress, inherited, onAddChild, onSplit, children,
+  path, progress, inherited, onAddChild, onSplit, onBlock, children,
 }: {
   quest: Quest;
   kingdom?: string;
@@ -133,22 +146,25 @@ export function QuestItem({
   /** Con ellos se puede partir en submisiones o repartir sesiones. */
   onAddChild?: (title: string) => void;
   onSplit?: (n: number) => void;
+  /** Con él se le puede reservar un bloque de tiempo en el calendario. */
+  onBlock?: (w: BlockWhen) => void;
   /** Las submisiones, debajo de la fila. */
   children?: ReactNode;
 }) {
   const done = !!quest.completedAt;
   const [editing, setEditing] = useState(false);
   const [adding, setAdding] = useState(false);
-  const [tools, setTools] = useState(false);
-  const [open, setOpen] = useState(true);
+  const [blocking, setBlocking] = useState(false);
   const container = !!progress && progress.total > 0;
+  const [open, setOpenState] = useState(() => isUnfolded(quest.id));
+  const setOpen = (v: boolean) => { setOpenState(v); rememberFold(quest.id, v); };
   const blocked = container && progress.done < progress.total; // con hojas pendientes no se cierra
   const due = quest.deadline && !done ? deadlineLabel(quest.deadline, Date.now()) : null;
   const inheritedDue = !quest.deadline && inherited && !done ? deadlineLabel(inherited, Date.now()) : null;
   const imp = impactOf(quest);
   const impLabel = <><Icon name="target" /> {impactName(imp)} · +{questXp(quest)} XP</>;
   const canSplit = !done && !!onAddChild;
-  const hasTools = !done && !!(onDeadline || canSplit || onRepeat || onEdit || onDelete);
+  const hasTools = !done && !!(onDeadline || canSplit || onRepeat || onEdit || onDelete || onBlock);
   if (editing && onEdit) {
     const initial: CustomValue = { xp: quest.xp, rewards: quest.rewards ?? (quest.focus ? questRewards(quest.type, quest.title, quest.focus) : undefined) };
     return (
@@ -184,6 +200,12 @@ export function QuestItem({
             ? <DatePicker value={quest.deadline ?? null} onChange={onDeadline} label={`Fecha límite de ${quest.title}`} clearLabel="Quitar fecha límite" className={`due due-${due.tone}`}><Icon name="calendar" /> {due.text}</DatePicker>
             : <span className={`due due-${due.tone}`}><Icon name="calendar" /> {due.text}</span>)}
           {inheritedDue && path && <span className={`due inherited due-${inheritedDue.tone}`} title="Fecha de la misión de la que cuelga"><Icon name="calendar" /> {inheritedDue.text}</span>}
+          {container && (
+            <button type="button" className={`sub-toggle${open ? ' open' : ''}`} onClick={() => setOpen(!open)} aria-expanded={open}
+              aria-label={`${open ? 'Plegar' : 'Desplegar'} las submisiones de ${quest.title}`}>
+              <Icon name="chevron-right" /> {progress.total} {progress.total === 1 ? 'submisión' : 'submisiones'}
+            </button>
+          )}
           {container && !blocked && !done && <span className="steps-tag full"><Icon name="check" /> todo hecho: ciérrala o añade más</span>}
           {quest.repeat && !done && (onRepeat
             ? <RepeatPicker value={quest.repeat} onChange={onRepeat} label={`Repetición de ${quest.title}`} describe={repeatLabel} className="repeat-tag"><Icon name="repeat" /> {repeatLabel(quest.repeat)}</RepeatPicker>
@@ -191,25 +213,7 @@ export function QuestItem({
           {quest.startsOn && !done && quest.startsOn > dayKey(Date.now()) && <span className="starts">sale {dayWords(quest.startsOn).toLowerCase()}</span>}
           {kingdom && <span className="kingdom-tag"><Icon name="castle" /> {kingdom}</span>}
         </span>
-        {tools && hasTools && (
-          <div className="item-tools" role="group" aria-label={`Acciones de ${quest.title}`}>
-            {onDeadline && !quest.deadline && (
-              <DatePicker value={null} onChange={onDeadline} label={`Poner fecha límite a ${quest.title}`} className="ghost small due-add"><Icon name="calendar-plus" /> Fecha</DatePicker>
-            )}
-            {canSplit && (
-              <button className="ghost small split-btn" onClick={() => { setAdding(true); setOpen(true); setTools(false); }} aria-label={`Partir ${quest.title} en submisiones`}><Icon name="list" /> {container ? 'Submisión' : 'Partir'}</button>
-            )}
-            {onRepeat && !quest.repeat && !container && (
-              <RepeatPicker value={null} onChange={onRepeat} label={`Repetir ${quest.title}`} describe={repeatLabel} className="ghost small repeat-add"><Icon name="repeat" /> Repetir</RepeatPicker>
-            )}
-            {onEdit && (
-              <button className="ghost small edit-btn" onClick={() => setEditing(true)} aria-label={`Editar ${quest.title}`}><Icon name="pencil" /> Editar</button>
-            )}
-            {onDelete && (
-              <button className="ghost small danger" onClick={() => sureThen({ title: `¿Borrar la misión «${quest.title}»?`, confirmLabel: 'Borrar misión' }, onDelete)} aria-label={`Borrar ${quest.title}`}><Icon name="trash" /> Borrar</button>
-            )}
-          </div>
-        )}
+        {blocking && onBlock && !done && <BlockAdd name={quest.title} onAdd={(w) => { onBlock(w); setBlocking(false); }} onClose={() => setBlocking(false)} />}
         {adding && canSplit && !container && <SubAdd quest={quest} inherited={quest.deadline ?? inherited} onAdd={onAddChild} onSplit={onSplit} onClose={() => setAdding(false)} />}
       </div>
       <div className="item-actions">
@@ -218,9 +222,26 @@ export function QuestItem({
         )}
         {onUndo && done && <button className="ghost small" onClick={onUndo}><Icon name="rotate-ccw" /> Deshacer</button>}
         {hasTools && (
-          <button className={tools ? 'icon-btn more-btn on' : 'icon-btn more-btn'} onClick={() => setTools(!tools)} aria-expanded={tools} aria-label={`Más acciones de ${quest.title}`} title="Fecha, partir, repetir, editar o borrar">
-            <span className="dots" aria-hidden="true"><i /><i /><i /></span>
-          </button>
+          <span className="item-quick" role="group" aria-label={`Acciones de ${quest.title}`}>
+            {onBlock && !container && (
+              <button className={blocking ? 'icon-btn quick on' : 'icon-btn quick'} onClick={() => setBlocking(!blocking)} aria-expanded={blocking} aria-label={`Bloque de tiempo para ${quest.title}`} title="Bloque de tiempo en el calendario"><Icon name="ev-bloque" /></button>
+            )}
+            {onDeadline && !quest.deadline && (
+              <DatePicker value={null} onChange={onDeadline} label={`Poner fecha límite a ${quest.title}`} className="icon-btn quick due-add"><Icon name="calendar-plus" /></DatePicker>
+            )}
+            {canSplit && (
+              <button className="icon-btn quick split-btn" onClick={() => { setAdding(true); setOpen(true); }} aria-label={`Partir ${quest.title} en submisiones`} title={container ? 'Añadir submisión' : 'Partir en submisiones'}><Icon name="list" /></button>
+            )}
+            {onRepeat && !quest.repeat && !container && (
+              <RepeatPicker value={null} onChange={onRepeat} label={`Repetir ${quest.title}`} describe={repeatLabel} className="icon-btn quick repeat-add"><Icon name="repeat" /></RepeatPicker>
+            )}
+            {onEdit && (
+              <button className="icon-btn quick edit-btn" onClick={() => setEditing(true)} aria-label={`Editar ${quest.title}`} title="Editar"><Icon name="pencil" /></button>
+            )}
+            {onDelete && (
+              <button className="icon-btn quick danger" onClick={() => sureThen({ title: `¿Borrar la misión «${quest.title}»?`, confirmLabel: 'Borrar misión' }, onDelete)} aria-label={`Borrar ${quest.title}`} title="Borrar"><Icon name="trash" /></button>
+            )}
+          </span>
         )}
       </div>
       {container && open && (
@@ -359,7 +380,7 @@ export function useHabitFlip<T extends HTMLElement>() {
 }
 
 export function HabitItem({
-  state, habit, now, onToggle, onSetCount, onDelete, onEdit, onToggleDay, onShield, onFocusMin, onRetire, handle, compact = false,
+  state, habit, now, onToggle, onSetCount, onDelete, onEdit, onToggleDay, onShield, onFocusMin, onRetire, onBlock, handle, compact = false,
 }: {
   state: GameState;
   habit: Habit;
@@ -377,6 +398,8 @@ export function HabitItem({
   onFocusMin?: (min: number) => void;
   /** Retirarlo a mano porque ya está consolidado (va a «Hábitos automatizados» con su historial). */
   onRetire?: () => void;
+  /** Reservar un bloque de tiempo para este hábito en el calendario. */
+  onBlock?: (w: BlockWhen) => void;
   /** Asa para ordenar arrastrando (la pone la lista). */
   handle?: ReactNode;
   /** En Hoy: sin XP ni atributos (están en Hábitos). */
@@ -393,6 +416,7 @@ export function HabitItem({
   const focusMin = habit.system === 'deepwork' ? habit.focusMin ?? FOCUS_HABIT_RULES.default : 0;
   const [focusDraft, setFocusDraft] = useState(focusMin);
   const [editing, setEditing] = useState(false);
+  const [blocking, setBlocking] = useState(false);
   const [open, setOpen] = useState(false);
   const [minimum, setMinimum] = useState(habit.minimum ?? '');
   const [prog, setProg] = useState(() => progressionDraft(habit));
@@ -490,7 +514,6 @@ export function HabitItem({
                 <span className="mono xp-tag">+{habitXp(habit)} XP</span>
                 <RewardTags rewards={habit.rewards} />
                 <span className="habit-detail-actions">
-                  {onEdit && <button className="ghost small edit-btn" onClick={() => setEditing(true)} aria-label={`Editar ${habit.name}`} title="Veces, meta, mínimo y XP"><Icon name="sliders" /> Editar</button>}
                   {onDelete && <button className="ghost small danger" onClick={() => sureThen({ title: `¿Borrar el hábito «${habit.name}»?`, message: 'Se borra también su historial y su racha.', confirmLabel: 'Borrar hábito' }, onDelete)} aria-label={`Borrar ${habit.name}`} title="Borrar"><Icon name="trash" /> Borrar</button>}
                 </span>
               </div>
@@ -498,7 +521,18 @@ export function HabitItem({
           </div>
         )}
       </div>
-      {handle && <div className="item-actions">{handle}</div>}
+      {!compact && blocking && onBlock && <div className="habit-block"><BlockAdd name={habit.name} onAdd={(w) => { onBlock(w); setBlocking(false); }} onClose={() => setBlocking(false)} /></div>}
+      {(handle || (!compact && (onBlock || onEdit))) && (
+        <div className="item-actions">
+          {!compact && (onBlock || onEdit) && (
+            <span className="item-quick" role="group" aria-label={`Acciones de ${habit.name}`}>
+              {onBlock && <button className={blocking ? 'icon-btn quick on' : 'icon-btn quick'} onClick={() => setBlocking(!blocking)} aria-expanded={blocking} aria-label={`Bloque de tiempo para ${habit.name}`} title="Bloque de tiempo en el calendario"><Icon name="ev-bloque" /></button>}
+              {onEdit && <button className="icon-btn quick edit-btn" onClick={() => setEditing(true)} aria-label={`Editar ${habit.name}`} title="Veces, meta, mínimo y XP"><Icon name="pencil" /></button>}
+            </span>
+          )}
+          {handle}
+        </div>
+      )}
     </li>
   );
 }

@@ -19,6 +19,7 @@
   --serif: 'Alegreya', Georgia, serif;
   --mono: 'IBM Plex Mono', ui-monospace, Menlo, monospace;
   --spine: var(--c2);
+  --exam: #fbbf24; /* dorado de «examen» (fijo: --gold cambia con el tema y en algunos no es dorado) */
   color-scheme: dark;
 }
 
@@ -194,7 +195,7 @@
 }
 .acad .paper-head { display: grid; gap: 6px; padding-bottom: 18px; margin-bottom: 22px; border-bottom: 1px solid var(--line); position: relative; }
 .acad .paper-head .eyebrow { color: color-mix(in srgb, var(--spine) 60%, white); }
-.acad .paper-head button { position: absolute; top: 0; right: 0; }
+.acad .paper-actions { position: absolute; top: 0; right: 0; display: flex; gap: 6px; align-items: center; }
 .acad .page-title {
   font-family: var(--display); font-size: clamp(28px, 4vw, 38px); line-height: 1.1; padding-right: 90px;
   background: linear-gradient(120deg, #fff 30%, color-mix(in srgb, var(--spine) 60%, white)); -webkit-background-clip: text; background-clip: text; color: transparent;
@@ -230,11 +231,76 @@
 .acad .md ul ul > li::before { content: '◇'; }
 .acad .md ol > li::marker { color: color-mix(in srgb, var(--spine) 60%, white); font-family: var(--mono); font-size: 0.85em; }
 .acad .md li > ul, .acad .md li > ol { margin-top: 4px; }
+/* Recuadros: un > normal lleva bombilla; con [!TIPO] (study/callouts.ts) cambia de color e icono y lleva título. */
 .acad .md blockquote {
-  padding: 12px 16px 12px 44px; border-radius: 12px; position: relative; color: var(--fg);
-  background: color-mix(in srgb, var(--spine) 12%, var(--surface)); border: 1px solid color-mix(in srgb, var(--spine) 35%, transparent);
+  --cc: var(--spine);
+  padding: 12px 16px 12px 44px; border-radius: 12px; position: relative; color: var(--fg); display: grid; gap: 8px;
+  background: color-mix(in srgb, var(--cc) 12%, var(--surface)); border: 1px solid color-mix(in srgb, var(--cc) 35%, transparent);
 }
-.acad .md blockquote::before { content: '💡'; position: absolute; left: 14px; top: 12px; }
+.acad .md blockquote > * { margin: 0; }
+.acad .md .callout-icon { position: absolute; left: 14px; top: 13px; color: var(--cc); display: flex; }
+.acad .md .callout-title {
+  font-size: 13px; font-weight: 800; letter-spacing: 0.04em; text-transform: uppercase; line-height: 1.3;
+  color: color-mix(in srgb, var(--cc) 75%, white); margin-bottom: -2px;
+}
+.acad .callout-examen, .acad .md blockquote.callout-examen { --cc: var(--exam); }
+.acad .callout-modelo, .acad .md blockquote.callout-modelo { --cc: #60a5fa; }
+.acad .callout-ojo, .acad .md blockquote.callout-ojo { --cc: #fb923c; }
+.acad .callout-correccion, .acad .md blockquote.callout-correccion { --cc: #f87171; }
+.acad .callout-curriculo, .acad .md blockquote.callout-curriculo { --cc: #9ca3af; }
+.acad .md blockquote.callout-examen { border-width: 1px 1px 1px 3px; border-color: color-mix(in srgb, var(--cc) 30%, transparent) color-mix(in srgb, var(--cc) 30%, transparent) color-mix(in srgb, var(--cc) 30%, transparent) var(--cc); }
+
+/* Subrayador ==así== */
+.acad .md mark { background: color-mix(in srgb, var(--exam) 30%, transparent); color: #fff; border-radius: 3px; padding: 0 3px; box-decoration-break: clone; -webkit-box-decoration-break: clone; }
+
+/* Apartado con ★: insignia «Examen» a la derecha (el texto lo pone el CSS para no cambiar el enlace del índice). */
+.acad .md .exam-badge {
+  float: right; margin: 6px 0 0 12px; padding: 1px 10px; border-radius: 99px; font: 800 12px/1.6 var(--body, inherit); letter-spacing: 0.06em;
+  text-transform: uppercase; color: var(--exam); background: color-mix(in srgb, var(--exam) 14%, transparent); border: 1px solid color-mix(in srgb, var(--exam) 50%, transparent);
+}
+.acad .md .exam-badge::before { content: '★ Examen'; }
+.acad .md h3 .exam-badge { margin-top: 3px; }
+
+/* Esquemas de texto: ``` sin lenguaje. Monoespaciada para que las flechas cuadren, pero con aire de hoja, no de código. */
+.acad .md pre.esquema {
+  background: color-mix(in srgb, var(--spine) 6%, var(--surface)); border: 1px solid color-mix(in srgb, var(--spine) 30%, var(--line));
+  border-left: 3px solid var(--spine); padding: 14px 16px; white-space: pre; overflow-x: auto; line-height: 1.5;
+}
+.acad .md pre.esquema code { font-family: var(--mono); font-size: 15.5px; color: var(--fg); }
+
+/* Diagramas Mermaid: si son anchos, se desplazan de lado dentro de su marco, como las tablas. */
+.acad .md .diagram { margin: 0; display: grid; gap: 6px; }
+.acad .md .diagram-svg { overflow-x: auto; padding: 14px; border-radius: 12px; border: 1px solid var(--line); background: var(--surface); text-align: center; }
+.acad .md .diagram-svg svg { display: inline-block; height: auto; }
+
+/* «Compruébalo»: cada pregunta con su solución en el sitio. */
+.acad .md .checks { border: 1px solid color-mix(in srgb, var(--spine) 30%, var(--line)); border-radius: 14px; background: var(--surface); padding: 12px 14px; display: grid; gap: 10px; }
+.acad .checks-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.acad .checks-title { display: inline-flex; align-items: center; gap: 6px; font: 800 13px/1 var(--mono); letter-spacing: 0.12em; text-transform: uppercase; color: color-mix(in srgb, var(--spine) 65%, white); flex: 1; }
+.acad .checks-score { font-size: 13px; color: var(--muted); }
+.acad .md .checks-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
+.acad .md .checks-list > li::before { content: none; }
+.acad .check-item { display: grid; grid-template-columns: 28px 1fr; gap: 10px; align-items: start; }
+.acad .check-n {
+  width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; font: 700 13px/1 var(--mono);
+  background: var(--surface-2); border: 1px solid var(--line); color: var(--muted); margin-top: 2px;
+}
+.acad .check-item.is-yes .check-n { background: color-mix(in srgb, #22c55e 30%, var(--surface)); border-color: #22c55e; color: #fff; }
+.acad .check-item.is-no .check-n { background: color-mix(in srgb, #f87171 30%, var(--surface)); border-color: #f87171; color: #fff; }
+.acad .check-body { display: grid; gap: 8px; justify-items: start; min-width: 0; }
+.acad .check-body > .md, .acad .check-answer .md { font-size: inherit; gap: 6px; max-width: none; width: 100%; }
+.acad .check-answer { width: 100%; padding: 8px 12px; border-radius: 10px; background: color-mix(in srgb, #22c55e 11%, var(--surface)); border-left: 3px solid #22c55e; }
+.acad .check-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.acad .check-actions button[aria-pressed='true']:first-child { border-color: #22c55e; color: #86efac; }
+.acad .check-actions button[aria-pressed='true']:nth-child(2) { border-color: #f87171; color: #fca5a5; }
+
+/* Editor: «Recuadro ▾» */
+.acad .callout-picker { position: relative; }
+.acad .callout-picker > summary { list-style: none; cursor: pointer; }
+.acad .callout-picker > summary::-webkit-details-marker { display: none; }
+.acad .callout-picker .menu-list { left: 0; right: auto; min-width: 260px; }
+.acad .callout-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--cc, var(--spine)); flex: none; }
+.acad .callout-dot.callout-imagina { --cc: var(--spine); }
 .acad .md .table-wrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 12px; }
 .acad .md table { border-collapse: separate; border-spacing: 0; width: 100%; font-size: 16px; }
 .acad .md th, .acad .md td { padding: 8px 12px; text-align: left; border-bottom: 1px solid var(--line); vertical-align: top; }
@@ -273,7 +339,7 @@
   .acad .md { font-size: 17px; }
   .acad .paper { padding: 22px 16px 28px; }
   .acad .page-title { padding-right: 0; }
-  .acad .paper-head button { position: static; justify-self: start; }
+  .acad .paper-actions { position: static; justify-self: start; }
   .acad .shelf { grid-template-columns: repeat(2, 1fr); gap: 12px; }
   .acad .binder-cover { min-height: 160px; }
   .acad .binder-name { font-size: 19px; }
@@ -713,3 +779,22 @@
 .acad .tune-link:hover { border-color: var(--c2); }
 .acad .tune-link > span { flex: 1; display: grid; }
 .acad .tune-link > .icon:first-child { color: var(--c2); }
+
+/* ---------- Modos de estudio de una hoja (Leer · Esquema en frío · Solo ★) ---------- */
+.acad .study-modes { max-width: 760px; margin: -6px auto 16px; display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.acad .study-modes .segmented button:disabled { opacity: 0.4; cursor: not-allowed; }
+.acad .mode-note { max-width: 760px; width: 100%; margin: 0 auto 14px; justify-content: flex-start; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.acad .mode-note .icon { color: var(--exam); flex: none; }
+.acad .cold { max-width: 760px; margin-inline: auto; display: grid; gap: 12px; }
+.acad .cold-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.acad .cold-item { border: 1px solid var(--line); border-radius: 14px; padding: 12px 14px; background: var(--surface); }
+.acad .cold-item.is-open { background: none; border-color: color-mix(in srgb, var(--spine) 30%, var(--line)); }
+.acad .cold-head { display: flex; align-items: center; gap: 12px; }
+.acad .cold-title { flex: 1; margin: 0; font-family: var(--display); font-size: 21px; line-height: 1.25; padding-left: 12px; border-left: 4px solid var(--spine); }
+.acad .cold-title .exam-badge { float: none; display: inline-block; margin: 0 0 0 10px; vertical-align: middle; padding: 1px 10px; border-radius: 99px; font-family: inherit; font-size: 12px; font-weight: 800; line-height: 1.6; letter-spacing: 0.06em; text-transform: uppercase; color: var(--exam); background: color-mix(in srgb, var(--exam) 14%, transparent); border: 1px solid color-mix(in srgb, var(--exam) 50%, transparent); }
+.acad .cold-title .exam-badge::before { content: '★ Examen'; }
+.acad .cold-subs { margin: 8px 0 0 16px; padding-left: 16px; color: var(--muted); font-size: 15px; display: grid; gap: 2px; }
+.acad .recall { border: 1px dashed color-mix(in srgb, var(--spine) 50%, var(--line)); border-radius: 14px; padding: 12px 14px; display: grid; gap: 8px; }
+.acad .recall p { margin: 0; font-weight: 600; }
+.acad .recall-btns { display: flex; flex-wrap: wrap; gap: 6px; }
+.acad .recall-btns button { min-width: 38px; justify-content: center; }

@@ -16,6 +16,31 @@ export interface NewsEntry {
 /** La más nueva primero. Al publicar una versión, añade su entrada arriba y sube APP_VERSION en version.ts. */
 export const NEWS: NewsEntry[] = [
   {
+    version: '3.7', date: '2026-11-30', title: 'Estudio conectado',
+    groups: [
+      { name: 'Academy', items: [
+        'Grupos de estudio: comparte asignaturas con amigos o por enlace, como lector (lee y copia a su estantería) o editor (cambia hojas, temas y tarjetas).',
+        'Apuntes más visuales: preguntas «Compruébalo» con su solución a un toque, recuadros por tipo (examen, ojo, modelo…), subrayado, esquemas y diagramas.',
+        'Tres modos de leer una hoja: Leer, Esquema en frío (solo títulos, para recordar antes de mirar) y Solo ★ (lo marcado para el examen).',
+        'Si vuelves a importar un .md con el mismo título, puedes actualizar la hoja y volver a la versión anterior.',
+        'Plan del examen nuevo con el método de los 3 simulacros, días de fallos, repasos y tarjetas nuevas con cifra real. Cada simulacro pendiente sale en Misiones con su día.',
+      ] },
+      { name: 'Misiones y calendario', items: [
+        'Las submisiones se pliegan y puedes elegir una misión grande en Las 3 de hoy.',
+        'El calendario cambia y borra como Google: solo este, este y los siguientes, o todos. Misiones y hábitos tienen acciones a un toque.',
+        'Puedes reservar un bloque de tiempo desde una misión, un hábito o un día del plan del examen.',
+      ] },
+      { name: 'Reinos', items: [
+        'Cada reino es un mapa de sus ciudades visto desde arriba, con un solar libre para fundar otra.',
+      ] },
+      { name: 'Hábitos', items: [
+        'Informe semanal para la IA: copia o descarga cualquier semana para pedir consejo.',
+        'Los hábitos del mes se ven en pequeño.',
+        'Escalera: la semana en que la creas cuenta desde ese día, y las vacaciones de las tarjetas no cuentan como fallo.',
+      ] },
+    ],
+  },
+  {
     version: '3.5', date: '2026-11-23', title: 'Reinos y desafío',
     groups: [
       { name: 'Reinos', items: [
