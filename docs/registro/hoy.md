@@ -58,10 +58,14 @@ Que al abrir la app sepas en segundos qué hacer ahora y puedas marcarlo con muy
 - Partida nueva: se esconde lo que estaría vacío y pide crear la primera misión.
 - Hoy se acortó varias veces (en móvil pasó de unos 3.800 a unos 1.800 px).
 
-## Hecho en la vista previa (sin publicar)
+## Publicado en la V3.7 (30 de noviembre de 2026)
 
 - Informe semanal completo para la IA en Ajustes, Historial: elegir cualquier semana, copiar o descargar (tabla día a día, hábitos, misiones, sesiones, noches de salud, cierres del día y revisión semanal).
 - En Las 3 de hoy se puede elegir una misión grande (con submisiones). Hoy propone entonces su siguiente submisión, y la misión grande muestra cuántas lleva hechas.
+
+## Hecho en la vista previa (sin publicar)
+
+Nada por ahora.
 
 ## Retirado
 

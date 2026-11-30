@@ -43,10 +43,14 @@ Los reinos son la parte grande: los proyectos grandes de tu vida. Engloban a las
 - Relacionado: el reloj del sueño en Hoy y el hábito automático «Apuntar la noche».
 - Las noches de la web antigua de Health se pueden traer a la app.
 
-## Hecho en la vista previa (sin publicar)
+## Publicado en la V3.7 (30 de noviembre de 2026)
 
 - Reino como estantería: el mapa del reino muestra cada ciudad como un barrio con su castillo, edificios y muralla según su etapa. Solar libre para fundar otra ciudad. En el móvil el mapa se desliza.
 - Un reino sin construcciones propias solo muestra su cabecera, el mapa y fundar ciudad.
+
+## Hecho en la vista previa (sin publicar)
+
+Nada por ahora.
 
 ## Por aclarar
 

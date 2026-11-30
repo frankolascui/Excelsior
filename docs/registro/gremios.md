@@ -37,9 +37,13 @@ Cumplir por el grupo: retos en equipo con amigos donde fallar tú se nota en los
 - Los aportes se comprueban en el servidor.
 - Lo que hiciste antes de entrar no cuenta, y quien se va a mitad deja de sumar.
 
-## Hecho en la vista previa (sin publicar)
+## Publicado en la V3.7 (30 de noviembre de 2026)
 
 - Nada nuevo en Gremios.
+
+## Hecho en la vista previa (sin publicar)
+
+Nada por ahora.
 
 ## Por aclarar
 

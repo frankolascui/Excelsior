@@ -39,12 +39,16 @@ Sostener pocos hábitos a la vez (lo ideal, entre 4 y 7) hasta que salgan solos,
 - «Estudiar» (Academy): con una ronda de 8 tarjetas o al entregar un simulacro, también en papel. Las vacaciones de tarjetas no rompen la racha.
 - «Deep Work»: eliges los minutos de foco al día y se marca al llegar.
 
-## Hecho en la vista previa (sin publicar)
+## Publicado en la V3.7 (30 de noviembre de 2026)
 
 - Hábitos del mes en pequeño: una cuadrícula mes por hábitos, con flechas para cambiar de mes.
 - Acciones a un toque al lado de cada hábito (bloque y editar) en vez del menú «⋯».
 - Añadir un bloque de tiempo en el calendario desde un hábito.
 - Escalera: la semana en que la creas cuenta desde ese día, y las vacaciones de las tarjetas no cuentan como fallo.
+
+## Hecho en la vista previa (sin publicar)
+
+Nada por ahora.
 
 ## Retirado
 

@@ -6,7 +6,7 @@ Actualizado: 30 de noviembre de 2026.
 
 ## Cómo leerlo
 
-- **Publicado**: está en la web (excelsiorapp.netlify.app). La última versión publicada es la **V3.5 «Reinos y desafío»** (23 de noviembre de 2026).
+- **Publicado**: está en la web (excelsiorapp.netlify.app). La última versión publicada es la **V3.7 «Estudio conectado»** (30 de noviembre de 2026).
 - **En la vista previa**: está hecho y se puede probar en GitHub Pages (frankolascui.github.io/Excelsior), pero aún no está publicado en la web.
 - **Objetivo**: para qué existe el área, cómo encaja con las demás y cómo se nota que cumple. Reinos y Misiones los definió Nicolas el 30 de noviembre; el resto los dio por buenos y están ampliados.
 - **Por aclarar**: cosas que no he podido confirmar en el código o que dependen de una decisión pendiente.
@@ -44,8 +44,8 @@ Esto existe y afecta a toda la app. No tiene archivo propio por ahora.
 - **Hiperión**: el guía de la app (tutorial, crónica semanal, rituales, consejos de hábitos).
 - **Economía**: XP con topes diarios (misiones 150 y hábitos 80, suben con el nivel; Deep Work sin tope), una moneda cada 7 XP, desgaste del 5 % del progreso del nivel por día desde el segundo día seguido sin actividad (nunca bajas de nivel).
 - **Interfaz**: símbolos propios en vez de emojis, sonidos, animaciones, menú del móvil de 5 botones, controles propios (desplegables, fechas, horas), confirmación antes de borrar.
-- **En la vista previa**: informe semanal para la IA en Ajustes, Historial (copiar o descargar cualquier semana en Markdown).
+- **Publicado en la V3.7**: informe semanal para la IA en Ajustes, Historial (copiar o descargar cualquier semana en Markdown).
 
 ## Fuentes
 
-Este registro sale del código de la rama de la vista previa (`claude/project-thread-nnbyg8`, que lleva todo lo de `main` más lo pendiente), de las novedades de cada versión (`src/news.ts`) y de la memoria del proyecto. Las cifras (XP, monedas, niveles) están comprobadas en el código.
+Este registro sale del código de la rama de la vista previa (desde la V3.7, igual a `main`), de las novedades de cada versión (`src/news.ts`) y de la memoria del proyecto. Las cifras (XP, monedas, niveles) están comprobadas en el código.

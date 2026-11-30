@@ -45,7 +45,7 @@ Las misiones son las acciones pequeñas que cumplen los proyectos grandes y cons
 **Conexión con Reinos**
 - Una misión puede ser una construcción de un reino. Esas no se repiten.
 
-## Hecho en la vista previa (sin publicar)
+## Publicado en la V3.7 (30 de noviembre de 2026)
 
 - Submisiones plegadas por defecto, con un botón «N submisiones» para abrirlas.
 - Acciones a un toque al lado de cada misión (bloque, fecha, partir, repetir, editar y borrar) en vez del menú «⋯».
@@ -53,6 +53,10 @@ Las misiones son las acciones pequeñas que cumplen los proyectos grandes y cons
 - Los simulacros de Academy son misiones con su día del plan. Entregarlo cierra la misión, y cerrar la misión lo marca hecho en Academy.
 - Los simulacros que pide el plan del examen (a 35 días o menos) aparecen ya en Misiones con su día.
 - Añadir un bloque de tiempo en el calendario desde una misión.
+
+## Hecho en la vista previa (sin publicar)
+
+Nada por ahora.
 
 ## Retirado
 

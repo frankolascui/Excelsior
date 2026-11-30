@@ -36,9 +36,13 @@ Rendir cuentas y compararse de forma sana con gente cercana: ver cómo van tus a
 - Los datos de la semana publicados se acotan en el servidor para que nadie infle el ranking.
 - Fotos de perfil más seguras.
 
-## Hecho en la vista previa (sin publicar)
+## Publicado en la V3.7 (30 de noviembre de 2026)
 
 - Desde Academy se puede invitar a amigos a un grupo de estudio (ver Deep Work).
+
+## Hecho en la vista previa (sin publicar)
+
+Nada por ahora.
 
 ## Por aclarar
 

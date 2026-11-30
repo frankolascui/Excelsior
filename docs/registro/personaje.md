@@ -35,9 +35,13 @@ Ver el progreso a largo plazo (nivel, atributos y avatar) y las metas que lo gu√
 - Cofre con los premios comprados, congelados guardados y lo ya usado (devolver en 24 horas).
 - Trofeos (de gremio, MVP, corona semanal y amigos) y elegir tu t√≠tulo.
 
-## Hecho en la vista previa (sin publicar)
+## Publicado en la V3.7 (30 de noviembre de 2026)
 
 - Nada nuevo en Personaje.
+
+## Hecho en la vista previa (sin publicar)
+
+Nada por ahora.
 
 ## Retirado
 

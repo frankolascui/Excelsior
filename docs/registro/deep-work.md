@@ -51,13 +51,17 @@ Medir y proteger el tiempo de foco real, incluido el estudio, para que cada minu
 **Estadísticas**
 - Retención real y retención estimada por FSRS.
 
-## Hecho en la vista previa (sin publicar)
+## Publicado en la V3.7 (30 de noviembre de 2026)
 
 - **Plan de examen nuevo**: reparte simulacros según los días que faltan (por ejemplo D-10, D-4 y D-1), días de fallos si la nota es baja y sin tarjetas nuevas los 2 últimos días. Bloque de tiempo en el calendario desde cada día del plan.
 - **Grupos de estudio**: compartir una asignatura entera con amigos, con papeles de lector o editor y enlaces de invitación. El lector puede copiarla a su estantería. Máximo 30 personas.
 - **Apuntes más visuales** (siempre en Markdown): «Compruébalo» interactivo con su solución, recuadros con tipo (Imagina, Examen, Modelo, Ojo, Corrección, Currículo), subrayado, ★ de examen, esquemas y diagramas Mermaid.
 - Modos de lectura: Leer, Esquema en frío y Solo ★.
 - Reimportar un .md con el mismo título actualiza la hoja y permite volver a la versión anterior.
+
+## Hecho en la vista previa (sin publicar)
+
+Nada por ahora.
 
 ## Retirado
 

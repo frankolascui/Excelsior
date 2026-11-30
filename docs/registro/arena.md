@@ -38,9 +38,13 @@ Dar retos con plazo que empujen a mantener el ritmo unos días seguidos, y conve
 - Cofre: los premios comprados quedan guardados hasta que los usas. Historial de canjes.
 - El inventario (en Personaje) deja devolver un premio al cofre en las primeras 24 horas.
 
-## Hecho en la vista previa (sin publicar)
+## Publicado en la V3.7 (30 de noviembre de 2026)
 
 - Nada nuevo en la Arena.
+
+## Hecho en la vista previa (sin publicar)
+
+Nada por ahora.
 
 ## Por aclarar
 
