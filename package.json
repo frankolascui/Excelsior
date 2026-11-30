@@ -18,6 +18,7 @@
     "fsrs-browser": "^6.6.0",
     "fzstd": "^0.1.1",
     "github-slugger": "^2.0.0",
+    "jsxgraph": "1.14.3",
     "katex": "^0.16.47",
     "mermaid": "12.3.0",
     "react": "^19.3.0",

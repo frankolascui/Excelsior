@@ -2,14 +2,30 @@
 
 ## 1. Trazados fundamentales
 
-```svg
-<svg viewBox="0 0 300 200" class="claro">
-  <line x1="40" y1="150" x2="260" y2="150" stroke="#111" stroke-width="2"/>
-  <circle cx="40" cy="150" r="3" fill="#111"/><circle cx="260" cy="150" r="3" fill="#111"/>
-  <g class="paso"><path d="M150 40 A130 130 0 0 1 150 260" stroke="#2563eb" fill="none" transform="translate(-20 0)"/><text x="10" y="20" font-size="12" fill="#2563eb">1 · Arco desde A</text></g>
-  <g class="paso"><path d="M150 40 A130 130 0 0 0 150 260" stroke="#16a34a" fill="none" transform="translate(20 0)"/><text x="10" y="36" font-size="12" fill="#16a34a">2 · Arco desde B</text></g>
-  <g class="paso"><line x1="150" y1="20" x2="150" y2="190" stroke="#dc2626" stroke-width="2"/><text x="10" y="52" font-size="12" fill="#dc2626">3 · Mediatriz</text></g>
-</svg>
+```geometria
+claro
+A = punto(0, 0)
+B = punto(6, 0)
+s = segmento(A, B) grosor=2.5
+---
+c1 = circulo(A, B) discontinua color=azul grosor=1.5
+---
+c2 = circulo(B, A) discontinua color=verde grosor=1.5
+---
+P = interseccion(c1, c2, 0)
+Q = interseccion(c1, c2, 1)
+m = recta(P, Q) color=rojo grosor=2.5 nombre="Mediatriz"
+M = medio(A, B)
+```
+
+## 2. Funciones
+
+```geometria
+ejes
+cuadricula
+f = funcion("x^2/2 - 2", -4, 4) color=azul nombre="f(x)"
+g = funcion("sin(x)", -4, 4) color=naranja
+V = punto(0, -2)
 ```
 
 **Comprueba sin mirar:**

@@ -9,16 +9,46 @@ export const PageImagesCtx = createContext<{ ownerId: string; pageId: string } |
 /** En «Esquema en frío» los nombres de los dibujos salen tapados. */
 export const CoverLabelsCtx = createContext(false);
 
-/** Aplica al SVG ya pintado lo que toca: nombres tapados y pasos visibles. */
+const SVG_NS = 'http://www.w3.org/2000/svg';
+
+/**
+ * Aplica al SVG ya pintado lo que toca: nombres tapados y pasos visibles.
+ * Un nombre tapado se esconde y encima se pone una etiqueta lisa («?») del mismo tamaño: tocarla lo destapa.
+ */
 function paint(root: Element | null, hidden: boolean, revealed: Set<number>, step: number) {
   if (!root) return;
-  root.querySelectorAll('.etiqueta').forEach((el, i) => {
-    el.setAttribute('data-i', String(i));
-    el.classList.toggle('tapada', hidden && !revealed.has(i));
-  });
   root.querySelectorAll('g.paso').forEach((g, i) => {
     g.classList.toggle('paso-oculto', i >= step);
     g.classList.toggle('paso-actual', i === step - 1);
+  });
+  root.querySelectorAll('.tapa').forEach((t) => t.remove());
+  root.querySelectorAll('.etiqueta').forEach((el, i) => {
+    el.setAttribute('data-i', String(i));
+    const covered = hidden && !revealed.has(i);
+    el.classList.toggle('tapada', covered);
+    if (!covered || !(el instanceof SVGGraphicsElement) || el.closest('.paso-oculto')) return;
+    let box: DOMRect;
+    try { box = el.getBBox(); } catch { return; }
+    if (!box.width) return;
+    const pad = Math.max(2, box.height * 0.18);
+    const g = document.createElementNS(SVG_NS, 'g');
+    g.setAttribute('class', 'tapa');
+    g.setAttribute('data-i', String(i));
+    const t = el.getAttribute('transform');
+    if (t) g.setAttribute('transform', t);
+    const r = document.createElementNS(SVG_NS, 'rect');
+    r.setAttribute('x', String(box.x - pad));
+    r.setAttribute('y', String(box.y - pad / 2));
+    r.setAttribute('width', String(box.width + pad * 2));
+    r.setAttribute('height', String(box.height + pad));
+    r.setAttribute('rx', String((box.height + pad) / 2));
+    const q = document.createElementNS(SVG_NS, 'text');
+    q.setAttribute('x', String(box.x + box.width / 2));
+    q.setAttribute('y', String(box.y + box.height / 2));
+    q.setAttribute('font-size', String(box.height * 0.8));
+    q.textContent = '?';
+    g.append(r, q);
+    el.after(g);
   });
 }
 
@@ -49,7 +79,7 @@ export function SvgFigure({ code }: { code: string }) {
 
   /** Tocar un nombre tapado lo destapa; tocar el resto del dibujo lo abre en grande. */
   const onTap = (e: React.MouseEvent) => {
-    const label = (e.target as Element).closest('.etiqueta.tapada');
+    const label = (e.target as Element).closest('.tapa, .etiqueta.tapada');
     if (label) { const i = Number(label.getAttribute('data-i')); setRevealed((s) => new Set(s).add(i)); return; }
     if (!(e.currentTarget as HTMLElement).closest('.zoom-content')) setZoom(true);
   };
