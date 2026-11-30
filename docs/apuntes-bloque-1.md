@@ -7,7 +7,7 @@ Todo sigue siendo **Markdown normal**: el archivo `.md` se lee igual en cualquie
 La idea en una frase: **leer la hoja dos veces**. Primero se buscan las soluciones; después las preguntas, y a cada pregunta se le pega la solución con su mismo número.
 
 1. **Buscar la sección de soluciones.** Es un título `##` o `###` que empieza por «Soluciones». Llega hasta el siguiente título del mismo nivel (o mayor) o hasta el final. Dentro, cada `17. texto` es la solución de la pregunta 17. Si la solución ocupa varias líneas (con sangría o tras una línea en blanco), también entran.
-2. **Buscar los bloques de preguntas.** Un bloque empieza en la línea `**Compruébalo**` (o `### Compruébalo`, da igual mayúsculas o tilde) y sigue con una lista numerada. Termina en la primera línea que ya no es de la lista.
+2. **Buscar los bloques de preguntas.** Un bloque empieza en una línea «Compruébalo» o «Comprueba» (en `**negrita**` o como `###`, con o sin «sin mirar» y «:», da igual mayúsculas o tilde) y sigue con una lista numerada. Los números pueden ser `17.` o `1.1.` (como en Dibujo Técnico): el número se guarda como texto, «17» o «1.1». Termina en la primera línea que ya no es de la lista.
 3. **Unir.** Cada pregunta busca la solución con su número. Si un número sale dos veces (cada bloque empieza en 1), se reparten **en orden**: la primera pregunta 1 se lleva la primera solución 1.
 4. **¿Se quita la sección del final?** Solo si **todas** las preguntas encontraron su solución. Si falta alguna, la sección se deja tal cual, para no perder nada. Cuando se quita, también se va la raya `---` que suele ir justo antes.
 5. Lo que está dentro de bloques ``` no se mira nunca (podría ser un ejemplo de código).

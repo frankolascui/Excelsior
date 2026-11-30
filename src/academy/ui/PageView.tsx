@@ -1,5 +1,9 @@
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
-import { getPage, getSubject, listTopics, replacePageContent, updatePage } from '../study/api';
+import { getPage, getSubject, listTopics, replacePageContent, updatePage, uploadImage } from '../study/api';
+import { getUserId } from '../../cloud';
+import { safeName } from '../study/svg';
+import { CoverLabelsCtx, PageImagesCtx } from './Figures';
+import { isImageFile, pastedName, shrinkImage } from './images';
 import { canEdit, subjectAccess, type Access } from '../study/groups';
 import { headingsOf, sectionsOf, smartFormat, starOnly, stripLeadingTitle } from '../study/format';
 import { splitChecks, withCheckSlots, type CheckItem } from '../study/checks';
@@ -42,6 +46,7 @@ export function PageView({ subjectId, topicId, pageId, edit: wantEdit }: Props) 
   const [content, setContent] = useState('');
   const [beforeFormat, setBeforeFormat] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const [uploading, setUploading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const area = useRef<HTMLTextAreaElement>(null);
   const reading = useSheet(page?.content ?? '', page?.title ?? '');
@@ -81,7 +86,33 @@ export function PageView({ subjectId, topicId, pageId, edit: wantEdit }: Props) 
   }
 
   /** Al pegar, el texto entra ya ordenado (y con su formato si viene de Word o Docs). */
+  /** Pegar o arrastrar una imagen: se reduce, se sube a la carpeta de la hoja y se escribe ![](nombre) en el cursor. */
+  async function addImages(files: File[], el: HTMLTextAreaElement) {
+    if (!page || !files.length) return;
+    const at = el.selectionStart;
+    setUploading(true);
+    try {
+      const names: string[] = [];
+      for (const f of files) {
+        const blob = await shrinkImage(f);
+        const generic = !f.name || /^image\.(png|jpe?g|gif|webp)$/i.test(f.name);
+        const name = generic ? pastedName(blob.type) : safeName(f.name);
+        await uploadImage(page.id, name, blob);
+        names.push(name);
+      }
+      const text = names.map((n) => `![](${n})`).join('\n');
+      const before = content.slice(0, at);
+      const pad = before && !before.endsWith('\n') ? '\n' : '';
+      setContent(before + pad + text + '\n' + content.slice(at));
+      setError(null);
+      sfx.saved();
+    } catch (err) { setError((err as Error).message); sfx.error(); }
+    setUploading(false);
+  }
+
   function onPaste(e: React.ClipboardEvent<HTMLTextAreaElement>) {
+    const imgs = [...e.clipboardData.files].filter(isImageFile);
+    if (imgs.length) { e.preventDefault(); addImages(imgs, e.currentTarget); return; }
     const text = pastedMarkdown(e.clipboardData);
     if (!text.trim()) return;
     e.preventDefault();
@@ -134,7 +165,10 @@ export function PageView({ subjectId, topicId, pageId, edit: wantEdit }: Props) 
 
   const spine = { '--spine': subject?.color ?? 'var(--c2)' } as React.CSSProperties;
 
+  const images = { ownerId: page.user_id ?? getUserId() ?? '', pageId: page.id };
+
   return (
+    <PageImagesCtx.Provider value={images}>
     <section className="stack" style={spine}>
       <nav className="crumbs">
         <a className="back-btn" href={routeToHash({ view: 'asignatura', subjectId, topicId })} onClick={() => sfx.page()}><Icon name="left" size={16} /> Volver al tema</a>
@@ -161,13 +195,14 @@ export function PageView({ subjectId, topicId, pageId, edit: wantEdit }: Props) 
             {beforeFormat !== null && (
               <button className="ghost small" onClick={() => { setContent(beforeFormat); setBeforeFormat(null); sfx.undo(); }}><Icon name="undo" size={16} /> Deshacer</button>
             )}
-            <span className="muted small">Pega desde Word o Docs sin miedo: se conserva el formato. Ctrl+S guarda.</span>
+            <span className="muted small">{uploading ? 'Subiendo imagen…' : 'Pega desde Word o Docs sin miedo: se conserva el formato. Imágenes: pégalas o arrástralas. Ctrl+S guarda.'}</span>
           </div>
           <details className="cheats">
             <summary className="muted small">Chuleta de formato</summary>
             <p className="small mono">## Apartado · ### Subapartado · ## Apartado ★ (de examen) · **negrita** · ==subrayado== · - lista · 1. lista · | tabla | · $x^2$ · $$fórmula$$</p>
             <p className="small mono">&gt; recuadro · {(Object.keys(CALLOUTS) as CalloutKind[]).map((k) => `> [!${CALLOUTS[k].mark}] ${CALLOUTS[k].title.replace(/ \(.*/, '')}`).join(' · ')}</p>
             <p className="small mono">```(sin lenguaje) esquema con flechas ``` · ```mermaid diagrama ``` · **Compruébalo** + 1. pregunta … y al final ## Soluciones con 1. respuesta</p>
+            <p className="small mono">```svg dibujo ``` (class="claro" = fondo blanco · class="etiqueta" = nombre que se tapa · &lt;g class="paso"&gt; = paso a paso) · ![pie de foto](foto.png): pega o arrastra la imagen aquí</p>
           </details>
           <div className="editor">
             <textarea
@@ -175,6 +210,13 @@ export function PageView({ subjectId, topicId, pageId, edit: wantEdit }: Props) 
               value={content}
               onChange={(e) => { setContent(e.target.value); setBeforeFormat(null); }}
               onPaste={onPaste}
+              onDragOver={(e) => { if ([...e.dataTransfer.items].some((i) => i.kind === 'file')) e.preventDefault(); }}
+              onDrop={(e) => {
+                const imgs = [...e.dataTransfer.files].filter(isImageFile);
+                if (!imgs.length) return;
+                e.preventDefault();
+                addImages(imgs, e.currentTarget);
+              }}
               spellCheck
               placeholder="Escribe o pega aquí tus apuntes…"
             />
@@ -204,6 +246,7 @@ export function PageView({ subjectId, topicId, pageId, edit: wantEdit }: Props) 
       )}
       {error && <p className="error">{error}</p>}
     </section>
+    </PageImagesCtx.Provider>
   );
 }
 
@@ -280,7 +323,7 @@ function StudyModes({ pageId, markdown, checks }: { pageId: string; markdown: st
           <Suspense fallback={<p className="muted">Cargando…</p>}><Markdown text={starred} checks={checks} /></Suspense>
         </>
       )}
-      {shown === 'frio' && <ColdOutline key={markdown} pageId={pageId} markdown={markdown} checks={checks} />}
+      {shown === 'frio' && <CoverLabelsCtx.Provider value={true}><ColdOutline key={markdown} pageId={pageId} markdown={markdown} checks={checks} /></CoverLabelsCtx.Provider>}
     </>
   );
 }

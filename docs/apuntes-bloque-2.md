@@ -28,4 +28,4 @@ Con eso:
 - El modo elegido, por hoja, en este navegador (`localStorage`). Si el navegador no deja guardar, se abre en «Leer» y ya está.
 - La respuesta a «¿Cuántos apartados recordabas?» también se queda **solo en este navegador**, para enseñar «La última vez recordabas X de N». No va a Supabase.
 
-**Pendiente (no hecho):** guardar esas respuestas en una tabla `study_page_recalls` (fecha, hoja, recordados, total) con un SQL 09, para que Estadísticas lo muestre. Se dejó fuera porque sin la pantalla de Estadísticas no aporta nada y obliga a ejecutar otro SQL.
+**Pendiente (no hecho):** guardar esas respuestas en una tabla `study_page_recalls` (fecha, hoja, recordados, total) con un SQL 10 (el 09 es el de las imágenes), para que Estadísticas lo muestre. Se dejó fuera porque sin la pantalla de Estadísticas no aporta nada y obliga a ejecutar otro SQL.

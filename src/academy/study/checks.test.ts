@@ -39,8 +39,8 @@ describe('splitChecks', () => {
     const checks = segments[1];
     if (checks.kind !== 'checks') throw new Error();
     expect(checks.items).toEqual([
-      { n: 17, question: 'Identifica la figura: «El viento susurraba secretos a los árboles».', answer: '**Prosopopeya** (el viento hace una acción humana).' },
-      { n: 18, question: '¿Símil o metáfora?: «Tu pelo, oro fino».', answer: '**Metáfora**, porque no hay nexo.' },
+      { n: '17', question: 'Identifica la figura: «El viento susurraba secretos a los árboles».', answer: '**Prosopopeya** (el viento hace una acción humana).' },
+      { n: '18', question: '¿Símil o metáfora?: «Tu pelo, oro fino».', answer: '**Metáfora**, porque no hay nexo.' },
     ]);
     const tail = segments[2].kind === 'md' ? segments[2].text : '';
     expect(tail).toContain('## 9.3 Otro apartado');
@@ -52,7 +52,24 @@ describe('splitChecks', () => {
     const md = '### compruébalo\n\n3. Uno\n4. Dos\n\n## Soluciones\n3. A\n4. B\n';
     const { segments, solutionsUsed } = splitChecks(md);
     expect(solutionsUsed).toBe(true);
-    expect(segments).toEqual([{ kind: 'checks', items: [{ n: 3, question: 'Uno', answer: 'A' }, { n: 4, question: 'Dos', answer: 'B' }] }]);
+    expect(segments).toEqual([{ kind: 'checks', items: [{ n: '3', question: 'Uno', answer: 'A' }, { n: '4', question: 'Dos', answer: 'B' }] }]);
+  });
+
+  it('numeración 1.1. con «**Comprueba sin mirar:**» (Dibujo Técnico)', () => {
+    const md = '## 1. Trazados\n\n**Comprueba sin mirar:**\n1.1. ¿Qué es la mediatriz?\n1.2. ¿Y la bisectriz?\n\n## Soluciones\n1.1. La recta perpendicular por el punto medio.\n1.2. La que divide el ángulo en dos iguales.\n';
+    const { segments, solutionsUsed } = splitChecks(md);
+    expect(solutionsUsed).toBe(true);
+    expect(segments[1]).toEqual({ kind: 'checks', items: [
+      { n: '1.1', question: '¿Qué es la mediatriz?', answer: 'La recta perpendicular por el punto medio.' },
+      { n: '1.2', question: '¿Y la bisectriz?', answer: 'La que divide el ángulo en dos iguales.' },
+    ] });
+  });
+
+  it('acepta «Compruébalo (2 min)» y «### Comprueba»', () => {
+    for (const mark of ['**Compruébalo** (2 min)', '### Comprueba', '__COMPRUEBALO:__']) {
+      expect(splitChecks(`${mark}\n1. Uno\n`).segments[0].kind).toBe('checks');
+    }
+    expect(splitChecks('**Compruébalo esto que digo**\n1. Uno\n').segments).toHaveLength(1);
   });
 
   it('una solución puede ocupar varias líneas (y una pregunta también)', () => {
@@ -71,7 +88,7 @@ describe('splitChecks', () => {
     expect(solutionsUsed).toBe(false);
     const c = segments[0];
     if (c.kind !== 'checks') throw new Error();
-    expect(c.items).toEqual([{ n: 1, question: 'Uno', answer: 'A' }, { n: 2, question: 'Dos' }]);
+    expect(c.items).toEqual([{ n: '1', question: 'Uno', answer: 'A' }, { n: '2', question: 'Dos' }]);
     expect(segments[1].kind === 'md' && segments[1].text).toContain('## Soluciones\n1. A');
   });
 

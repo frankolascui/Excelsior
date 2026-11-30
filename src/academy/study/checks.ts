@@ -1,14 +1,18 @@
 // «Compruébalo» interactivo: une cada pregunta con su solución, que en las hojas está al final.
 // Lógica pura (texto entra, trozos salen): se prueba en checks.test.ts y se explica en docs/apuntes-bloque-1.md.
 
-export interface CheckItem { n: number; question: string; answer?: string }
+/** n es texto: «17» o «1.1» (Dibujo Técnico numera así). */
+export interface CheckItem { n: string; question: string; answer?: string }
 export type Segment =
   | { kind: 'md'; text: string }
   | { kind: 'checks'; items: CheckItem[] };
 
-// «**Compruébalo**», «**Compruébalo:**» o «### Compruébalo» (sin distinguir mayúsculas ni la tilde).
-const MARKER = /^\s{0,3}(?:#{2,3}\s+)?(?:\*\*|__)?\s*compru[eé]balo\s*:?\s*(?:\*\*|__)?\s*:?\s*$/i;
-const ITEM = /^\s{0,3}(\d{1,3})[.)]\s+(.*)$/;
+// «**Compruébalo**», «**Comprueba sin mirar:**» o «### Compruébalo» (sin distinguir mayúsculas ni la tilde),
+// con un paréntesis opcional detrás: «**Compruébalo** (2 min)».
+const MARKER = /^\s{0,3}(?:#{2,3}\s+)?(?:\*\*|__)?\s*compru[eé]ba(?:lo)?(?:\s+sin\s+mirar)?\s*:?\s*(?:\*\*|__)?\s*:?\s*(?:\([^)]*\))?\s*$/i;
+// «17. texto», «17) texto» o «1.1. texto» / «1.1 texto».
+const ITEM = /^\s{0,3}(\d{1,3}(?:\.\d{1,3})+\.?|\d{1,3}[.)])\s+(.*)$/;
+const itemNumber = (raw: string) => raw.replace(/[.)]$/, '');
 const HEADING = /^\s{0,3}(#{1,6})\s+(.*)$/;
 const FENCE = /^\s{0,3}(```|~~~)/;
 const SOLUTIONS = /^soluciones\b/i;
@@ -39,12 +43,12 @@ function joinTrim(lines: string[]): string {
  * (o separadas por una línea en blanco y con sangría) lo continúan. Devuelve los elementos y la línea
  * donde termina la lista.
  */
-function readList(lines: string[], start: number, stop: (i: number) => boolean): { items: { n: number; lines: string[] }[]; end: number } {
-  const items: { n: number; lines: string[] }[] = [];
+function readList(lines: string[], start: number, stop: (i: number) => boolean): { items: { n: string; lines: string[] }[]; end: number } {
+  const items: { n: string; lines: string[] }[] = [];
   let i = start;
   while (i < lines.length && !stop(i)) {
     const m = lines[i].match(ITEM);
-    if (m) { items.push({ n: Number(m[1]), lines: [m[2]] }); i++; continue; }
+    if (m) { items.push({ n: itemNumber(m[1]), lines: [m[2]] }); i++; continue; }
     if (!items.length) break;
     if (indented(lines[i])) { items[items.length - 1].lines.push(lines[i]); i++; continue; }
     if (blank(lines[i])) {
@@ -96,7 +100,7 @@ export function splitChecks(markdown: string): { segments: Segment[]; solutionsU
 
   // 1. Las soluciones, en el orden en que aparecen. Si un número se repite (cada bloque empieza en 1),
   //    se reparten en orden: la primera pregunta 1 se lleva la primera solución 1.
-  const answers = new Map<number, string[]>();
+  const answers = new Map<string, string[]>();
   if (sol) {
     let i = sol.from + 1;
     while (i < sol.to) {

@@ -20,6 +20,8 @@ export interface Topic {
 
 export interface Page {
   id: string;
+  /** Dueño de la hoja (las imágenes se guardan en su carpeta). */
+  user_id?: string;
   topic_id: string;
   title: string;
   content: string; // Markdown

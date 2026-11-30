@@ -1,11 +1,13 @@
 import { useEffect, useState } from 'react';
 import {
-  createPage, createTopic, getPage, replacePageContent, updateSubject, deletePage, deleteTopic, getSubject, listPages, listTopics,
+  createPage, createTopic, getPage, replacePageContent, uploadImage, updateSubject, deletePage, deleteTopic, getSubject, listPages, listTopics,
   savePositions, updateTopic, type PageSummary,
 } from '../study/api';
 import { byPosition, nextPosition, routeToHash, swapWithNeighbour, titleFromMarkdown } from '../study/logic';
 import type { Subject, Topic } from '../study/types';
 import { tidyText, titleKey } from '../study/format';
+import { localImages, safeName } from '../study/svg';
+import { isImageFile, shrinkImage } from './images';
 import { sfx } from '../sfx';
 import { askConfirm, askText } from './Dialog';
 import { CardsPanel } from './CardsPanel';
@@ -187,8 +189,11 @@ function TopicPanel({ subjectId, topic, access, onMove, onRename, onDelete, onTo
    * Cada archivo .md elegido se convierte en una hoja al final del tema.
    * Si ya hay una hoja con el mismo título, pregunta (una sola vez) si actualizarla en vez de duplicarla.
    */
-  async function importFiles(files: File[]) {
+  async function importFiles(all: File[]) {
     if (!pages) return;
+    // Las imágenes que vengan junto a los .md se suben a la hoja que las nombra (![pie](estomago.png)).
+    const pics = new Map(all.filter(isImageFile).map((f) => [safeName(f.name), f]));
+    const files = all.filter((f) => !isImageFile(f));
     const read = await Promise.all(files.map(async (f) => {
       const content = tidyText(await f.text());
       return { title: titleFromMarkdown(f.name, content), content };
@@ -202,19 +207,32 @@ function TopicPanel({ subjectId, topic, access, onMove, onRename, onDelete, onTo
         : { title: `Ya tienes ${same.length} de estas hojas`, message: `${same.map((r) => `«${r.title}»`).join(', ')}. ¿Las actualizo con estos archivos? Si te arrepientes, en cada hoja tienes ⋯ › Volver a la versión anterior.`, confirmLabel: 'Actualizar', cancelLabel: 'Crear otras' });
     }
     let undoMissing = false;
+    const used = new Set<string>();
+    const notes: string[] = [];
     await act(async () => {
       let pos = nextPosition(pages);
       for (const r of read) {
         const old = update ? byKey.get(titleKey(r.title)) : undefined;
+        let pageId: string;
         if (old) {
+          pageId = old.id;
           const before = (await getPage(old.id)).content;
           if (before !== r.content && !(await replacePageContent(old.id, { content: r.content }, before))) undoMissing = true;
         } else {
-          await createPage({ topic_id: topic.id, title: r.title, content: r.content, position: pos++ });
+          pageId = (await createPage({ topic_id: topic.id, title: r.title, content: r.content, position: pos++ })).id;
+        }
+        for (const name of localImages(r.content)) {
+          const f = pics.get(name);
+          if (!f) continue;
+          used.add(name);
+          try { await uploadImage(pageId, name, await shrinkImage(f)); } catch (err) { notes.push(`«${name}»: ${(err as Error).message}`); }
         }
       }
     }, sfx.confirm);
-    if (undoMissing) setError('Hoja actualizada. Para poder volver a la versión anterior, ejecuta supabase/08-hojas-version.sql en el SQL Editor de Supabase.');
+    const unused = [...pics.keys()].filter((n) => !used.has(n));
+    if (unused.length) notes.push(`No se ${unused.length === 1 ? 'subió' : 'subieron'} ${unused.map((n) => `«${n}»`).join(', ')}: ningún .md ${unused.length === 1 ? 'la nombra' : 'las nombra'}.`);
+    if (undoMissing) notes.push('Hoja actualizada. Para poder volver a la versión anterior, ejecuta supabase/08-hojas-version.sql en el SQL Editor de Supabase.');
+    if (notes.length) setError(notes.join(' '));
   }
 
   return (
@@ -266,7 +284,7 @@ function TopicPanel({ subjectId, topic, access, onMove, onRename, onDelete, onTo
       </div>}
       {importing && (
         <Modal title="Importar resúmenes" onClose={() => setImporting(false)}>
-          <DropZone accept=".md,.markdown,.txt,text/markdown" multiple hint="uno o varios .md o .txt; cada archivo será una hoja"
+          <DropZone accept=".md,.markdown,.txt,text/markdown,.png,.jpg,.jpeg,.webp,.gif,.svg,image/*" multiple hint="uno o varios .md o .txt (cada archivo será una hoja) y, si quieres, las imágenes que nombran"
             onFiles={(files) => { setImporting(false); importFiles(files); }} />
         </Modal>
       )}

@@ -14,6 +14,7 @@ import { CHECKS_LANG, type CheckItem } from '../study/checks';
 import { Checks } from './Checks';
 import { Icon, type IconName } from './Icon';
 import { Mermaid } from './Mermaid';
+import { StudyImage, SvgFigure } from './Figures';
 
 const CALLOUT_ICON: Record<CalloutKind, IconName> = {
   imagina: 'bulb', examen: 'star', modelo: 'pen', ojo: 'alert', correccion: 'edit', curriculo: 'book',
@@ -43,6 +44,7 @@ function CheckSlot({ index }: { index: number }) {
 const COMPONENTS: Components = {
   // Las tablas anchas se desplazan de lado dentro de su marco, sin romper la hoja en el móvil.
   table: ({ node: _node, ...props }) => <div className="table-wrap"><table {...props} /></div>,
+  img: ({ src, alt }) => <StudyImage src={typeof src === 'string' ? src : undefined} alt={alt} />,
   blockquote: ({ node: _node, children, className, ...props }) => {
     const kind = (props as Record<string, unknown>)['data-callout'] as CalloutKind | undefined;
     const k: CalloutKind = kind && kind in CALLOUTS ? kind : 'imagina';
@@ -58,6 +60,7 @@ const COMPONENTS: Components = {
     const { lang, text: code } = codeOf(node);
     if (lang === CHECKS_LANG && /^\d+$/.test(code.trim())) return <CheckSlot index={Number(code.trim())} />;
     if (lang === 'mermaid') return <Mermaid code={code} />;
+    if (lang === 'svg') return <SvgFigure code={code} />;
     if (lang === null || lang === 'esquema') return <pre className="esquema" {...props}>{children}</pre>;
     return <pre {...props}>{children}</pre>;
   },

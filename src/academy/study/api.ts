@@ -76,6 +76,8 @@ export async function updateTopic(id: string, patch: Partial<Omit<Topic, 'id' | 
   check(await sb().from('study_topics').update(patch).eq('id', id));
 }
 export async function deleteTopic(id: string) {
+  // Antes, las imágenes de sus hojas (si no se borrasen, se quedarían ocupando espacio).
+  try { for (const p of await listPages(id)) await deletePageImages(p.id); } catch { /* sin imágenes o sin permiso */ }
   check(await sb().from('study_topics').delete().eq('id', id));
 }
 
@@ -85,7 +87,7 @@ export type PageSummary = Omit<Page, 'content'>;
 export async function listPages(topicId: string): Promise<PageSummary[]> {
   return check(await sb().from('study_pages').select('id, topic_id, title, position, updated_at').eq('topic_id', topicId).order('position'));
 }
-const PAGE_COLS = 'id, topic_id, title, content, position, updated_at';
+const PAGE_COLS = 'id, user_id, topic_id, title, content, position, updated_at';
 /** La columna prev_content solo existe tras ejecutar 08-hojas-version.sql; si falta, se recuerda y no se vuelve a pedir. */
 let noPrevColumn = false;
 const missingPrev = (e: { message: string } | null) => !!e && /prev_content/.test(e.message);
@@ -119,7 +121,50 @@ export async function updatePage(id: string, patch: Partial<Pick<Page, 'title' |
   check(await sb().from('study_pages').update(patch).eq('id', id));
 }
 export async function deletePage(id: string) {
+  await deletePageImages(id);
   check(await sb().from('study_pages').delete().eq('id', id));
+}
+
+// ---------- Imágenes de las hojas (Supabase Storage, supabase/09-imagenes.sql) ----------
+// Cada imagen vive en el bucket privado «study-images», en <dueño de la hoja>/<id de la hoja>/<nombre>.
+// En el .md se escribe solo el nombre: ![Estómago](estomago.png). Para verla se pide una dirección firmada
+// que caduca a los 10 minutos (se guarda 9 en memoria para no pedirla en cada dibujo).
+const BUCKET = 'study-images';
+const signed = new Map<string, { url: string; until: number }>();
+const imagePath = (ownerId: string, pageId: string, name: string) => `${ownerId}/${pageId}/${name}`;
+
+/** Dirección firmada de una imagen de una hoja. Lanza un error si no existe o no tienes permiso. */
+export async function imageUrl(ownerId: string, pageId: string, name: string): Promise<string> {
+  const path = imagePath(ownerId, pageId, name);
+  const hit = signed.get(path);
+  if (hit && hit.until > Date.now()) return hit.url;
+  const { data, error } = await sb().storage.from(BUCKET).createSignedUrl(path, 600);
+  if (error || !data) throw new Error(error?.message ?? 'Imagen no encontrada');
+  signed.set(path, { url: data.signedUrl, until: Date.now() + 9 * 60_000 });
+  return data.signedUrl;
+}
+
+/** Sube (o reemplaza) una imagen de una hoja tuya. */
+export async function uploadImage(pageId: string, name: string, file: Blob): Promise<void> {
+  const path = imagePath(me(), pageId, name);
+  const { error } = await sb().storage.from(BUCKET).upload(path, file, { upsert: true, contentType: file.type || undefined });
+  if (error) {
+    throw new Error(/bucket not found|not found/i.test(error.message)
+      ? 'Para guardar imágenes, ejecuta antes supabase/09-imagenes.sql en el SQL Editor de Supabase.'
+      : /row-level security|unauthorized|403/i.test(error.message)
+        ? 'Solo quien creó la asignatura puede subir imágenes a sus hojas.'
+        : error.message);
+  }
+  signed.delete(path);
+}
+
+/** Borra todas las imágenes de una hoja tuya (al borrar la hoja). Si no hay bucket o imágenes, no pasa nada. */
+export async function deletePageImages(pageId: string): Promise<void> {
+  try {
+    const folder = `${me()}/${pageId}`;
+    const { data } = await sb().storage.from(BUCKET).list(folder, { limit: 1000 });
+    if (data?.length) await sb().storage.from(BUCKET).remove(data.map((f) => `${folder}/${f.name}`));
+  } catch { /* sin bucket todavía */ }
 }
 
 /** Guarda varias posiciones nuevas (al mover arriba o abajo). */
