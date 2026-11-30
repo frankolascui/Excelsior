@@ -1,8 +1,8 @@
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { getPage, getSubject, listTopics, replacePageContent, updatePage } from '../study/api';
 import { canEdit, subjectAccess, type Access } from '../study/groups';
-import { smartFormat, stripLeadingTitle } from '../study/format';
-import { splitChecks, withCheckSlots } from '../study/checks';
+import { headingsOf, sectionsOf, smartFormat, starOnly, stripLeadingTitle } from '../study/format';
+import { splitChecks, withCheckSlots, type CheckItem } from '../study/checks';
 import { CALLOUTS, insertCallout, type CalloutKind } from '../study/callouts';
 import { routeToHash } from '../study/logic';
 import { pastedMarkdown } from '../study/paste';
@@ -196,9 +196,8 @@ export function PageView({ subjectId, topicId, pageId, edit: wantEdit }: Props) 
                 </div>
               )}
             </header>
-            <Suspense fallback={null}><Toc text={reading.markdown} /></Suspense>
             {page.content.trim()
-              ? <Suspense fallback={<p className="muted">Cargando…</p>}><Markdown text={reading.markdown} checks={reading.blocks} /></Suspense>
+              ? <StudyModes pageId={page.id} markdown={reading.markdown} checks={reading.blocks} />
               : <p className="muted">{editable ? 'Hoja en blanco. Pulsa Editar para escribir o pegar tus apuntes.' : 'Hoja en blanco.'}</p>}
           </article>
         </div>
@@ -226,5 +225,127 @@ function CalloutPicker({ onPick }: { onPick: (k: CalloutKind) => void }) {
         ))}
       </ul>
     </details>
+  );
+}
+
+type Mode = 'leer' | 'frio' | 'estrella';
+const MODES: { id: Mode; label: string; hint: string }[] = [
+  { id: 'leer', label: 'Leer', hint: 'La hoja entera' },
+  { id: 'frio', label: 'Esquema en frío', hint: 'Solo los títulos: recuerda y luego abre' },
+  { id: 'estrella', label: 'Solo ★', hint: 'Lo marcado para el examen' },
+];
+const modeKey = (id: string) => `excelsior:hoja-modo:${id}`;
+const recallKey = (id: string) => `excelsior:hoja-recuerdo:${id}`;
+function readLocal<T>(key: string, fallback: T): T {
+  try { const v = localStorage.getItem(key); return v ? (JSON.parse(v) as T) : fallback; } catch { return fallback; }
+}
+function writeLocal(key: string, value: unknown) {
+  try { localStorage.setItem(key, JSON.stringify(value)); } catch { /* sin almacenamiento */ }
+}
+
+/**
+ * Tres formas de usar la hoja (se recuerda la elegida en cada hoja, en este navegador):
+ * Leer (entera), Esquema en frío (solo títulos; recuerdas y abres) y Solo ★ (lo de examen).
+ */
+function StudyModes({ pageId, markdown, checks }: { pageId: string; markdown: string; checks: CheckItem[][] }) {
+  const starred = useMemo(() => starOnly(markdown), [markdown]);
+  const [mode, setMode] = useState<Mode>(() => readLocal<Mode>(modeKey(pageId), 'leer'));
+  const shown: Mode = mode === 'estrella' && !starred ? 'leer' : mode;
+  const pick = (m: Mode) => { setMode(m); writeLocal(modeKey(pageId), m); sfx.tick(); };
+  return (
+    <>
+      <div className="study-modes">
+        <div className="segmented" role="radiogroup" aria-label="Cómo usar la hoja">
+          {MODES.map((m) => {
+            const off = m.id === 'estrella' && !starred;
+            return (
+              <button key={m.id} type="button" role="radio" aria-checked={shown === m.id} disabled={off}
+                title={off ? 'Esta hoja no marca nada con ★' : m.hint} onClick={() => pick(m.id)}>
+                {m.label}
+              </button>
+            );
+          })}
+        </div>
+        {!starred && <span className="muted small">Esta hoja no marca nada con ★</span>}
+      </div>
+      {shown === 'leer' && (
+        <>
+          <Suspense fallback={null}><Toc text={markdown} /></Suspense>
+          <Suspense fallback={<p className="muted">Cargando…</p>}><Markdown text={markdown} checks={checks} /></Suspense>
+        </>
+      )}
+      {shown === 'estrella' && (
+        <>
+          <p className="mode-note muted small"><Icon name="star" size={14} /> Solo los apartados con ★ y los recuadros «Esto cae en el examen». Para el repaso del día antes.</p>
+          <Suspense fallback={<p className="muted">Cargando…</p>}><Markdown text={starred} checks={checks} /></Suspense>
+        </>
+      )}
+      {shown === 'frio' && <ColdOutline key={markdown} pageId={pageId} markdown={markdown} checks={checks} />}
+    </>
+  );
+}
+
+/** Esquema en frío: solo los títulos. Escribe de memoria lo que recuerdes y luego abre cada apartado. */
+function ColdOutline({ pageId, markdown, checks }: { pageId: string; markdown: string; checks: CheckItem[][] }) {
+  const sections = useMemo(() => sectionsOf(markdown).filter((s) => s.heading), [markdown]);
+  const [open, setOpen] = useState<Set<number>>(() => new Set());
+  const [last, setLast] = useState(() => readLocal<{ n: number; total: number; on: string } | null>(recallKey(pageId), null));
+  const [answered, setAnswered] = useState<number | null>(null);
+  const all = sections.length > 0 && open.size === sections.length;
+  const show = (i: number) => { setOpen((s) => new Set(s).add(i)); sfx.tick(); };
+
+  if (!sections.length) return <p className="muted">Esta hoja no tiene apartados (##): no hay esquema que recordar.</p>;
+  return (
+    <div className="cold">
+      <p className="mode-note">
+        <Icon name="layers" size={16} /> Escribe de memoria lo que recuerdes de cada apartado y luego ábrelo.
+        {last && <span className="muted small"> La última vez recordabas {last.n} de {last.total}.</span>}
+      </p>
+      <ol className="cold-list">
+        {sections.map((s, i) => {
+          const subs = headingsOf(s.body).filter((h) => h.level === 3);
+          return (
+            <li key={i} className={open.has(i) ? 'cold-item is-open' : 'cold-item'}>
+              {open.has(i) ? (
+                <Suspense fallback={<p className="muted">Cargando…</p>}><Markdown text={`${s.raw}\n\n${s.body}`} checks={checks} /></Suspense>
+              ) : (
+                <>
+                  <div className="cold-head">
+                    <h2 className="cold-title">{s.heading!.text.replace(/★/g, '').trim()}{s.star && <span className="exam-badge" />}</h2>
+                    <button type="button" className="secondary small" onClick={() => show(i)}><Icon name="eye" size={14} /> Mostrar</button>
+                  </div>
+                  {subs.length > 0 && <ul className="cold-subs">{subs.map((h) => <li key={h.slug}>{h.text.replace(/★/g, '').trim()}</li>)}</ul>}
+                </>
+              )}
+            </li>
+          );
+        })}
+      </ol>
+      {!all && open.size < sections.length && (
+        <button type="button" className="link small" onClick={() => setOpen(new Set(sections.map((_, i) => i)))}>Abrir todos</button>
+      )}
+      {all && (
+        <div className="recall">
+          {answered === null ? (
+            <>
+              <p>¿Cuántos apartados recordabas?</p>
+              <div className="recall-btns">
+                {Array.from({ length: sections.length + 1 }, (_, n) => (
+                  <button key={n} type="button" className="secondary small" onClick={() => {
+                    const r = { n, total: sections.length, on: new Date().toISOString().slice(0, 10) };
+                    writeLocal(recallKey(pageId), r);
+                    setLast(r);
+                    setAnswered(n);
+                    sfx.saved();
+                  }}>{n}</button>
+                ))}
+              </div>
+            </>
+          ) : (
+            <p>Anotado: {answered} de {sections.length}. {answered === sections.length ? 'Lo tienes.' : 'Repasa los que no salían y vuelve a intentarlo mañana.'}</p>
+          )}
+        </div>
+      )}
+    </div>
   );
 }

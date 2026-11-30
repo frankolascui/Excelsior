@@ -189,6 +189,28 @@ await page.click('button:has-text("Volver a la versión anterior")');
 await page.waitForTimeout(300);
 check(!db.study_pages[0].content.includes('lítote') && (await page.locator('.paper').innerText()).includes('Hipérbole e ironía'), '«Volver a la versión anterior» funciona');
 
+// Modos de estudio (bloque 2)
+await openSheet(page, 'p1');
+await page.click('.study-modes button:has-text("Esquema en frío")');
+check(await page.locator('.cold-item').count() === 3 && await page.locator('.paper .md').count() === 0, 'Esquema en frío: solo los títulos de los 3 apartados');
+await page.locator('.paper').screenshot({ path: `${out}/apuntes-08-esquema-frio.png` });
+for (let i = 0; i < 3; i++) await page.locator('.cold-item button:has-text("Mostrar")').first().click();
+check(await page.isVisible('text=¿Cuántos apartados recordabas?'), 'al abrirlos todos pregunta cuántos recordabas');
+await page.click('.recall-btns button:has-text("2")');
+check(await page.isVisible('text=Anotado: 2 de 3'), 'se anota lo recordado');
+await openSheet(page, 'p1');
+check(await page.locator('.study-modes [aria-checked="true"]').innerText() === 'Esquema en frío', 'el modo elegido se recuerda en cada hoja');
+check(await page.isVisible('text=La última vez recordabas 2 de 3'), 'y la última vez que lo intentaste');
+await page.click('.study-modes button:has-text("Solo ★")');
+const starText = await page.locator('.paper').innerText();
+check(/LAS PAREJAS/i.test(starText) && /Esto cae en el examen/i.test(starText) && !/Hipérbole e ironía/i.test(starText), 'Solo ★: el apartado con ★ y nada más');
+await page.locator('.paper').screenshot({ path: `${out}/apuntes-09-solo-estrella.png` });
+await page.click('.study-modes button:has-text("Leer")');
+await openSheet(page, 'p3');
+check(await page.locator('.study-modes button:has-text("Solo ★")').isDisabled() === false, 'una hoja con [!EXAMEN] permite Solo ★');
+await page.evaluate(() => { location.hash = '#academy/a/s1/t/t1/h/p2'; });
+await page.waitForSelector('.paper .md');
+
 // ---------- Móvil (390 px) ----------
 const m = await login({ width: 390, height: 844 });
 await openSheet(m, 'p1');

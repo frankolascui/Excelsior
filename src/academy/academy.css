@@ -779,3 +779,22 @@
 .acad .tune-link:hover { border-color: var(--c2); }
 .acad .tune-link > span { flex: 1; display: grid; }
 .acad .tune-link > .icon:first-child { color: var(--c2); }
+
+/* ---------- Modos de estudio de una hoja (Leer · Esquema en frío · Solo ★) ---------- */
+.acad .study-modes { max-width: 760px; margin: -6px auto 16px; display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.acad .study-modes .segmented button:disabled { opacity: 0.4; cursor: not-allowed; }
+.acad .mode-note { max-width: 760px; width: 100%; margin: 0 auto 14px; justify-content: flex-start; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.acad .mode-note .icon { color: var(--exam); flex: none; }
+.acad .cold { max-width: 760px; margin-inline: auto; display: grid; gap: 12px; }
+.acad .cold-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.acad .cold-item { border: 1px solid var(--line); border-radius: 14px; padding: 12px 14px; background: var(--surface); }
+.acad .cold-item.is-open { background: none; border-color: color-mix(in srgb, var(--spine) 30%, var(--line)); }
+.acad .cold-head { display: flex; align-items: center; gap: 12px; }
+.acad .cold-title { flex: 1; margin: 0; font-family: var(--display); font-size: 21px; line-height: 1.25; padding-left: 12px; border-left: 4px solid var(--spine); }
+.acad .cold-title .exam-badge { float: none; display: inline-block; margin: 0 0 0 10px; vertical-align: middle; padding: 1px 10px; border-radius: 99px; font-family: inherit; font-size: 12px; font-weight: 800; line-height: 1.6; letter-spacing: 0.06em; text-transform: uppercase; color: var(--exam); background: color-mix(in srgb, var(--exam) 14%, transparent); border: 1px solid color-mix(in srgb, var(--exam) 50%, transparent); }
+.acad .cold-title .exam-badge::before { content: '★ Examen'; }
+.acad .cold-subs { margin: 8px 0 0 16px; padding-left: 16px; color: var(--muted); font-size: 15px; display: grid; gap: 2px; }
+.acad .recall { border: 1px dashed color-mix(in srgb, var(--spine) 50%, var(--line)); border-radius: 14px; padding: 12px 14px; display: grid; gap: 8px; }
+.acad .recall p { margin: 0; font-weight: 600; }
+.acad .recall-btns { display: flex; flex-wrap: wrap; gap: 6px; }
+.acad .recall-btns button { min-width: 38px; justify-content: center; }
