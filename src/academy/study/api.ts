@@ -85,8 +85,32 @@ export type PageSummary = Omit<Page, 'content'>;
 export async function listPages(topicId: string): Promise<PageSummary[]> {
   return check(await sb().from('study_pages').select('id, topic_id, title, position, updated_at').eq('topic_id', topicId).order('position'));
 }
+const PAGE_COLS = 'id, topic_id, title, content, position, updated_at';
+/** La columna prev_content solo existe tras ejecutar 08-hojas-version.sql; si falta, se recuerda y no se vuelve a pedir. */
+let noPrevColumn = false;
+const missingPrev = (e: { message: string } | null) => !!e && /prev_content/.test(e.message);
+
 export async function getPage(id: string): Promise<Page> {
-  return check(await sb().from('study_pages').select('id, topic_id, title, content, position, updated_at').eq('id', id).single());
+  if (!noPrevColumn) {
+    const res = await sb().from('study_pages').select(`${PAGE_COLS}, prev_content`).eq('id', id).single();
+    if (!missingPrev(res.error)) return check(res) as Page;
+    noPrevColumn = true;
+  }
+  return check(await sb().from('study_pages').select(PAGE_COLS).eq('id', id).single());
+}
+
+/**
+ * Actualiza una hoja con un archivo importado y guarda lo que había en prev_content, para poder deshacer.
+ * Devuelve false si la base de datos aún no tiene esa columna (se actualiza igual, pero sin deshacer).
+ */
+export async function replacePageContent(id: string, patch: { title?: string; content: string }, previous: string): Promise<boolean> {
+  if (!noPrevColumn) {
+    const res = await sb().from('study_pages').update({ ...patch, prev_content: previous }).eq('id', id);
+    if (!missingPrev(res.error)) { check(res); return true; }
+    noPrevColumn = true;
+  }
+  check(await sb().from('study_pages').update(patch).eq('id', id));
+  return false;
 }
 export async function createPage(p: Pick<Page, 'topic_id' | 'title' | 'content' | 'position'>): Promise<PageSummary> {
   return check(await sb().from('study_pages').insert(p).select('id, topic_id, title, position, updated_at').single());

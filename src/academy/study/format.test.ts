@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { headingsOf, plainPreview, smartFormat, tidyText } from './format';
+import { examCallouts, sectionsOf, starOnly, stripLeadingTitle } from './format';
 
 describe('tidyText (al pegar)', () => {
   it('convierte viñetas raras en listas', () => {
@@ -49,5 +50,58 @@ describe('plainPreview', () => {
   });
   it('una línea que empieza en negrita no es una viñeta', () => {
     expect(tidyText('**Total: 10 puntos.** Sin apuntes.\n* uno')).toBe('**Total: 10 puntos.** Sin apuntes.\n- uno\n');
+  });
+});
+
+describe('stripLeadingTitle', () => {
+  it('quita el # del principio si es el título de la hoja (sin mayúsculas ni signos)', () => {
+    expect(stripLeadingTitle('# Lengua · U9: las figuras\n\nTexto', 'lengua u9 las figuras')).toBe('Texto');
+    expect(stripLeadingTitle('\n#  Tema 2 — Conocimiento ★\nTexto', 'Tema 2: conocimiento')).toBe('Texto');
+  });
+  it('si no coincide o no está al principio, no toca nada', () => {
+    expect(stripLeadingTitle('# Otro\nTexto', 'Tema')).toBe('# Otro\nTexto');
+    expect(stripLeadingTitle('Intro\n# Tema\n', 'Tema')).toBe('Intro\n# Tema\n');
+    expect(stripLeadingTitle('## Tema\n', 'Tema')).toBe('## Tema\n');
+  });
+});
+
+describe('sectionsOf', () => {
+  const md = 'Intro\n\n## Uno ★\nA\n### Uno.1\nB\n```\n## no es título\n```\n## Dos\nC';
+  it('parte por ##, con los ### dentro y respetando los bloques de código', () => {
+    const s = sectionsOf(md);
+    expect(s.map((x) => x.heading?.text ?? null)).toEqual([null, 'Uno ★', 'Dos']);
+    expect(s[0].body).toBe('Intro');
+    expect(s[1].body).toBe('A\n### Uno.1\nB\n```\n## no es título\n```');
+    expect(s.map((x) => x.star)).toEqual([false, true, false]);
+    expect(s[1].heading?.slug).toBe(headingsOf(md)[0].slug);
+  });
+  it('sin ## devuelve solo la sección 0', () => {
+    expect(sectionsOf('Solo texto')).toEqual([{ heading: null, body: 'Solo texto', star: false, raw: '' }]);
+  });
+});
+
+describe('starOnly', () => {
+  it('se queda con los ## con ★, los ### con ★ y los recuadros [!EXAMEN]', () => {
+    const md = [
+      '> [!EXAMEN]\n> Fecha clave', 'Intro normal',
+      '## A ★', 'Todo esto entra',
+      '## B', 'Esto no', '> [!EXAMEN]\n> Pero esto sí', '### B.1 ★', 'Y esto', '### B.2', 'Esto no',
+      '## C', 'Nada aquí',
+    ].join('\n\n');
+    const out = starOnly(md);
+    expect(out).toContain('Fecha clave');
+    expect(out).toContain('## A ★\n\nTodo esto entra');
+    expect(out).toContain('## B');
+    expect(out).toContain('Pero esto sí');
+    expect(out).toContain('### B.1 ★\n\nY esto');
+    expect(out).not.toContain('Esto no');
+    expect(out).not.toContain('## C');
+    expect(out).not.toContain('Intro normal');
+  });
+  it('devuelve vacío si la hoja no marca nada', () => {
+    expect(starOnly('## A\ntexto\n> nota')).toBe('');
+  });
+  it('examCallouts coge el recuadro entero', () => {
+    expect(examCallouts('x\n> [!examen]\n> a\n> b\ny')).toEqual(['> [!examen]\n> a\n> b']);
   });
 });

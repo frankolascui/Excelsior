@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from 'react';
 import { sfx } from '../sfx';
 import { Icon } from './Icon';
 
-interface ConfirmReq { kind: 'confirm'; title: string; message?: string; confirmLabel?: string; danger?: boolean; resolve: (v: boolean) => void }
+interface ConfirmReq { kind: 'confirm'; title: string; message?: string; confirmLabel?: string; cancelLabel?: string; danger?: boolean; resolve: (v: boolean) => void }
 interface TextReq { kind: 'text'; title: string; label?: string; initial?: string; confirmLabel?: string; resolve: (v: string | null) => void }
 type Req = ConfirmReq | TextReq;
 
@@ -64,7 +64,7 @@ export function DialogHost() {
           </label>
         )}
         <div className="dialog-actions">
-          <button type="button" className="ghost" onClick={() => close(false)}>Cancelar</button>
+          <button type="button" className="ghost" onClick={() => close(false)}>{(req.kind === 'confirm' && req.cancelLabel) || 'Cancelar'}</button>
           <button ref={okRef} className={danger ? 'danger-btn' : 'primary'} disabled={req.kind === 'text' && !text.trim()}>
             {req.confirmLabel ?? (req.kind === 'text' ? 'Guardar' : 'Aceptar')}
           </button>

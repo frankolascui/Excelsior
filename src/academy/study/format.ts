@@ -96,3 +96,109 @@ export function plainPreview(markdown: string): string {
     .replace(/^#{1,6}\s+/gm, '')
     .trim();
 }
+
+/** Para comparar títulos: sin mayúsculas, tildes, signos ni estrellas. */
+export function titleKey(s: string): string {
+  return s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9ñ]+/g, ' ').trim();
+}
+
+/**
+ * Título repetido: si la primera línea con contenido es «# X» y X es el título de la hoja,
+ * se quita (la cabecera de la hoja ya lo muestra). Si no coincide, la hoja queda igual.
+ */
+export function stripLeadingTitle(markdown: string, title: string): string {
+  const m = markdown.match(/^(\s*\n)?[ \t]{0,3}#[ \t]+(.+?)[ \t]*#*[ \t]*(\n|$)/);
+  if (!m || !titleKey(title) || titleKey(m[2]) !== titleKey(title)) return markdown;
+  return markdown.slice(m[0].length).replace(/^\s*\n/, '');
+}
+
+/** raw = la línea «## …» tal cual estaba (para volver a montar la hoja). */
+export interface Section { heading: Heading | null; body: string; star: boolean; raw: string }
+
+/**
+ * Parte la hoja por sus «##». El texto antes del primer ## es la sección 0, sin título.
+ * Los ### quedan dentro de su ##. Lo que está dentro de bloques ``` no cuenta como título.
+ * star = el título lleva ★.
+ */
+export function sectionsOf(markdown: string): Section[] {
+  const slugger = new GithubSlugger();
+  const out: Section[] = [{ heading: null, body: '', star: false, raw: '' }];
+  const body: string[][] = [[]];
+  let fence: string | null = null;
+  for (const line of markdown.split('\n')) {
+    const f = line.match(/^\s{0,3}(```|~~~)/);
+    if (fence) { if (f && f[1] === fence) fence = null; body[body.length - 1].push(line); continue; }
+    if (f) { fence = f[1]; body[body.length - 1].push(line); continue; }
+    const m = line.match(/^(#{1,6})\s+(.+?)\s*#*\s*$/);
+    if (m) {
+      const text = m[2].replace(/\*\*|__|`|\$/g, '').trim();
+      const slug = slugger.slug(text);
+      if (m[1].length === 2) {
+        out.push({ heading: { level: 2, text, slug }, body: '', star: text.includes('★'), raw: line });
+        body.push([]);
+        continue;
+      }
+    }
+    body[body.length - 1].push(line);
+  }
+  out.forEach((s, i) => { s.body = body[i].join('\n').replace(/^\n+/, '').replace(/\s+$/, ''); });
+  return out;
+}
+
+/** Los recuadros «> [!EXAMEN]» de un trozo de Markdown, tal cual (cada uno con todas sus líneas). */
+export function examCallouts(markdown: string): string[] {
+  const out: string[] = [];
+  let cur: string[] | null = null;
+  let fence: string | null = null;
+  for (const line of markdown.split('\n')) {
+    const f = line.match(/^\s{0,3}(```|~~~)/);
+    if (fence) { if (f && f[1] === fence) fence = null; continue; }
+    if (f && !cur) { fence = f[1]; continue; }
+    if (cur) {
+      if (/^\s{0,3}>/.test(line)) { cur.push(line); continue; }
+      out.push(cur.join('\n'));
+      cur = null;
+    }
+    if (/^\s{0,3}>\s*\[!examen\]/i.test(line)) cur = [line];
+  }
+  if (cur) out.push(cur.join('\n'));
+  return out;
+}
+
+/**
+ * «Solo ★»: lo que hay que repasar el día antes del examen.
+ * - Un ## con ★ entra entero.
+ * - De los demás ## entran sus ### con ★ y sus recuadros [!EXAMEN], bajo el título del ##.
+ * - Del texto antes del primer ## solo entran los recuadros [!EXAMEN].
+ * Devuelve '' si la hoja no marca nada.
+ */
+export function starOnly(markdown: string): string {
+  const parts: string[] = [];
+  for (const s of sectionsOf(markdown)) {
+    const head = s.heading ? s.raw : null;
+    if (s.star) { parts.push(`${head}\n\n${s.body}`); continue; }
+    const picked: string[] = [];
+    // Los ### con ★ de este apartado, enteros.
+    const subs = subsectionsOf(s.body);
+    for (const sub of subs) if (sub.star) picked.push(sub.text);
+    // Y los recuadros de examen que no estén ya dentro de un ### con ★.
+    for (const sub of subs) if (!sub.star) picked.push(...examCallouts(sub.text));
+    if (!picked.length) continue;
+    parts.push(head ? `${head}\n\n${picked.join('\n\n')}` : picked.join('\n\n'));
+  }
+  return parts.join('\n\n').trim();
+}
+
+/** Parte el cuerpo de un ## por sus ###: el texto antes del primero va aparte, sin ★. */
+function subsectionsOf(body: string): { text: string; star: boolean }[] {
+  const out: { text: string[]; star: boolean }[] = [{ text: [], star: false }];
+  let fence: string | null = null;
+  for (const line of body.split('\n')) {
+    const f = line.match(/^\s{0,3}(```|~~~)/);
+    if (fence) { if (f && f[1] === fence) fence = null; }
+    else if (f) fence = f[1];
+    else if (/^###\s/.test(line)) out.push({ text: [], star: line.includes('★') });
+    out[out.length - 1].text.push(line);
+  }
+  return out.map((s) => ({ text: s.text.join('\n').trim(), star: s.star })).filter((s) => s.text);
+}

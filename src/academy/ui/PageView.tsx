@@ -1,18 +1,32 @@
-import { lazy, Suspense, useEffect, useRef, useState } from 'react';
-import { getPage, getSubject, listTopics, updatePage } from '../study/api';
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
+import { getPage, getSubject, listTopics, replacePageContent, updatePage } from '../study/api';
 import { canEdit, subjectAccess, type Access } from '../study/groups';
-import { smartFormat } from '../study/format';
+import { smartFormat, stripLeadingTitle } from '../study/format';
+import { splitChecks, withCheckSlots } from '../study/checks';
+import { CALLOUTS, insertCallout, type CalloutKind } from '../study/callouts';
 import { routeToHash } from '../study/logic';
 import { pastedMarkdown } from '../study/paste';
 import type { Page, Subject } from '../study/types';
 import { sfx } from '../sfx';
 import { Icon } from './Icon';
 import { askConfirm } from './Dialog';
+import { Menu } from './Kit';
 
 // Las fórmulas (KaTeX) pesan mucho: se cargan solo al abrir una hoja.
 const md = () => import('./Markdown');
 const Markdown = lazy(() => md().then((m) => ({ default: m.Markdown })));
 const Toc = lazy(() => md().then((m) => ({ default: m.Toc })));
+
+/**
+ * Lo que se dibuja de una hoja: las preguntas de «Compruébalo» con su solución unida
+ * y, al leer, sin el # Título repetido. En el editor el texto se ve tal cual.
+ */
+function useSheet(content: string, title: string | null) {
+  return useMemo(() => {
+    const text = title === null ? content : stripLeadingTitle(content, title);
+    return withCheckSlots(splitChecks(text).segments);
+  }, [content, title]);
+}
 
 interface Props { subjectId: string; topicId: string; pageId: string; edit: boolean }
 
@@ -30,6 +44,8 @@ export function PageView({ subjectId, topicId, pageId, edit: wantEdit }: Props) 
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const area = useRef<HTMLTextAreaElement>(null);
+  const reading = useSheet(page?.content ?? '', page?.title ?? '');
+  const preview = useSheet(content, null);
 
   useEffect(() => {
     getPage(pageId).then((p) => { setPage(p); setTitle(p.title); setContent(p.content); }).catch((e) => setError(e.message));
@@ -84,6 +100,29 @@ export function PageView({ subjectId, topicId, pageId, edit: wantEdit }: Props) 
     sfx.check();
   }
 
+  /** Botón «Recuadro ▾»: mete la marca en el cursor del editor. */
+  function addCallout(kind: CalloutKind) {
+    const el = area.current;
+    const a = el?.selectionStart ?? content.length;
+    const b = el?.selectionEnd ?? a;
+    const r = insertCallout(content, a, b, kind);
+    setContent(r.text);
+    setBeforeFormat(null);
+    requestAnimationFrame(() => { if (el) { el.focus(); el.selectionStart = el.selectionEnd = r.cursor; } });
+  }
+
+  /** Deshace la última importación: el contenido de antes vuelve y el de ahora queda guardado por si acaso. */
+  async function restorePrevious() {
+    if (!page || page.prev_content == null) return;
+    try {
+      const now = page.content;
+      await replacePageContent(page.id, { content: page.prev_content }, now);
+      setPage({ ...page, content: page.prev_content, prev_content: now });
+      setContent(page.prev_content);
+      sfx.undo();
+    } catch (err) { setError((err as Error).message); sfx.error(); }
+  }
+
   const go = async (editMode: boolean) => {
     if (!editMode && dirty && !(await askConfirm({ title: 'Tienes cambios sin guardar', message: 'Si sales ahora, se perderán.', confirmLabel: 'Salir sin guardar', danger: true }))) return;
     if (!editMode && dirty && page) { setTitle(page.title); setContent(page.content); }
@@ -118,6 +157,7 @@ export function PageView({ subjectId, topicId, pageId, edit: wantEdit }: Props) 
           </div>
           <div className="row toolbar">
             <button className="secondary" onClick={formatAll} title="Viñetas, títulos y conceptos en negrita"><Icon name="sparkles" /> Ordenar formato</button>
+            <CalloutPicker onPick={addCallout} />
             {beforeFormat !== null && (
               <button className="ghost small" onClick={() => { setContent(beforeFormat); setBeforeFormat(null); sfx.undo(); }}><Icon name="undo" size={16} /> Deshacer</button>
             )}
@@ -125,7 +165,9 @@ export function PageView({ subjectId, topicId, pageId, edit: wantEdit }: Props) 
           </div>
           <details className="cheats">
             <summary className="muted small">Chuleta de formato</summary>
-            <p className="small mono">## Apartado · ### Subapartado · **negrita** · - lista · 1. lista · &gt; recuadro · | tabla | · $x^2$ · $$fórmula$$</p>
+            <p className="small mono">## Apartado · ### Subapartado · ## Apartado ★ (de examen) · **negrita** · ==subrayado== · - lista · 1. lista · | tabla | · $x^2$ · $$fórmula$$</p>
+            <p className="small mono">&gt; recuadro · {(Object.keys(CALLOUTS) as CalloutKind[]).map((k) => `> [!${CALLOUTS[k].mark}] ${CALLOUTS[k].title.replace(/ \(.*/, '')}`).join(' · ')}</p>
+            <p className="small mono">```(sin lenguaje) esquema con flechas ``` · ```mermaid diagrama ``` · **Compruébalo** + 1. pregunta … y al final ## Soluciones con 1. respuesta</p>
           </details>
           <div className="editor">
             <textarea
@@ -136,7 +178,7 @@ export function PageView({ subjectId, topicId, pageId, edit: wantEdit }: Props) 
               spellCheck
               placeholder="Escribe o pega aquí tus apuntes…"
             />
-            <div className="preview panel"><Suspense fallback={null}><Markdown text={content} /></Suspense></div>
+            <div className="preview panel"><Suspense fallback={null}><Markdown text={preview.markdown} checks={preview.blocks} /></Suspense></div>
           </div>
         </div>
       ) : (
@@ -145,16 +187,44 @@ export function PageView({ subjectId, topicId, pageId, edit: wantEdit }: Props) 
             <header className="paper-head">
               <p className="eyebrow">{topicName}</p>
               <h1 className="page-title">{page.title}</h1>
-              {editable && <button className="ghost small" onClick={() => go(true)}><Icon name="edit" size={16} /> Editar</button>}
+              {editable && (
+                <div className="paper-actions">
+                  <button className="ghost small" onClick={() => go(true)}><Icon name="edit" size={16} /> Editar</button>
+                  {page.prev_content != null && <Menu label="Más opciones de la hoja" items={[
+                    { icon: 'undo', label: 'Volver a la versión anterior', onSelect: restorePrevious },
+                  ]} />}
+                </div>
+              )}
             </header>
-            <Suspense fallback={null}><Toc text={page.content} /></Suspense>
+            <Suspense fallback={null}><Toc text={reading.markdown} /></Suspense>
             {page.content.trim()
-              ? <Suspense fallback={<p className="muted">Cargando…</p>}><Markdown text={page.content} /></Suspense>
+              ? <Suspense fallback={<p className="muted">Cargando…</p>}><Markdown text={reading.markdown} checks={reading.blocks} /></Suspense>
               : <p className="muted">{editable ? 'Hoja en blanco. Pulsa Editar para escribir o pegar tus apuntes.' : 'Hoja en blanco.'}</p>}
           </article>
         </div>
       )}
       {error && <p className="error">{error}</p>}
     </section>
+  );
+}
+
+/** «Recuadro ▾»: la lista de los seis tipos; al elegir uno se mete en el cursor. */
+function CalloutPicker({ onPick }: { onPick: (k: CalloutKind) => void }) {
+  const ref = useRef<HTMLDetailsElement>(null);
+  return (
+    <details className="callout-picker" ref={ref}>
+      <summary className="secondary">Recuadro ▾</summary>
+      <ul className="menu-list" role="menu">
+        {(Object.keys(CALLOUTS) as CalloutKind[]).map((k) => (
+          <li key={k}>
+            <button type="button" role="menuitem" title={CALLOUTS[k].hint}
+              onMouseDown={(e) => e.preventDefault() /* el editor no pierde lo que tenías elegido */}
+              onClick={() => { ref.current?.removeAttribute('open'); onPick(k); }}>
+              <span className={`callout-dot callout-${k}`} /> {CALLOUTS[k].title}
+            </button>
+          </li>
+        ))}
+      </ul>
+    </details>
   );
 }

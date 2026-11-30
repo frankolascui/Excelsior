@@ -25,6 +25,8 @@ export interface Page {
   content: string; // Markdown
   position: number;
   updated_at: string;
+  /** Contenido de antes de la última importación (supabase/08-hojas-version.sql). null = no hay nada que deshacer. */
+  prev_content?: string | null;
 }
 
 /** Una flashcard con su estado de memoria (columnas de FSRS). */

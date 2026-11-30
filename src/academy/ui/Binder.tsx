@@ -1,11 +1,11 @@
 import { useEffect, useState } from 'react';
 import {
-  createPage, createTopic, updateSubject, deletePage, deleteTopic, getSubject, listPages, listTopics,
+  createPage, createTopic, getPage, replacePageContent, updateSubject, deletePage, deleteTopic, getSubject, listPages, listTopics,
   savePositions, updateTopic, type PageSummary,
 } from '../study/api';
 import { byPosition, nextPosition, routeToHash, swapWithNeighbour, titleFromMarkdown } from '../study/logic';
 import type { Subject, Topic } from '../study/types';
-import { tidyText } from '../study/format';
+import { tidyText, titleKey } from '../study/format';
 import { sfx } from '../sfx';
 import { askConfirm, askText } from './Dialog';
 import { CardsPanel } from './CardsPanel';
@@ -184,16 +184,38 @@ function TopicPanel({ subjectId, topic, access, onMove, onRename, onDelete, onTo
     } catch (err) { setError((err as Error).message); sfx.error(); }
   }
 
-  /** Cada archivo .md elegido se convierte en una hoja al final del tema. */
+  /**
+   * Cada archivo .md elegido se convierte en una hoja al final del tema.
+   * Si ya hay una hoja con el mismo título, pregunta (una sola vez) si actualizarla en vez de duplicarla.
+   */
   async function importFiles(files: File[]) {
     if (!pages) return;
+    const read = await Promise.all(files.map(async (f) => {
+      const content = tidyText(await f.text());
+      return { title: titleFromMarkdown(f.name, content), content };
+    }));
+    const byKey = new Map(pages.map((p) => [titleKey(p.title), p]));
+    const same = read.filter((r) => byKey.has(titleKey(r.title)));
+    let update = false;
+    if (same.length) {
+      update = await askConfirm(same.length === 1
+        ? { title: `Ya tienes una hoja «${same[0].title}»`, message: '¿La actualizo con este archivo? Si te arrepientes, en la hoja tienes ⋯ › Volver a la versión anterior.', confirmLabel: 'Actualizar', cancelLabel: 'Crear otra' }
+        : { title: `Ya tienes ${same.length} de estas hojas`, message: `${same.map((r) => `«${r.title}»`).join(', ')}. ¿Las actualizo con estos archivos? Si te arrepientes, en cada hoja tienes ⋯ › Volver a la versión anterior.`, confirmLabel: 'Actualizar', cancelLabel: 'Crear otras' });
+    }
+    let undoMissing = false;
     await act(async () => {
       let pos = nextPosition(pages);
-      for (const f of files) {
-        const content = tidyText(await f.text());
-        await createPage({ topic_id: topic.id, title: titleFromMarkdown(f.name, content), content, position: pos++ });
+      for (const r of read) {
+        const old = update ? byKey.get(titleKey(r.title)) : undefined;
+        if (old) {
+          const before = (await getPage(old.id)).content;
+          if (before !== r.content && !(await replacePageContent(old.id, { content: r.content }, before))) undoMissing = true;
+        } else {
+          await createPage({ topic_id: topic.id, title: r.title, content: r.content, position: pos++ });
+        }
       }
     }, sfx.confirm);
+    if (undoMissing) setError('Hoja actualizada. Para poder volver a la versión anterior, ejecuta supabase/08-hojas-version.sql en el SQL Editor de Supabase.');
   }
 
   return (
