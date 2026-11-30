@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
-import { createCards, deleteCard, listCards, updateCard } from '../study/api';
+import { createCards, deleteCard, listCards, updateCard, type NewCard } from '../study/api';
+
+type NewRow = NewCard & { note_key?: string | null };
 import { routeToHash } from '../study/logic';
 import { dueLabel, isLeech } from '../study/srs';
 import { clozeCards, isCloze } from '../study/cloze';
@@ -10,7 +12,13 @@ import { askConfirm } from './Dialog';
 import { Icon } from './Icon';
 import { ImportCards } from './ImportCards';
 import { Menu } from './Kit';
-import { canEdit, type Access } from '../study/groups';
+import { addSharedCards, canEdit, deleteSharedCard, listSharedCards, saveSharedCard, type Access, type SharedCard } from '../study/groups';
+
+/** Una tarjeta compartida llega sin progreso de repaso: se rellena como nueva solo para pintarla. */
+const asRow = (c: SharedCard): CardRow => ({
+  ...c, due: c.created_at, stability: 0, difficulty: 0, elapsed_days: 0, scheduled_days: 0, learning_steps: 0,
+  reps: 0, lapses: 0, state: 0, last_review: null, suspended: false,
+});
 import { addDrafts, draftFlags, FLAG_HINT, FLAG_LABEL, loadDrafts, saveDrafts, type Draft } from '../study/drafts';
 
 /** Las flashcards de un tema: crear, editar, borrar, importar y lanzar el repaso. */
@@ -35,7 +43,11 @@ export function CardsPanel({ subjectId, topicId, onTopicsChanged, access = 'owne
   const [error, setError] = useState<string | null>(null);
   const frontRef = useRef<HTMLTextAreaElement>(null);
 
-  const reload = () => listCards(topicId).then(setCards).catch((e) => setError(friendly(e.message)));
+  // Lo de otro (asignatura compartida) va por las funciones del grupo: solo pregunta y respuesta.
+  const api = own
+    ? { list: listCards, add: (rows: NewRow[]) => createCards(rows), save: (id: string, f: string, b: string) => updateCard(id, { front: f, back: b }), remove: deleteCard }
+    : { list: (t: string) => listSharedCards(t).then((cs) => cs.map(asRow)), add: (rows: NewRow[]) => addSharedCards(topicId, rows), save: saveSharedCard, remove: deleteSharedCard };
+  const reload = () => api.list(topicId).then(setCards).catch((e) => setError(friendly(e.message)));
   useEffect(() => { reload(); }, [topicId]);
 
   async function act(fn: () => Promise<unknown>, sound: () => void = sfx.drop) {
@@ -52,7 +64,7 @@ export function CardsPanel({ subjectId, topicId, onTopicsChanged, access = 'owne
       : [{ topic_id: topicId, front: front.trim(), back: back.trim() }];
     setFront(''); setBack('');
     frontRef.current?.focus(); // así puedes escribir la siguiente sin tocar el ratón
-    act(() => createCards(rows), sfx.place);
+    act(() => api.add(rows), sfx.place);
   }
 
   // Ctrl+Enter (o Cmd+Enter) añade la tarjeta desde cualquiera de los dos cuadros.
@@ -109,9 +121,9 @@ export function CardsPanel({ subjectId, topicId, onTopicsChanged, access = 'owne
           editing === c.id ? (
             <CardEditor key={c.id} card={c} onCancel={() => setEditing(null)} onSave={(f, b) => {
               setEditing(null);
-              act(() => updateCard(c.id, { front: f, back: b }), sfx.saved);
+              act(() => api.save(c.id, f, b), sfx.saved);
             }} onDelete={async () => {
-              if (await askConfirm({ title: '¿Borrar esta tarjeta?', message: 'Se borra también su historial de repasos.', confirmLabel: 'Borrar tarjeta', danger: true })) { setEditing(null); act(() => deleteCard(c.id), sfx.remove); }
+              if (await askConfirm({ title: '¿Borrar esta tarjeta?', message: own ? 'Se borra también su historial de repasos.' : 'Se borra para todo el grupo y para su dueño.', confirmLabel: 'Borrar tarjeta', danger: true })) { setEditing(null); act(() => api.remove(c.id), sfx.remove); }
             }} />
           ) : (
             <li key={c.id} className={own && c.suspended ? 'card-row off' : 'card-row'} onClick={editable ? () => { sfx.tick(); setEditing(c.id); } : undefined} title={editable ? 'Pulsa para editar' : undefined}>
@@ -126,7 +138,7 @@ export function CardsPanel({ subjectId, topicId, onTopicsChanged, access = 'owne
                 ...(!own ? [] : [c.suspended
                   ? { icon: 'play' as const, label: 'Volver a repasar', onSelect: () => act(() => updateCard(c.id, { suspended: false }), sfx.check) }
                   : { icon: 'eye' as const, label: 'Apartar (no repasar)', onSelect: () => act(() => updateCard(c.id, { suspended: true }), sfx.uncheck) }]),
-                { icon: 'trash', label: 'Borrar', danger: true, onSelect: async () => { if (await askConfirm({ title: '¿Borrar esta tarjeta?', message: 'Se borra también su historial de repasos.', confirmLabel: 'Borrar tarjeta', danger: true })) act(() => deleteCard(c.id), sfx.remove); } },
+                { icon: 'trash', label: 'Borrar', danger: true, onSelect: async () => { if (await askConfirm({ title: '¿Borrar esta tarjeta?', message: own ? 'Se borra también su historial de repasos.' : 'Se borra para todo el grupo y para su dueño.', confirmLabel: 'Borrar tarjeta', danger: true })) act(() => api.remove(c.id), sfx.remove); } },
               ]} />}
             </li>
           ),

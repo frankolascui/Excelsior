@@ -38,7 +38,6 @@ export function Binder({ subjectId, topicId, section }: { subjectId: string; top
   const sorted = topics ? byPosition(topics) : [];
   // Si no has elegido tema, se abre el primero.
   const own = access === 'owner';
-  const editable = canEdit(access ?? null);
   const current = section && own ? undefined : sorted.find((t) => t.id === topicId) ?? sorted[0];
 
   async function act(fn: () => Promise<unknown>, sound: () => void = sfx.drop) {
@@ -80,8 +79,8 @@ export function Binder({ subjectId, topicId, section }: { subjectId: string; top
         <div className="shared-note" data-testid="shared-note">
           <Icon name="users" />
           <span className="grow">{access === 'editor'
-            ? 'Asignatura compartida: puedes cambiar sus hojas y tarjetas. Para repasarla a tu ritmo, cópiala.'
-            : 'Asignatura compartida: puedes leerla. Para repasar sus tarjetas, cópiala a tu estantería.'}</span>
+            ? 'Compartida contigo: apuntes y tarjetas. Puedes cambiarlos; para repasarla a tu ritmo, cópiala.'
+            : 'Compartida contigo: apuntes y tarjetas para leer. Para repasarlas, cópiala a tu estantería.'}</span>
           <button className="secondary small" onClick={() => copyToShelf(subject, setError)}><Icon name="copy" size={16} /> Copiar a mi estantería</button>
         </div>
       )}
@@ -100,7 +99,7 @@ export function Binder({ subjectId, topicId, section }: { subjectId: string; top
               );
             })}
           </ol>
-          {editable && <form onSubmit={addTopic} className="add-tab">
+          {own && <form onSubmit={addTopic} className="add-tab">
             <input placeholder="Nuevo tema" value={newTopic} onChange={(e) => setNewTopic(e.target.value)} maxLength={120} />
             <button className="primary icon-only" title="Añadir tema" aria-label="Añadir tema"><Icon name="plus" /></button>
           </form>}
@@ -138,7 +137,7 @@ export function Binder({ subjectId, topicId, section }: { subjectId: string; top
               }}
             />
           ) : (
-            <p className="empty-state">{editable ? 'Este archivador está vacío. Crea el primer tema: será un separador.' : 'Este archivador aún está vacío.'}</p>
+            <p className="empty-state">{own ? 'Este archivador está vacío. Crea el primer tema: será un separador.' : 'Este archivador aún está vacío.'}</p>
           )}
         </div>
       </div>
@@ -222,7 +221,7 @@ function TopicPanel({ subjectId, topic, access, onMove, onRename, onDelete, onTo
     <div className="stack">
       <header className="topic-head">
         <h2>{topic.title}</h2>
-        {canEdit(access) && <Menu label="Opciones del tema" items={[
+        {access === 'owner' && <Menu label="Opciones del tema" items={[
           { icon: 'edit', label: 'Renombrar tema', onSelect: onRename },
           { icon: 'up', label: 'Subir tema', onSelect: () => onMove(-1) },
           { icon: 'down', label: 'Bajar tema', onSelect: () => onMove(1) },

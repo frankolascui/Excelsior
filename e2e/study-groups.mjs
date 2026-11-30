@@ -83,7 +83,8 @@ function visible(table, me) {
   const rows = db[table];
   if (table === 'study_subjects') return rows.filter((s) => okSubject(s.id));
   if (table === 'study_topics') return rows.filter((t) => okSubject(t.subject_id));
-  if (table === 'study_pages' || table === 'study_cards') return rows.filter((p) => okTopic(p.topic_id));
+  if (table === 'study_pages') return rows.filter((p) => okTopic(p.topic_id));
+  if (table === 'study_cards') return rows.filter((c) => c.user_id === me); // las tarjetas ajenas van por funciones
   if (table === 'study_groups') return rows.filter((g) => myGroups.includes(g.id));
   if (table === 'study_group_members' || table === 'study_group_subjects') return rows.filter((g) => myGroups.includes(g.group_id));
   if (table === 'study_group_links') return rows.filter((l) => db.study_group_members.some((m) => m.group_id === l.group_id && m.user_id === me && m.role !== 'reader'));
@@ -122,6 +123,14 @@ async function fake(ctx, me) {
       if (table === 'rpc/study_group_add_friend') {
         db.study_group_members.push({ group_id: b.g, user_id: b.friend, role: b.new_role, joined_at: iso(Date.now()) });
         return json(200, null);
+      }
+      if (table === 'rpc/study_shared_cards') {
+        return json(200, db.study_cards.filter((c) => c.topic_id === b.topic).map(({ id, topic_id, front, back, note_key, created_at }) => ({ id, topic_id, front, back, note_key, created_at })));
+      }
+      if (table === 'rpc/study_shared_cards_add') {
+        const owner = db.study_topics.find((t) => t.id === b.topic).user_id;
+        b.cards.forEach((x, i) => db.study_cards.push({ ...card(`n${db.study_cards.length + i}`, owner, b.topic, x.front, x.back), state: 0, reps: 0 }));
+        return json(200, b.cards.length);
       }
       if (table === 'rpc/study_copy_subject') {
         const src = db.study_subjects.find((s) => s.id === b.src);
@@ -240,11 +249,19 @@ check(await cris.isVisible('.add-tab'), 'y en tu copia ya puedes añadir temas')
 const bea = await login(BEA, { width: 1280, height: 900 });
 await bea.evaluate(() => { location.hash = '#academy/a/s1'; });
 await bea.waitForSelector('[data-testid="shared-note"]:has-text("puedes cambiar")', { timeout: 8000 });
-check(await bea.isVisible('.add-tab'), 'una editora puede añadir temas en la asignatura de Ana');
+check(!(await bea.isVisible('.add-tab')), 'una editora no toca los temas de Ana (solo apuntes y tarjetas)');
+check(await bea.isVisible('button:has-text("Hoja nueva")'), 'pero sí crea hojas');
 check(!(await bea.isVisible('.level-picker')), 'pero no cambia el nivel de exigencia de Ana');
 await bea.click('[role="tab"]:has-text("Tarjetas")');
 await bea.waitForSelector('.composer');
 check(!(await bea.isVisible('.review-cta a:has-text("Repasar")')), 'y no repasa las tarjetas de Ana');
+check(!(await bea.isVisible('.card-row .pill')), 'ni ve su progreso de repaso');
+await bea.fill('.composer textarea >> nth=0', '¿Qué es un orgánulo?');
+await bea.fill('.composer textarea >> nth=1', 'Una parte de la célula con función propia');
+await bea.click('.composer button:has-text("Añadir")');
+await bea.waitForSelector('.card-row:has-text("orgánulo")');
+check(calls.some((c) => c.fn === 'study_shared_cards_add' && c.by === BEA), 'la tarjeta nueva de Bea va por la función del grupo');
+check(db.study_cards.find((c) => /orgánulo/.test(c.front))?.user_id === ANA, 'y queda en el mazo de Ana');
 await bea.screenshot({ path: `${out}/grupos-07-editora.png` });
 
 check(errors.length === 0, `sin errores en consola${errors.length ? ': ' + errors.join(' | ') : ''}`);

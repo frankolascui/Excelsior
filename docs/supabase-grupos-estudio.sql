@@ -2,12 +2,13 @@
 -- y de supabase-amigos.sql). Se puede volver a ejecutar sin romper nada.
 --
 -- Como en Google Docs: creas un grupo, invitas a amigos (o compartes un enlace) y cada persona es
---   · lector  → ve las asignaturas del grupo (temas, hojas y tarjetas) y puede copiarlas a su estantería;
---   · editor  → además cambia hojas, temas y tarjetas, comparte sus asignaturas e invita a amigos.
+--   · lector  → lee los apuntes (hojas) y las tarjetas de las asignaturas del grupo y puede copiarlas a su estantería;
+--   · editor  → además cambia hojas y tarjetas, comparte sus asignaturas e invita a amigos.
+-- Solo se comparten apuntes y tarjetas: ni simulacros, ni fechas de examen, ni estadísticas, ni progreso de repaso.
 -- Quien crea el grupo es el propietario: cambia papeles, quita gente, gestiona los enlaces y borra el grupo.
 --
--- Las tarjetas compartidas siguen siendo del dueño de la asignatura: su memoria (fechas de repaso, FSRS) solo la
--- cambia él. Los demás estudian con «Copiar a mi estantería», que hace una copia propia con las tarjetas a cero.
+-- Las tarjetas compartidas siguen siendo del dueño de la asignatura: su memoria (fechas de repaso, FSRS) ni se ve
+-- ni se toca. Los demás estudian con «Copiar a mi estantería», que hace una copia propia con las tarjetas a cero.
 
 -- ---------- Tablas ----------
 create table if not exists public.study_groups (
@@ -227,7 +228,10 @@ grant execute on function public.study_group_add_friend(uuid, uuid, text) to aut
 grant execute on function public.study_group_peek(text) to authenticated;
 grant execute on function public.study_group_join(text) to authenticated;
 
--- ---------- Ver y editar lo compartido (se suman a las reglas «mis …» de Academy) ----------
+-- ---------- Lo que se comparte: solo apuntes (hojas) y tarjetas ----------
+-- Del resto de la asignatura los demás solo ven el nombre y los temas (para ordenar los apuntes).
+-- Nada de simulacros, fechas de examen, estadísticas ni progreso de repaso: las tarjetas se leen sin su memoria.
+-- (Se suman a las reglas «mis …» de Academy.)
 drop policy if exists "ver asignaturas compartidas" on public.study_subjects;
 create policy "ver asignaturas compartidas" on public.study_subjects for select to authenticated
   using (id in (select public.study_shared_subject_ids(false)));
@@ -236,16 +240,12 @@ drop policy if exists "ver temas compartidos" on public.study_topics;
 drop policy if exists "crear temas compartidos" on public.study_topics;
 drop policy if exists "editar temas compartidos" on public.study_topics;
 drop policy if exists "borrar temas compartidos" on public.study_topics;
+drop trigger if exists study_topics_a_shared on public.study_topics;
+drop function if exists public.study_topic_to_owner();
 create policy "ver temas compartidos" on public.study_topics for select to authenticated
   using (subject_id in (select public.study_shared_subject_ids(false)));
-create policy "crear temas compartidos" on public.study_topics for insert to authenticated
-  with check (subject_id in (select public.study_shared_subject_ids(true)));
-create policy "editar temas compartidos" on public.study_topics for update to authenticated
-  using (subject_id in (select public.study_shared_subject_ids(true)))
-  with check (subject_id in (select public.study_shared_subject_ids(true)));
-create policy "borrar temas compartidos" on public.study_topics for delete to authenticated
-  using (subject_id in (select public.study_shared_subject_ids(true)));
 
+-- Hojas: los editores las crean, cambian, ordenan y borran.
 drop policy if exists "ver hojas compartidas" on public.study_pages;
 drop policy if exists "crear hojas compartidas" on public.study_pages;
 drop policy if exists "editar hojas compartidas" on public.study_pages;
@@ -260,33 +260,8 @@ create policy "editar hojas compartidas" on public.study_pages for update to aut
 create policy "borrar hojas compartidas" on public.study_pages for delete to authenticated
   using (topic_id in (select public.study_shared_topic_ids(true)));
 
-drop policy if exists "ver tarjetas compartidas" on public.study_cards;
-drop policy if exists "crear tarjetas compartidas" on public.study_cards;
-drop policy if exists "editar tarjetas compartidas" on public.study_cards;
-drop policy if exists "borrar tarjetas compartidas" on public.study_cards;
-create policy "ver tarjetas compartidas" on public.study_cards for select to authenticated
-  using (topic_id in (select public.study_shared_topic_ids(false)));
-create policy "crear tarjetas compartidas" on public.study_cards for insert to authenticated
-  with check (topic_id in (select public.study_shared_topic_ids(true)));
-create policy "editar tarjetas compartidas" on public.study_cards for update to authenticated
-  using (topic_id in (select public.study_shared_topic_ids(true)))
-  with check (topic_id in (select public.study_shared_topic_ids(true)));
-create policy "borrar tarjetas compartidas" on public.study_cards for delete to authenticated
-  using (topic_id in (select public.study_shared_topic_ids(true)));
-
--- Lo que crea un editor pasa a ser del dueño de la asignatura (así le sale en su estantería y en su repaso).
--- Estos disparadores se llaman «…_a_shared» para ir ANTES que «…_owner», que comprueba que todo sea del mismo dueño.
-create or replace function public.study_topic_to_owner() returns trigger
-language plpgsql security definer set search_path = public as $$
-declare owner uuid;
-begin
-  select user_id into owner from study_subjects where id = new.subject_id;
-  if owner is not null and owner <> auth.uid() and new.subject_id in (select public.study_shared_subject_ids(true)) then
-    new.user_id := owner;
-  end if;
-  return new;
-end $$;
-
+-- La hoja que crea un editor pasa a ser del dueño de la asignatura (así le sale en su estantería).
+-- Se llama «…_a_shared» para ir ANTES que «…_owner», que comprueba que todo sea del mismo dueño.
 create or replace function public.study_page_to_owner() returns trigger
 language plpgsql security definer set search_path = public as $$
 declare owner uuid;
@@ -297,38 +272,67 @@ begin
   end if;
   return new;
 end $$;
-
--- Tarjetas: además, la memoria (fechas, FSRS, apartada) es del dueño. Un editor solo toca pregunta, respuesta y tema.
-create or replace function public.study_card_to_owner() returns trigger
-language plpgsql security definer set search_path = public as $$
-declare owner uuid;
-begin
-  select user_id into owner from study_topics where id = new.topic_id;
-  if owner is null or owner = auth.uid() then return new; end if;
-  if new.topic_id not in (select public.study_shared_topic_ids(true)) then return new; end if;
-  new.user_id := owner;
-  if tg_op = 'INSERT' then
-    new.due := now(); new.stability := 0; new.difficulty := 0; new.elapsed_days := 0; new.scheduled_days := 0;
-    new.learning_steps := 0; new.reps := 0; new.lapses := 0; new.state := 0; new.last_review := null;
-    new.suspended := false;
-  else
-    new.due := old.due; new.stability := old.stability; new.difficulty := old.difficulty;
-    new.elapsed_days := old.elapsed_days; new.scheduled_days := old.scheduled_days; new.learning_steps := old.learning_steps;
-    new.reps := old.reps; new.lapses := old.lapses; new.state := old.state; new.last_review := old.last_review;
-    new.suspended := old.suspended; new.created_at := old.created_at;
-  end if;
-  return new;
-end $$;
-
-drop trigger if exists study_topics_a_shared on public.study_topics;
-create trigger study_topics_a_shared before insert or update on public.study_topics
-  for each row execute function public.study_topic_to_owner();
 drop trigger if exists study_pages_a_shared on public.study_pages;
 create trigger study_pages_a_shared before insert or update on public.study_pages
   for each row execute function public.study_page_to_owner();
+
+-- Tarjetas: la tabla no se abre a los demás (lleva el progreso de repaso del dueño).
+-- Se leen y se editan con estas funciones, que solo tocan pregunta y respuesta.
+drop policy if exists "ver tarjetas compartidas" on public.study_cards;
+drop policy if exists "crear tarjetas compartidas" on public.study_cards;
+drop policy if exists "editar tarjetas compartidas" on public.study_cards;
+drop policy if exists "borrar tarjetas compartidas" on public.study_cards;
 drop trigger if exists study_cards_a_shared on public.study_cards;
-create trigger study_cards_a_shared before insert or update on public.study_cards
-  for each row execute function public.study_card_to_owner();
+drop function if exists public.study_card_to_owner();
+
+create or replace function public.study_shared_cards(topic uuid)
+returns table (id uuid, topic_id uuid, front text, back text, note_key text, created_at timestamptz)
+language sql stable security definer set search_path = public as $$
+  select c.id, c.topic_id, c.front, c.back, c.note_key, c.created_at from study_cards c
+  where c.topic_id = topic and topic in (select public.study_shared_topic_ids(false))
+  order by c.created_at;
+$$;
+
+-- Añadir tarjetas (lista JSON de {front, back, note_key}). Nacen del dueño, sin empezar. Máx. 500 por llamada.
+create or replace function public.study_shared_cards_add(topic uuid, cards jsonb) returns int
+language plpgsql security definer set search_path = public as $$
+declare owner uuid; n int;
+begin
+  if topic not in (select public.study_shared_topic_ids(true)) then
+    raise exception 'Solo los editores del grupo pueden añadir tarjetas' using errcode = '42501';
+  end if;
+  if jsonb_array_length(cards) > 500 then raise exception 'Como mucho 500 tarjetas a la vez'; end if;
+  select user_id into owner from study_topics where id = topic;
+  insert into study_cards (user_id, topic_id, front, back, note_key)
+    select owner, topic, x->>'front', coalesce(x->>'back', ''), nullif(x->>'note_key', '')
+    from jsonb_array_elements(cards) x;
+  get diagnostics n = row_count;
+  return n;
+end $$;
+
+create or replace function public.study_shared_card_save(card uuid, new_front text, new_back text) returns void
+language plpgsql security definer set search_path = public as $$
+begin
+  update study_cards set front = new_front, back = coalesce(new_back, '')
+  where id = card and topic_id in (select public.study_shared_topic_ids(true));
+  if not found then raise exception 'Solo los editores del grupo pueden cambiar tarjetas' using errcode = '42501'; end if;
+end $$;
+
+create or replace function public.study_shared_card_delete(card uuid) returns void
+language plpgsql security definer set search_path = public as $$
+begin
+  delete from study_cards where id = card and topic_id in (select public.study_shared_topic_ids(true));
+  if not found then raise exception 'Solo los editores del grupo pueden borrar tarjetas' using errcode = '42501'; end if;
+end $$;
+
+revoke execute on function public.study_shared_cards(uuid) from public, anon;
+revoke execute on function public.study_shared_cards_add(uuid, jsonb) from public, anon;
+revoke execute on function public.study_shared_card_save(uuid, text, text) from public, anon;
+revoke execute on function public.study_shared_card_delete(uuid) from public, anon;
+grant execute on function public.study_shared_cards(uuid) to authenticated;
+grant execute on function public.study_shared_cards_add(uuid, jsonb) to authenticated;
+grant execute on function public.study_shared_card_save(uuid, text, text) to authenticated;
+grant execute on function public.study_shared_card_delete(uuid) to authenticated;
 
 -- ---------- Copiar a mi estantería ----------
 -- Copia una asignatura que puedes ver (temas, hojas y tarjetas) como tuya, con las tarjetas sin empezar.
@@ -342,8 +346,8 @@ begin
     raise exception 'No puedes ver esa asignatura' using errcode = '42501';
   end if;
   select coalesce(max(position) + 1, 0) into pos from study_subjects where user_id = me;
-  insert into study_subjects (user_id, name, color, position, level)
-    values (me, left(s.name, 80), s.color, pos, s.level) returning id into new_subject;
+  insert into study_subjects (user_id, name, color, position)
+    values (me, left(s.name, 80), s.color, pos) returning id into new_subject; -- el nivel de exigencia no se copia
   for t in select * from study_topics where subject_id = src order by position loop
     insert into study_topics (user_id, subject_id, title, position, exam_date)
       values (me, new_subject, t.title, t.position, null) returning id into new_topic;

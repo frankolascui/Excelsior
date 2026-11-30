@@ -138,7 +138,7 @@ export function GroupView({ groupId }: { groupId: string }) {
         <div className="stack">
           <h3 className="group-h">Asignaturas</h3>
           {subjects && subjects.length === 0 && (
-            <p className="empty-state">{canInvite(myRole) ? 'Aún no hay asignaturas. Añade una tuya para que el grupo vea sus hojas y tarjetas.' : 'Aún no hay asignaturas en este grupo.'}</p>
+            <p className="empty-state">{canInvite(myRole) ? 'Aún no hay asignaturas. Añade una tuya para compartir sus apuntes y tarjetas.' : 'Aún no hay asignaturas en este grupo.'}</p>
           )}
           <ul className="shelf">
             {(subjects ?? []).map((s) => (
@@ -223,7 +223,7 @@ function AddSubject({ groupId, already, onClose, onDone }: { groupId: string; al
   }
   return (
     <Modal title="Añadir una asignatura" onClose={onClose}>
-      <p className="muted small">El grupo verá sus temas, hojas y tarjetas. Los editores podrán cambiarlos; tu progreso de repaso sigue siendo solo tuyo.</p>
+      <p className="muted small">Solo se comparten sus apuntes y tarjetas. Tu progreso de repaso, simulacros y fechas de examen siguen siendo solo tuyos.</p>
       {!mine ? <p className="muted">{error ?? 'Cargando…'}</p> : free.length === 0 ? <p className="empty-state">No te quedan asignaturas por añadir.</p> : (
         <ul className="pick-list">
           {free.map((s) => (
