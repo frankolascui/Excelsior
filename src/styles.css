@@ -1947,3 +1947,6 @@ svg .node-icon { color: var(--fg); }
 @media (max-width: 760px) {
   .main > .screen > .kingdom-back:first-child { margin-top: 46px; }
 }
+
+/* Anillo de Deep Work: lo mueve RingFill fotograma a fotograma; sin transición (la transición daba tirones y vueltas atrás) */
+.ring .ring-fill { transition: none; will-change: stroke-dashoffset; }

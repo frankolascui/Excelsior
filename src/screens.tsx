@@ -463,6 +463,35 @@ const POMODOROS = [{ focus: 50, rest: 10 }, { focus: 90, rest: 30 }];
 
 const PHASE_LABEL = { focus: 'Foco', break: 'Descanso', distraction: 'Distracción' } as const;
 
+/**
+ * El arco del temporizador. Se mueve con requestAnimationFrame directamente sobre el SVG:
+ * antes dependía de un repintado de React cada 250 ms con transición CSS, y daba tirones
+ * (y en la sesión libre, al cumplir cada minuto, el arco volvía hacia atrás dando la vuelta).
+ */
+function RingFill({ r, progressAt }: { r: number; progressAt: (t: number) => number }) {
+  const ref = useRef<SVGCircleElement>(null);
+  const fn = useRef(progressAt);
+  fn.current = progressAt;
+  const C = 2 * Math.PI * r;
+  useEffect(() => {
+    let raf = 0;
+    let last = -1;
+    const paint = () => {
+      const p = Math.max(0, Math.min(1, fn.current(Date.now())));
+      const off = C * (1 - p);
+      // solo se repinta si se mueve al menos medio píxel: menos trabajo con el brillo del trazo
+      if (ref.current && Math.abs(off - last) >= 0.5) {
+        ref.current.style.strokeDashoffset = String(off);
+        last = off;
+      }
+      raf = requestAnimationFrame(paint);
+    };
+    paint();
+    return () => cancelAnimationFrame(raf);
+  }, [C]);
+  return <circle ref={ref} cx="140" cy="140" r={r} className="ring-fill" strokeDasharray={C} strokeDashoffset={C * (1 - progressAt(Date.now()))} transform="rotate(-90 140 140)" />;
+}
+
 export function DeepWork({ game, preselect, presetIntent = '', clearPreselect }: { game: Game; preselect: string | null; presetIntent?: string; clearPreselect: () => void }) {
   const { state, act } = game;
   const now = useNow(250);
@@ -555,18 +584,20 @@ export function DeepWork({ game, preselect, presetIntent = '', clearPreselect }:
     const pomoMs = timer.pomodoro ? timer.pomodoro.focus * 60_000 : 0;
     const resting = pomoSt?.restLeft != null;
     let shown = countdown ? Math.max(0, targetMs - totals.focusMs) : totals.focusMs;
-    let progress = countdown ? Math.min(1, totals.focusMs / targetMs) : (totals.focusMs % 60000) / 60000;
-    if (pomoSt) {
-      shown = resting ? pomoSt.restLeft! : pomoSt.focusLeft;
-      progress = resting ? 1 - pomoSt.restLeft! / timer.restMs! : 1 - pomoSt.focusLeft / pomoMs;
-    }
+    if (pomoSt) shown = resting ? pomoSt.restLeft! : pomoSt.focusLeft;
+    /** Avance del anillo en cualquier instante: el anillo se pinta solo, fotograma a fotograma, sin esperar a React. */
+    const progressAt = (t: number) => {
+      const tt = timerTotals(timer, t);
+      const ps = timer.pomodoro ? pomodoroStatus(timer, t) : null;
+      if (ps) return ps.restLeft != null ? 1 - ps.restLeft / timer.restMs! : 1 - ps.focusLeft / pomoMs;
+      return countdown ? Math.min(1, tt.focusMs / targetMs) : (tt.focusMs % 60000) / 60000;
+    };
     const eyebrow = timer.pomodoro
       ? `Pomodoro ${pomoSt!.done + (resting ? 0 : 1)} · ${timer.pomodoro.focus}/${timer.pomodoro.rest}`
       : countdown ? `Cuenta atrás · ${timer.targetMinutes} min` : 'Sesión libre';
     const title = timer.questId ? state.quests.find((q) => q.id === timer.questId)?.title : timer.intent;
     const pct = focusPercent(totals.focusMs, totals.distractionMs);
     const R = 120;
-    const C = 2 * Math.PI * R;
     return (
       <div className={`screen dw-screen focus-screen phase-${totals.phase}`}>
         <p className="eyebrow">{eyebrow}</p>
@@ -586,7 +617,7 @@ export function DeepWork({ game, preselect, presetIntent = '', clearPreselect }:
               </linearGradient>
             </defs>
             <circle cx="140" cy="140" r={R} className="ring-track" />
-            <circle cx="140" cy="140" r={R} className="ring-fill" strokeDasharray={C} strokeDashoffset={C * (1 - progress)} transform="rotate(-90 140 140)" />
+            <RingFill r={R} progressAt={progressAt} />
           </svg>
           <div className="ring-center">
             <span className="phase-pill">{resting ? (pomoSt!.restLeft === 0 ? 'Descanso terminado' : 'Descanso') : PHASE_LABEL[totals.phase]}</span>
