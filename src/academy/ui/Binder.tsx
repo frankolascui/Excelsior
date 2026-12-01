@@ -3,7 +3,7 @@ import {
   createPage, createTopic, getPage, replacePageContent, uploadImage, updateSubject, deletePage, deleteTopic, getSubject, listPages, listTopics,
   savePositions, updateTopic, type PageSummary,
 } from '../study/api';
-import { byPosition, nextPosition, routeToHash, swapWithNeighbour, titleFromMarkdown } from '../study/logic';
+import { byPosition, defaultSheetTitle, nextPosition, routeToHash, swapWithNeighbour, titleFromMarkdown } from '../study/logic';
 import type { Subject, Topic } from '../study/types';
 import { tidyText, titleKey } from '../study/format';
 import { localImages, safeName } from '../study/svg';
@@ -97,6 +97,14 @@ export function Binder({ subjectId, topicId, section }: { subjectId: string; top
                     <span className="tab-num">{i + 1}</span>
                     <span className="tab-title">{t.title}</span>
                   </a>
+                  {own && sorted.length > 1 && (
+                    <span className="tab-move">
+                      <button type="button" disabled={i === 0} aria-label={`Subir «${t.title}»`} title="Subir tema"
+                        onClick={() => act(() => savePositions('study_topics', swapWithNeighbour(topics, t.id, -1)))}><Icon name="up" size={14} /></button>
+                      <button type="button" disabled={i === sorted.length - 1} aria-label={`Bajar «${t.title}»`} title="Bajar tema"
+                        onClick={() => act(() => savePositions('study_topics', swapWithNeighbour(topics, t.id, 1)))}><Icon name="down" size={14} /></button>
+                    </span>
+                  )}
                 </li>
               );
             })}
@@ -179,7 +187,7 @@ function TopicPanel({ subjectId, topic, access, onMove, onRename, onDelete, onTo
   async function newPage() {
     if (!pages) return;
     try {
-      const p = await createPage({ topic_id: topic.id, title: 'Hoja nueva', content: '', position: nextPosition(pages) });
+      const p = await createPage({ topic_id: topic.id, title: defaultSheetTitle(topic.title, pages.length + 1, pages.map((x) => x.title)), content: '', position: nextPosition(pages) });
       sfx.place();
       open(p.id, true);
     } catch (err) { setError((err as Error).message); sfx.error(); }

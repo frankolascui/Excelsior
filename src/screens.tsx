@@ -74,7 +74,7 @@ function treeActions(act: Game['act'], questId: string) {
     onSplit: (n: number) => act((st) => splitIntoSessions(st, questId, n, Date.now())),
   };
 }
-export type Tab = 'hoy' | 'misiones' | 'reinos' | 'arena' | 'gremios' | 'amigos' | 'deepwork' | 'habitos' | 'personaje' | 'ajustes';
+export type Tab = 'hoy' | 'misiones' | 'reinos' | 'arena' | 'social' | 'gremios' | 'amigos' | 'deepwork' | 'habitos' | 'personaje' | 'ajustes';
 
 const CAP_QUEST = 'Tope diario de XP por misiones alcanzado: la misión cuenta igual. Sube de nivel para ampliarlo.';
 const CAP_HABIT = 'Tope diario de XP por hábitos alcanzado. Sube de nivel para ampliarlo.';
@@ -166,7 +166,7 @@ export function Dashboard({
       <section className="now" aria-labelledby="now-h" data-tour="now">
         <div className="now-top">
           <p className="eyebrow" id="now-h">
-            {heroIsPrio && !picking ? <><Icon name="flag" /> Las 3 de hoy · {prioDone}/{prioQs.length}</> : '¿Qué hago ahora?'}
+            {picking ? <><Icon name="flag" /> Elige las 3 de hoy</> : heroIsPrio ? <><Icon name="flag" /> Las 3 de hoy · {prioDone}/{prioQs.length}</> : '¿Qué hago ahora?'}
           </p>
           {prioQs.length > 0 && !picking && <button className="link" onClick={() => setPicking(true)}>Cambiar</button>}
         </div>

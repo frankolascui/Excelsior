@@ -196,3 +196,14 @@ html { scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--muted) 2
 .sub-toggle .ico { transition: transform 0.15s ease; }
 .sub-toggle.open .ico { transform: rotate(90deg); }
 .prio-sub { font-size: 11px; color: var(--muted); border: 1px dashed var(--line); border-radius: 999px; padding: 1px 7px; }
+
+/* Plan de la semana dentro de Las 3 de hoy: icono, etiqueta y texto alineados en una rejilla */
+.top3-change { display: grid; grid-template-columns: 16px auto 1fr; align-items: center; column-gap: 8px; line-height: 1.35; }
+.top3-change > .icon, .top3-change > svg { width: 15px; height: 15px; justify-self: center; }
+.top3-change em { min-width: 0; overflow-wrap: anywhere; }
+@media (max-width: 560px) {
+  .top3-change { grid-template-columns: 16px 1fr; }
+  .top3-change em { grid-column: 2; }
+}
+.prio-option.on .prio-box { color: #1a0b1f; font-weight: 800; }
+.hero-line .ritual-cta { margin: 4px 4px 4px 0; }

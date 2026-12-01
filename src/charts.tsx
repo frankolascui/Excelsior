@@ -1,6 +1,7 @@
 // Gráfica de XP diario y mapa de actividad en cuadraditos (SVG a mano, sin librerías).
 // Se dibujan al ancho real del contenedor para que el texto no se encoja en móvil.
 import { useLayoutEffect, useRef, useState, type PointerEvent, type ReactNode } from 'react';
+import { useFold } from './fold';
 import type { GameState } from './types';
 import { activeDayStreak, activityByDay, bestDayStreak, heatLevel, niceTicks, type DayActivity } from './activity';
 import { formatMinutes } from './ui';
@@ -147,6 +148,7 @@ export function daysSinceStart(state: GameState, now: number): number {
 
 /** Actividad: XP de cada día (línea) y, debajo, un calendario con un cuadrado por día que brilla según lo que hiciste. */
 export function XpChart({ state, now }: { state: GameState; now: number }) {
+  const fold = useFold('activity');
   const [range, setRange] = useState(30);
   const [hover, setHover] = useState<number | null>(null);
   const [ref, width] = useWidth<HTMLDivElement>(640);
@@ -181,7 +183,7 @@ export function XpChart({ state, now }: { state: GameState; now: number }) {
   }
 
   return (
-    <section className="panel" aria-labelledby="xp-chart-h" data-tour="heat">
+    <section className={`panel${fold.cls}`} aria-labelledby="xp-chart-h" data-tour="heat">
       <header className="panel-head chart-head">
         <div>
           <h3 id="xp-chart-h">Actividad</h3>
@@ -197,6 +199,7 @@ export function XpChart({ state, now }: { state: GameState; now: number }) {
             </button>
           ))}
         </div>
+        {fold.button}
       </header>
       <div className="chart" ref={ref}>
         <svg width={width} height={H} role="img" aria-label={`XP diario de los últimos ${days} días: ${total} XP en total, mejor día ${best.xp} XP.`}>

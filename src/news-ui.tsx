@@ -1,5 +1,6 @@
 // Panel de novedades: una vez por versión (al abrir la app) y el historial completo en Ajustes.
 import { useEffect, useState } from 'react';
+import { useFold } from './fold';
 import { APP_VERSION } from './version';
 import { cmpVersion, majorOf, NEWS, newsGroups, newsToAnnounce, type NewsEntry } from './news';
 import { Icon } from './icons';
@@ -132,6 +133,7 @@ export function NewsGate({ seen, createdAt, ready, blocked, markSeen }: {
 
 /** Historial en Ajustes. Lo que aún no ha salido se marca como «Llega el …». */
 export function NewsHistory() {
+  const fold = useFold('news-history', false);
   const [open, setOpen] = useState<string | null>(null);
   const [preview, setPreview] = useState<NewsEntry | null>(null);
   const [subs, setSubs] = useState<string | null>(`${majorOf(APP_VERSION)}.0`);
@@ -154,8 +156,8 @@ export function NewsHistory() {
     );
   };
   return (
-    <section className="panel" aria-labelledby="news-hist-h">
-      <header className="panel-head"><h3 id="news-hist-h">Novedades</h3><span className="count mono">v{APP_VERSION}</span></header>
+    <section className={`panel${fold.cls}`} aria-labelledby="news-hist-h">
+      <header className="panel-head"><h3 id="news-hist-h">Novedades</h3><span className="count mono">v{APP_VERSION}</span>{fold.button}</header>
       <ul className="news-list">
         {newsGroups().map(({ major, updates }) => (
           <li key={major.version}>

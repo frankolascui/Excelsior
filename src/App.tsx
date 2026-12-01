@@ -14,14 +14,13 @@ import { AmbientDock } from './ambient-ui';
 import { NewsGate, VersionButton } from './news-ui';
 import { latestVersion, loadNewsSeen, markNewsSeen } from './news';
 import { ConflictDialog, loadGuest, saveGuest, Welcome } from './account';
-import { Guilds } from './guilds-ui';
 import { cloudEnabled, isTestEmail, useCloud } from './cloud';
 import { coinBalance } from './economy';
 import { Character, Dashboard, DeepWork, Habits, Kingdoms, Onboarding, Quests, type Tab } from './screens';
 import { useAgendaAlerts } from './agenda-ui';
 import { useAcademyExamsSync } from './academy-exams-cloud';
 import { SettingsScreen } from './settings';
-import { Friends } from './friends';
+import { Social } from './social-ui';
 import { useSocialAlerts } from './social-alerts';
 import type { Quest } from './types';
 import { loadTutorial, saveTutorial, Tutorial, TOURS, type TutorialPrefs } from './tutorial';
@@ -37,19 +36,24 @@ const TABS: { id: Tab; label: string; glyph: IconName }[] = [
   { id: 'deepwork', label: 'Deep Work', glyph: 'nav-deepwork' },
   { id: 'reinos', label: 'Reinos', glyph: 'nav-reinos' },
   { id: 'arena', label: 'Arena', glyph: 'nav-arena' },
-  { id: 'amigos', label: 'Amigos', glyph: 'nav-amigos' },
-  { id: 'gremios', label: 'Gremios', glyph: 'nav-gremios' },
+  { id: 'social', label: 'Social', glyph: 'nav-amigos' },
   { id: 'personaje', label: 'Personaje', glyph: 'nav-personaje' },
 ];
 
-/** Móvil: abajo solo caben 5. Estas 3 van fijas; el resto se abre desde «Social» y «Más». */
-const MOBILE_MAIN: Tab[] = ['hoy', 'misiones', 'deepwork'];
-const MOBILE_SOCIAL: Tab[] = ['amigos', 'gremios'];
+/** Móvil: abajo solo caben 5. Estas 4 van fijas; el resto se abre desde «Más». */
+const MOBILE_MAIN: Tab[] = ['hoy', 'misiones', 'deepwork', 'social'];
+/** Amigos y Gremios son ahora una sola sección, Social: sus direcciones antiguas siguen valiendo. */
+const alias = (t: Tab): Tab => (t === 'amigos' || t === 'gremios' ? 'social' : t);
+const NAV_KEY = 'excelsior:nav-folded';
+function loadFolded(): boolean {
+  try { return localStorage.getItem(NAV_KEY) === '1'; } catch { return false; }
+}
 
 function tabFromHash(): Tab {
   const h = location.hash.slice(1);
   if (h === 'ajustes') return 'ajustes';
   if (h.startsWith('academy')) return 'deepwork'; // Academy vive dentro de Deep Work
+  if (h === 'amigos' || h === 'gremios') return 'social';
   return (TABS.find((t) => t.id === h)?.id ?? 'hoy') as Tab;
 }
 
@@ -72,7 +76,13 @@ export default function App() {
   const level = levelInfo(totalXp(state)).level;
   const introSeen = hasSeenTour(state, 'intro');
   const [ritual, setRitual] = useState(false);
-  const [sheet, setSheet] = useState<'social' | 'more' | null>(null);
+  const [sheet, setSheet] = useState<'more' | null>(null);
+  const [folded, setFolded] = useState(loadFolded);
+  function toggleNav() {
+    const next = !folded;
+    setFolded(next);
+    try { localStorage.setItem(NAV_KEY, next ? '1' : '0'); } catch { /* sin almacenamiento */ }
+  }
   const [review, setReview] = useState(false);
   useEffect(() => onReviewRequest(() => setReview(true)), []);
   const avatar = avatarInfo(state, Date.now());
@@ -108,7 +118,8 @@ export default function App() {
   // Al abrir por primera vez una sección desbloqueada, Hiperión la presenta.
   useEffect(() => {
     if (!state.profile || tour || !introSeen) return;
-    if (TOURS[tab] && unlockLevel(tab) !== null && isUnlocked(state, tab) && !hasSeenTour(state, tab)) setTour({ id: tab, step: 0 });
+    const t = tab === 'social' ? 'gremios' : tab; // la presentación de los gremios sale al abrir Social
+    if (TOURS[t] && unlockLevel(t) !== null && isUnlocked(state, t) && !hasSeenTour(state, t)) setTour({ id: t, step: 0 });
   }, [tab, introSeen, level]); // eslint-disable-line react-hooks/exhaustive-deps
 
   function updateTutorial(p: Partial<TutorialPrefs>) {
@@ -139,7 +150,8 @@ export default function App() {
     return () => window.removeEventListener('hashchange', onHash);
   }, []);
 
-  function go(t: Tab) {
+  function go(to: Tab) {
+    const t = alias(to);
     setTab(t);
     try {
       history.replaceState(null, '', `#${t}`);
@@ -185,51 +197,52 @@ export default function App() {
     return (
       <button
         key={t.id} className={`nav-item${extra}${tab === t.id ? ' on' : ''}${open ? '' : ' locked'}`} aria-current={tab === t.id ? 'page' : undefined}
-        onClick={() => { go(t.id); setSheet(null); }} title={open ? undefined : `Se desbloquea en el nivel ${unlockLevel(t.id)}`}
+        onClick={() => { go(t.id); setSheet(null); }} title={open ? (folded ? t.label : undefined) : `Se desbloquea en el nivel ${unlockLevel(t.id)}`}
       >
         <span className="nav-glyph" aria-hidden="true"><Icon name={open ? t.glyph : 'lock'} /></span>
         <span className="nav-label">{t.label}</span>
         {!open && <span className="nav-lock mono">Nv {unlockLevel(t.id)}</span>}
         {open && unlockLevel(t.id) !== null && !hasSeenTour(state, t.id) && introSeen && <span className="nav-new">nuevo</span>}
+        {t.id === 'social' && isUnlocked(state, 'gremios') && !hasSeenTour(state, 'gremios') && introSeen && <span className="nav-new">nuevo</span>}
         {t.id === 'deepwork' && state.activeTimer && <span className="live-dot" aria-label="Sesión en curso" />}
         {t.id === 'personaje' && avatar.ready && <span className="nav-new">ritual</span>}
-        {open && (t.id === 'amigos' || t.id === 'gremios') && alerts[t.id] > 0 && <span className="nav-new" aria-label={`${alerts[t.id]} pendientes`}>{alerts[t.id]}</span>}
+        {t.id === 'social' && alerts.amigos + alerts.gremios > 0 && <span className="nav-new" aria-label={`${alerts.amigos + alerts.gremios} pendientes`}>{alerts.amigos + alerts.gremios}</span>}
       </button>
     );
   }
 
   return (
-    <div className={ADMIN ? 'app admin' : 'app'}>
+    <div className={`app${ADMIN ? ' admin' : ''}${folded ? ' nav-folded' : ''}`}>
       {ADMIN && (
         <div className="admin-bar" role="status">
           <Icon name="wrench" /> Modo admin · partida de pruebas, todo desbloqueado · <span data-testid="admin-account">{!cloud.email ? 'sin cuenta' : isTestEmail(cloud.email) ? `cuenta de pruebas ${cloud.email}: amigos, gremios y Academy se guardan en ella` : 'tu cuenta real en solo lectura (para probar lo online, entra con un email con «+», p. ej. tucorreo+pruebas@gmail.com)'}</span> · <button className="link" onClick={() => setAdmin(false)}>Salir</button>
         </div>
       )}
       <nav className="nav" aria-label="Secciones">
-        <div className="nav-brand">Excelsior</div>
+        <div className="nav-top">
+          <div className="nav-brand">{folded ? 'E' : 'Excelsior'}</div>
+          <button className="nav-fold" onClick={toggleNav} aria-label={folded ? 'Desplegar la barra lateral' : 'Plegar la barra lateral'} title={folded ? 'Desplegar' : 'Plegar'} aria-expanded={!folded}>
+            <Icon name={folded ? 'chevron-right' : 'chevron-left'} />
+          </button>
+        </div>
         {TABS.map((t) => navButton(t, MOBILE_MAIN.includes(t.id) ? '' : ' mob-hide'))}
-        <button className={`nav-item mob-only${MOBILE_SOCIAL.includes(tab) ? ' on' : ''}`} onClick={() => setSheet('social')} aria-haspopup="dialog">
-          <span className="nav-glyph" aria-hidden="true"><Icon name="nav-amigos" /></span>
-          <span className="nav-label">Social</span>
-          {MOBILE_SOCIAL.some((id) => isUnlocked(state, id) && (alerts[id as 'amigos' | 'gremios'] ?? 0) > 0) && <span className="nav-new" aria-label="Hay novedades" />}
-        </button>
-        <button className={`nav-item mob-only${!MOBILE_MAIN.includes(tab) && !MOBILE_SOCIAL.includes(tab) ? ' on' : ''}`} onClick={() => setSheet('more')} aria-haspopup="dialog">
+        <button className={`nav-item mob-only${!MOBILE_MAIN.includes(tab) ? ' on' : ''}`} onClick={() => setSheet('more')} aria-haspopup="dialog">
           <span className="nav-glyph" aria-hidden="true"><Icon name="list" /></span>
           <span className="nav-label">Más</span>
           {avatar.ready && <span className="nav-new" aria-label="Ritual disponible" />}
         </button>
         <div className="nav-foot">
-          <div className="nav-level mono">Nv {level} · <CoinBadge amount={coinBalance(state, Date.now())} /></div>
+          <div className="nav-level mono" title={`Nivel ${level}`}>Nv {level}<span className="nav-coins"> · <CoinBadge amount={coinBalance(state, Date.now())} /></span></div>
           <VersionButton className="nav-version" label={APP_VERSION_LABEL} />
         </div>
       </nav>
 
       {sheet && (
-        <div className="overlay mob-sheet-overlay" role="dialog" aria-modal="true" aria-label={sheet === 'social' ? 'Social' : 'Más secciones'} onClick={() => setSheet(null)}>
+        <div className="overlay mob-sheet-overlay" role="dialog" aria-modal="true" aria-label="Más secciones" onClick={() => setSheet(null)}>
           <div className="mob-sheet" onClick={(e) => e.stopPropagation()}>
-            <p className="eyebrow">{sheet === 'social' ? 'Social' : 'Más'}</p>
+            <p className="eyebrow">Más</p>
             <div className="mob-sheet-grid">
-              {TABS.filter((t) => (sheet === 'social' ? MOBILE_SOCIAL.includes(t.id) : !MOBILE_MAIN.includes(t.id) && !MOBILE_SOCIAL.includes(t.id))).map((t) => navButton(t, ' in-sheet'))}
+              {TABS.filter((t) => !MOBILE_MAIN.includes(t.id)).map((t) => navButton(t, ' in-sheet'))}
               {sheet === 'more' && (
                 <button className={`nav-item in-sheet${tab === 'ajustes' ? ' on' : ''}`} onClick={() => { go('ajustes'); setSheet(null); }}>
                   <span className="nav-glyph" aria-hidden="true"><Icon name="settings" /></span>
@@ -256,8 +269,7 @@ export default function App() {
             {tab === 'misiones' && <Quests game={game} focusQuest={focusQuest} startFocus={startFocus} />}
             {tab === 'reinos' && <Kingdoms game={game} focusQuest={focusQuest} />}
             {tab === 'arena' && <Arena game={game} />}
-            {tab === 'amigos' && <Friends game={game} />}
-            {tab === 'gremios' && <Guilds game={game} />}
+            {tab === 'social' && <Social game={game} alerts={alerts} />}
             {tab === 'deepwork' && <DeepWorkTabs game={game} force={!!preselect || !!presetIntent}><DeepWork key={preselect ?? `free:${presetIntent}`} game={game} preselect={preselect} presetIntent={presetIntent} clearPreselect={() => { setPreselect(null); setPresetIntent(''); }} /></DeepWorkTabs>}
             {tab === 'habitos' && <Habits game={game} guide={tutorial.guide} />}
             {tab === 'personaje' && <Character game={game} />}

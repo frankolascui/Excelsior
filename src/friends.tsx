@@ -15,6 +15,7 @@ import {
 import { Icon } from './icons';
 import { InfoTip } from './infotip';
 import { inviteLink } from './invite';
+import { Fold } from './fold';
 
 export function Face({ p, size = 56 }: { p: Pick<PublicProfile, 'name' | 'photo' | 'avatar_index' | 'avatar_name'>; size?: number }) {
   return <AvatarPortrait tier={p.avatar_index} label={initialOf(p.name)} photo={p.photo ?? undefined} size={size} title={p.avatar_name} />;
@@ -79,11 +80,11 @@ export function ProfileDialog({ game, p, onClose }: { game: Game; p: PublicProfi
   );
 }
 
-function PersonRow({ p, onOpen, children }: { p: PublicProfile; onOpen: () => void; children?: ReactNode }) {
+function PersonRow({ p, onOpen, children, size = 52, className = '' }: { p: PublicProfile; onOpen: () => void; children?: ReactNode; size?: number; className?: string }) {
   return (
-    <li className="item person">
+    <li className={`item person${className}`}>
       <button className="person-main" onClick={onOpen} aria-label={`Ver perfil de ${p.name}`}>
-        <Face p={p} size={52} />
+        <Face p={p} size={size} />
         <span className="item-body">
           <span className="item-title">{p.name} <span className="muted mono small-text">{p.tag.slice(p.tag.indexOf('#'))}</span></span>
           <span className="muted small-text">Nv {p.level} · {p.avatar_name}{p.mutual ? ` · ${p.mutual} en común` : ''}</span>
@@ -94,7 +95,7 @@ function PersonRow({ p, onOpen, children }: { p: PublicProfile; onOpen: () => vo
   );
 }
 
-function MyProfile({ game }: { game: Game }) {
+function MyProfile({ game, bare = false }: { game: Game; bare?: boolean }) {
   const { state, act, toast } = game;
   const { me } = useSocial();
   const [bio, setBioText] = useState(state.profile?.bio ?? '');
@@ -148,8 +149,8 @@ function MyProfile({ game }: { game: Game }) {
     toast('Biografía guardada', 'info');
   }
   return (
-    <section className="panel my-profile" aria-labelledby="myp-h">
-      <header className="panel-head"><h3 id="myp-h">Tu perfil</h3></header>
+    <section className={bare ? 'my-profile bare' : 'panel my-profile'} aria-labelledby={bare ? undefined : 'myp-h'} aria-label={bare ? 'Tu perfil' : undefined}>
+      {!bare && <header className="panel-head"><h3 id="myp-h">Tu perfil</h3></header>}
       <div className="profile-head">
         <button className="photo-btn" onClick={() => file.current?.click()} aria-label="Cambiar foto de perfil" title="Cambiar foto">
           <AvatarPortrait tier={me?.avatar_index ?? 0} label={initialOf(state.profile?.name)} photo={state.profile?.photo} size={110} />
@@ -178,7 +179,7 @@ function MyProfile({ game }: { game: Game }) {
   );
 }
 
-function AddByTag({ game, open }: { game: Game; open: (p: PublicProfile) => void }) {
+function AddByTag({ game, open, bare = false }: { game: Game; open: (p: PublicProfile) => void; bare?: boolean }) {
   const [q, setQ] = useState('');
   const [res, setRes] = useState<PublicProfile | null | 'invalid' | 'none' | undefined>(undefined);
   const [busy, setBusy] = useState(false);
@@ -196,9 +197,10 @@ function AddByTag({ game, open }: { game: Game; open: (p: PublicProfile) => void
     }
     setBusy(false);
   }
+  const Wrap = bare ? 'div' : 'section';
   return (
-    <section className="panel" aria-labelledby="add-h">
-      <header className="panel-head"><h3 id="add-h">Añadir amigo</h3></header>
+    <Wrap className={bare ? 'add-friend-bare' : 'panel'} aria-labelledby={bare ? undefined : 'add-h'}>
+      {!bare && <header className="panel-head"><h3 id="add-h">Añadir amigo</h3></header>}
       <form className="row add-friend" onSubmit={search}>
         <input id="friend-tag" value={q} onChange={(e) => { setQ(e.target.value); setRes(undefined); }} placeholder="Nombre#1234" aria-label="Tag de tu amigo" autoComplete="off" />
         <button className="secondary" disabled={busy || !q.trim()}><Icon name="search" /> {busy ? 'Buscando…' : 'Buscar'}</button>
@@ -208,7 +210,7 @@ function AddByTag({ game, open }: { game: Game; open: (p: PublicProfile) => void
       {res && typeof res === 'object' && (
         <ul className="list"><PersonRow p={res} onOpen={() => open(res)}><RelationButton game={game} p={res} rel={relationWith(me, res.user_id, rows)} /></PersonRow></ul>
       )}
-    </section>
+    </Wrap>
   );
 }
 
@@ -310,6 +312,86 @@ function FriendsBody({ game }: { game: Game }) {
           )}
       </section>
 
+      {current && <ProfileDialog game={game} p={current} onClose={() => setOpen(null)} />}
+    </>
+  );
+}
+
+/**
+ * Barra de amigos (a la derecha de Social): tu tag, añadir, solicitudes y la lista de amigos a la vista;
+ * ranking, recomendados y tu perfil van plegados para no ocupar.
+ */
+export function FriendsSide({ game }: { game: Game }) {
+  const { state } = game;
+  const me = useCloud().userId!;
+  const social = useSocial();
+  const [open, setOpen] = useState<PublicProfile | null>(null);
+  useEffect(() => { void refreshSocial(game.state); }, [me]); // eslint-disable-line react-hooks/exhaustive-deps
+  const other = (r: { requester: string; addressee: string }) => (r.requester === me ? r.addressee : r.requester);
+  const person = (id: string) => social.people[id];
+  const friends = social.rows.filter((r) => r.status === 'accepted').map(other).map(person).filter(Boolean).sort((a, b) => b.xp - a.xp);
+  const incoming = social.rows.filter((r) => r.status === 'pending' && r.addressee === me).map((r) => person(r.requester)).filter(Boolean);
+  const outgoing = social.rows.filter((r) => r.status === 'pending' && r.requester === me).map((r) => person(r.addressee)).filter(Boolean);
+  const current = open && (social.people[open.user_id] ?? social.recommended.find((p) => p.user_id === open.user_id) ?? open);
+  return (
+    <>
+      {social.error && (
+        <section className="panel">
+          <p className="error-text" role="alert">{social.error}</p>
+          <button className="ghost small" onClick={() => void refreshSocial(state)}><Icon name="rotate-ccw" /> Reintentar</button>
+        </section>
+      )}
+      {incoming.length > 0 && (
+        <section className="panel glow-panel side-panel" aria-labelledby="inc-h">
+          <header className="panel-head"><h3 id="inc-h">Solicitudes</h3><span className="count mono">{incoming.length}</span></header>
+          <ul className="list side-list">
+            {incoming.map((p) => (
+              <PersonRow size={36} key={p.user_id} p={p} onOpen={() => setOpen(p)}>
+                <RelationButton game={game} p={p} rel="incoming" />
+                <button className="icon-btn" aria-label={`Rechazar a ${p.name}`} title="Rechazar" onClick={() => void removeRelation(p.user_id, state)}><Icon name="x" /></button>
+              </PersonRow>
+            ))}
+          </ul>
+        </section>
+      )}
+      <section className="panel side-panel" aria-labelledby="fr-h">
+        <header className="panel-head"><h3 id="fr-h"><Icon name="nav-amigos" /> Amigos</h3><span className="count mono">{friends.length}</span></header>
+        <AddByTag game={game} open={setOpen} bare />
+        {friends.length === 0
+          ? <p className="hint">{social.loading ? 'Cargando…' : 'Aún no tienes amigos aquí. Pásales tu tag o mira los recomendados.'}</p>
+          : <ul className="list side-list">{friends.map((p) => <PersonRow size={36} key={p.user_id} p={p} onOpen={() => setOpen(p)} />)}</ul>}
+        {outgoing.length > 0 && (
+          <>
+            <p className="eyebrow">Esperando respuesta</p>
+            <ul className="list side-list">
+              {outgoing.map((p) => <PersonRow size={36} key={p.user_id} p={p} onOpen={() => setOpen(p)}><RelationButton game={game} p={p} rel="outgoing" /></PersonRow>)}
+            </ul>
+          </>
+        )}
+        <Fold label="Ranking de amigos" icon="trophy" className="side-fold">
+          <Leaderboard
+            id="lb-friends-h" title="Ranking de amigos" me={me} now={Date.now()} onOpen={setOpen}
+            people={[freshMe(me, state, social.me, Date.now()), ...friends]}
+            hint={friends.length === 0 ? 'Añade amigos con su tag y competid cada semana por el podio.' : undefined}
+          />
+        </Fold>
+        <Fold label="Recomendados" icon="user-plus" count={social.recommended.length || undefined} className="side-fold" defaultOpen={friends.length < 3}>
+          {social.recommended.length === 0
+            ? <p className="muted small-text">{social.loading ? 'Cargando…' : 'Nadie que recomendarte todavía.'}</p>
+            : (
+              <ul className="list side-list">
+                {social.recommended.map((p) => (
+                  <PersonRow size={36} key={p.user_id} p={p} onOpen={() => setOpen(p)} className=" rec-row">
+                    <RelationButton game={game} p={p} rel={relationWith(me, p.user_id, social.rows)} />
+                  </PersonRow>
+                ))}
+              </ul>
+            )}
+        </Fold>
+        <Fold label="Tu perfil e invitar" icon="user" className="side-fold" defaultOpen={friends.length === 0 && !social.loading}>
+          <MyProfile game={game} bare />
+        </Fold>
+      </section>
       {current && <ProfileDialog game={game} p={current} onClose={() => setOpen(null)} />}
     </>
   );

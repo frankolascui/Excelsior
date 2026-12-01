@@ -1,5 +1,6 @@
 // Ajustes (tema, guía, tutorial, copia de seguridad), escalera de avatares y crónica semanal.
 import { NewsHistory, VersionButton } from './news-ui';
+import { useFold } from './fold';
 import { WeeklyReviewForm } from './priorities-ui';
 import { weeklyReview } from './review';
 import { CopyReportButton, XpHistory } from './history-ui';
@@ -32,6 +33,7 @@ import { InfoTip } from './infotip';
 export function SettingsScreen({
   game, guide, setGuide, startTour,
 }: { game: Game; guide: string; setGuide: (name: string) => void; startTour: (id: string) => void }) {
+  const dangerFold = useFold('danger', false);
   return (
     <div className="screen">
       <h1 className="screen-title">Ajustes</h1>
@@ -40,8 +42,8 @@ export function SettingsScreen({
       <NewsHistory />
       <XpHistory state={game.state} />
       <AdminPanel game={game} startTour={startTour} />
-      <section className="panel quiet">
-        <h3>Zona peligrosa</h3>
+      <section className={`panel quiet${dangerFold.cls}`}>
+        <header className="panel-head"><h3>Zona peligrosa</h3>{dangerFold.button}</header>
         {ADMIN
           ? <p className="muted" data-testid="admin-danger-note">Modo admin: esto borra solo la partida de pruebas. Tu personaje real (el de tu cuenta y este navegador) no se toca, aunque uses el mismo email.</p>
           : <p className="muted">Borrar el personaje elimina misiones, hábitos e historial de este dispositivo.</p>}

@@ -1,5 +1,6 @@
 // Inventario (V2): el cofre de premios canjeados y los trofeos sociales, con el título que enseñas a tus amigos.
 import { useState } from 'react';
+import { useFold } from './fold';
 import type { Game } from './screens';
 import { Chest } from './arena';
 import { returnPurchase, shieldsLeft, SHIELD, UNDO_USE_MS, unusedPurchases, usedPurchases } from './economy';
@@ -11,6 +12,7 @@ type Tab = 'cofre' | 'trofeos';
 const day = (t: number) => new Date(t).toLocaleDateString('es-ES', { day: 'numeric', month: 'short', year: 'numeric' });
 
 export function Inventory({ game }: { game: Game }) {
+  const fold = useFold('inventory');
   const { state, act } = game;
   const unused = unusedPurchases(state).length;
   const shields = shieldsLeft(state);
@@ -20,7 +22,7 @@ export function Inventory({ game }: { game: Game }) {
   const titles = unlockedTitles(state);
   const [tab, setTab] = useState<Tab>(unused === 0 && list.length > 0 ? 'trofeos' : 'cofre');
   return (
-    <section className="panel inventory" aria-labelledby="inv-h">
+    <section className={`panel inventory${fold.cls}`} aria-labelledby="inv-h">
       <header className="panel-head chart-head">
         <div>
           <h3 id="inv-h"><Icon name="chest" /> Inventario</h3>
@@ -34,6 +36,7 @@ export function Inventory({ game }: { game: Game }) {
             Trofeos <span className="mono">{list.length}</span>
           </button>
         </div>
+        {fold.button}
       </header>
 
       {tab === 'cofre' && (
