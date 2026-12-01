@@ -798,3 +798,57 @@
 .acad .recall p { margin: 0; font-weight: 600; }
 .acad .recall-btns { display: flex; flex-wrap: wrap; gap: 6px; }
 .acad .recall-btns button { min-width: 38px; justify-content: center; }
+
+/* ---------- Dibujos ```svg e imágenes ---------- */
+/* Nombre tapado: se esconde y encima va una etiqueta lisa con «?» (la pone Figures.tsx); tocarla lo destapa. */
+.acad-zoom .tapada, .acad .svg-box .tapada { visibility: hidden; }
+.acad-zoom .tapa, .acad .svg-box .tapa { cursor: pointer; }
+.acad-zoom .tapa rect, .acad .svg-box .tapa rect { fill: color-mix(in srgb, var(--spine, #a855f7) 28%, #1b1b27); stroke: color-mix(in srgb, var(--spine, #a855f7) 70%, transparent); stroke-width: 1; }
+.acad .svg-box.claro .tapa rect, .acad-zoom .svg-box.claro .tapa rect { fill: #ede9fe; stroke: #a78bfa; }
+.acad-zoom .tapa text, .acad .svg-box .tapa text { fill: color-mix(in srgb, var(--spine, #a855f7) 60%, white); text-anchor: middle; dominant-baseline: central; font-weight: 700; }
+.acad .svg-box.claro .tapa text, .acad-zoom .svg-box.claro .tapa text { fill: #6d28d9; }
+.acad-zoom .tapa:hover rect, .acad .svg-box .tapa:hover rect { stroke-width: 2; }
+.acad .md .svg-figure { margin: 0; display: grid; gap: 8px; justify-items: center; }
+.acad .md .figure-tools { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: center; }
+.acad .md .figure-tools .fig-steps { display: inline-flex; align-items: center; gap: 6px; }
+.acad .md .steps-n { font: 600 13px/1 var(--mono); color: var(--muted); min-width: 72px; text-align: center; }
+.acad .md .svg-box { width: 100%; cursor: zoom-in; border-radius: 14px; padding: 10px; border: 1px solid var(--line); background: var(--surface); color: var(--fg); }
+.acad .md .svg-box.claro { background: #fff; color: #111; border-color: #d8d8e0; }
+.acad .md .svg-box svg { display: block; width: 100%; height: auto; max-height: 75vh; }
+.acad .svg-box .paso-oculto { visibility: hidden; }
+.acad .md .md-figure { display: grid; justify-items: center; gap: 6px; margin: 4px 0; }
+.acad .md .md-figure img { max-width: 100%; height: auto; border-radius: 12px; cursor: zoom-in; border: 1px solid var(--line); }
+.acad .md .md-caption { font-size: 14px; color: var(--muted); text-align: center; }
+.acad .md .img-loading { min-height: 120px; width: 100%; border-radius: 12px; background: linear-gradient(90deg, var(--surface), var(--surface-2), var(--surface)); }
+.acad .md .img-missing { display: flex; align-items: center; gap: 8px; justify-items: start; padding: 10px 12px; border-radius: 12px; border: 1px dashed #fb923c; color: #fdba74; font-size: 15px; }
+
+/* Zoom a pantalla completa (va fuera de .acad: se monta en <body>). */
+.acad-zoom { position: fixed; inset: 0; z-index: 1000; background: rgba(5, 5, 9, 0.94); display: grid; place-items: center; touch-action: none; overscroll-behavior: contain; animation: ac-pop-in 0.12s ease-out; }
+.acad-zoom .zoom-stage { transform-origin: center; will-change: transform; }
+.acad-zoom .zoom-content { display: grid; place-items: center; }
+.acad-zoom .zoom-content .svg-box { width: min(94vw, 1200px); padding: 12px; border-radius: 14px; background: #0b0b11; color: #eee; border: 1px solid #24242f; }
+.acad-zoom .zoom-content .svg-box.claro { background: #fff; color: #111; }
+.acad-zoom .zoom-content .svg-box svg { display: block; width: 100%; height: auto; max-height: 86vh; }
+.acad-zoom .zoom-content .paso-oculto { visibility: hidden; }
+.acad-zoom .zoom-img { max-width: 94vw; max-height: 86vh; border-radius: 10px; user-select: none; -webkit-user-drag: none; pointer-events: none; }
+.acad-zoom .zoom-close { position: fixed; top: 14px; right: 14px; width: 44px; height: 44px; border-radius: 50%; border: 1px solid #3a3a4a; background: #15151f; color: #fff; display: grid; place-items: center; cursor: pointer; }
+.acad-zoom .zoom-hint { position: fixed; bottom: 12px; left: 0; right: 0; text-align: center; color: #9a9ab0; font-size: 13px; margin: 0; pointer-events: none; }
+
+/* ---------- Geometría (```geometria, dibujada con JSXGraph) ---------- */
+.acad .md .geo-board { width: 100%; border-radius: 14px; border: 1px solid var(--line); background: var(--surface); overflow: hidden; touch-action: pan-y; }
+.acad .md .geo-board.claro { background: #fff; border-color: #d8d8e0; }
+.acad-zoom .geo-board { width: min(94vw, 1200px); max-height: 86vh; border-radius: 14px; background: #0b0b11; overflow: hidden; }
+.acad-zoom .geo-board.claro { background: #fff; }
+.acad .geo-board svg, .acad-zoom .geo-board svg { font-family: inherit; }
+.acad .geo-board text, .acad-zoom .geo-board text { font-family: 'Alegreya Sans', system-ui, sans-serif; }
+
+/* Pizarra a mano (```pizarra, rough.js): tiza clara sobre fondo oscuro, o lápiz sobre papel con «claro». */
+.acad .md .sketch-board, .acad-zoom .sketch-board {
+  --sk-bg: #1b2420; width: 100%; display: grid; place-items: center; padding: 10px;
+  border-radius: 14px; border: 1px solid var(--line); background: var(--sk-bg); color: #eef2ee; box-sizing: border-box;
+}
+.acad .md .sketch-board.claro, .acad-zoom .sketch-board.claro { --sk-bg: #fdfcf7; color: #1f2937; border-color: #d8d8e0; }
+.acad .sketch-board svg, .acad-zoom .sketch-board svg { width: 100%; height: auto; display: block; overflow: visible; }
+.acad .sketch-board text.halo, .acad-zoom .sketch-board text.halo { paint-order: stroke; stroke: var(--sk-bg); stroke-width: 6px; stroke-linejoin: round; }
+.acad-zoom .sketch-board { width: min(94vw, 1200px); max-height: 86vh; }
+.acad-zoom .sketch-board svg { max-height: calc(86vh - 20px); }

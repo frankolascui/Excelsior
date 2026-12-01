@@ -190,3 +190,22 @@ export async function sharedOwnSubjects(): Promise<Set<string>> {
   const res = await sb().from('study_group_subjects').select('subject_id').eq('shared_by', uid());
   return new Set(res.error ? [] : (res.data ?? []).map((r) => r.subject_id as string));
 }
+
+// ---------- Tarjetas compartidas ----------
+// La tabla de tarjetas no se abre a los demás (lleva el progreso de repaso del dueño):
+// se leen solo pregunta y respuesta, y los editores las cambian con funciones del servidor.
+export interface SharedCard { id: string; topic_id: string; front: string; back: string; note_key: string | null; created_at: string }
+export async function listSharedCards(topicId: string): Promise<SharedCard[]> {
+  return check(await sb().rpc('study_shared_cards', { topic: topicId })) as SharedCard[];
+}
+export async function addSharedCards(topicId: string, cards: { front: string; back: string; note_key?: string | null }[]) {
+  for (let i = 0; i < cards.length; i += 500) {
+    check(await sb().rpc('study_shared_cards_add', { topic: topicId, cards: cards.slice(i, i + 500).map(({ front, back, note_key }) => ({ front, back, note_key: note_key ?? null })) }));
+  }
+}
+export async function saveSharedCard(id: string, front: string, back: string) {
+  check(await sb().rpc('study_shared_card_save', { card: id, new_front: front, new_back: back }));
+}
+export async function deleteSharedCard(id: string) {
+  check(await sb().rpc('study_shared_card_delete', { card: id }));
+}

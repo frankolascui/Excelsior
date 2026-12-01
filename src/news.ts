@@ -16,6 +16,25 @@ export interface NewsEntry {
 /** La más nueva primero. Al publicar una versión, añade su entrada arriba y sube APP_VERSION en version.ts. */
 export const NEWS: NewsEntry[] = [
   {
+    version: '3.8', date: '2026-12-01', title: 'Apuntes con dibujos',
+    groups: [
+      { name: 'Apuntes de Academy', items: [
+        'Dibujos dentro del .md: esquemas en SVG con nombres que puedes tapar y destapar, y pasos que se ven uno a uno.',
+        'Imágenes en tus hojas: impórtalas junto al .md, pégalas o arrástralas al editor. Se guardan en tu cuenta y se ven solo donde puedes leer la hoja.',
+        'Toca un dibujo o una imagen para verla en grande y hacer zoom con la rueda o con los dedos.',
+        'Pizarra a mano y figuras de geometría dentro de los apuntes, con una guía de dibujos por asignatura.',
+        '«Comprueba sin mirar» también funciona con preguntas numeradas como 1.1.',
+      ] },
+      { name: 'Tarjetas y grupos', items: [
+        'Borrar todas las tarjetas de un tema desde el menú ⋯ junto a «Repasar».',
+        'En los grupos de estudio solo se comparten apuntes y tarjetas: nada de simulacros, fechas, estadísticas ni progreso de repaso.',
+      ] },
+      { name: 'Arreglos', items: [
+        'Los botones Foco y Academy de Deep Work ya no cambian de sitio al pulsarlos.',
+      ] },
+    ],
+  },
+  {
     version: '3.7', date: '2026-11-30', title: 'Estudio conectado',
     groups: [
       { name: 'Academy', items: [

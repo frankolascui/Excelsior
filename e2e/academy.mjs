@@ -24,7 +24,7 @@ const state = {
 };
 const card = (id, topic, front, back, st = 2) => ({
   id, topic_id: topic, front, back, due: iso(st ? now - DAY : now), stability: st ? 3 : 0, difficulty: st ? 5 : 0, elapsed_days: st ? 3 : 0, scheduled_days: st ? 3 : 0,
-  learning_steps: 0, reps: st ? 2 : 0, lapses: 0, state: st, last_review: st ? iso(now - 4 * DAY) : null, created_at: iso(now - 10 * DAY), suspended: false, note_key: null,
+  learning_steps: 0, reps: st ? 2 : 0, lapses: 0, state: st, last_review: st ? iso(now - 4 * DAY) : null, created_at: iso(now - 10 * DAY), suspended: false, note_key: null, user_id: ME,
 });
 const db = {
   saves: { user_id: ME, state, updated_at: iso(now) },
@@ -84,6 +84,11 @@ async function fake(ctx) {
     }
     if (r.method() === 'PATCH') {
       filter(rows, u.searchParams).forEach((x) => Object.assign(x, r.postDataJSON()));
+      return route.fulfill({ status: 204, headers: cors });
+    }
+    if (r.method() === 'DELETE') {
+      const gone = new Set(filter(rows, u.searchParams));
+      db[table] = rows.filter((x) => !gone.has(x));
       return route.fulfill({ status: 204, headers: cors });
     }
     return route.fulfill({ status: 204, headers: cors });
@@ -153,6 +158,14 @@ await page.click('.binder-cover:has-text("Matemáticas")');
 await page.waitForSelector('text=Derivadas', { timeout: 5000 });
 check(page.url().includes('#academy/a/s1'), 'la carpeta de la asignatura se abre dentro de Deep Work');
 await page.screenshot({ path: `${out}/academy-05-carpeta.png` });
+// Borrar todas las tarjetas de un tema (menú ⋯ junto a «Repasar»), con confirmación.
+await page.click('button[role="tab"]:has-text("Tarjetas")');
+await page.waitForSelector('.review-cta:has-text("3")', { timeout: 5000 });
+await page.click('.review-cta [aria-label="Más opciones de las tarjetas"]');
+await page.click('text=Borrar todas las tarjetas');
+await page.click('button:has-text("Borrar todas")');
+await page.waitForSelector('.review-cta strong:text-is("0")', { timeout: 5000 });
+check(db.study_cards.filter((c) => c.topic_id === 't1').length === 0, '«Borrar todas las tarjetas» vacía el tema');
 await page.goBack();
 await page.waitForSelector('.shelf', { timeout: 5000 });
 check(true, '«atrás» del navegador vuelve a la estantería');
