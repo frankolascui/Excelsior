@@ -9,7 +9,7 @@ import { getUserId } from '../../cloud';
  * Las consultas de «lo mío» (estantería, repaso, estadísticas, pausa) se quedan solo con tus filas.
  */
 const me = () => getUserId() ?? '00000000-0000-0000-0000-000000000000';
-import type { CardRow, Exam, ExamDate, ExerciseSheet, Page, Subject, Topic } from './types';
+import type { CardRow, Exam, ExamDate, ExerciseSheet, Material, Page, Subject, Topic } from './types';
 
 function check<T>(res: { data: T | null; error: { message: string } | null }): T {
   if (res.error) throw new Error(res.error.message);
@@ -411,4 +411,66 @@ export async function updateExercise(id: string, patch: Partial<Pick<ExerciseShe
 }
 export async function deleteExercise(id: string) {
   check(await sb().from('study_exercises').delete().eq('id', id));
+}
+
+// ---------- Material del tema (supabase/11-material.sql) ----------
+
+const MATERIAL = 'study-material';
+const MATERIAL_COLS = 'id, topic_id, kind, title, path, mime, size, position, updated_at';
+const materialError = (msg: string) =>
+  /study_materials|schema cache|does not exist|bucket not found/i.test(msg)
+    ? 'Falta preparar el material: ejecuta supabase/11-material.sql en el SQL Editor de Supabase.'
+    : /mime|not allowed|invalid_mime/i.test(msg)
+      ? 'Ese tipo de archivo no se puede subir. Valen PDF, imágenes, Word, PowerPoint y texto.'
+      : /size|too large|exceeded/i.test(msg) ? 'El archivo pasa de 25 MB.' : msg;
+
+/** Lista del material de un tema (sin el texto de los documentos, que se pide al abrirlo). */
+export async function listMaterials(topicId: string): Promise<Material[]> {
+  const res = await sb().from('study_materials').select(MATERIAL_COLS).eq('topic_id', topicId).eq('user_id', me()).order('position').order('created_at');
+  if (res.error) throw new Error(materialError(res.error.message));
+  return (res.data ?? []).map((m) => ({ content: '', ...m })) as Material[];
+}
+export async function getMaterial(id: string): Promise<Material> {
+  const res = await sb().from('study_materials').select('*').eq('id', id).single();
+  if (res.error) throw new Error(materialError(res.error.message));
+  return res.data as Material;
+}
+export async function createDoc(topicId: string, title: string, position: number, content = ''): Promise<Material> {
+  const res = await sb().from('study_materials').insert({ topic_id: topicId, kind: 'doc', title, content, position }).select('*').single();
+  if (res.error) throw new Error(materialError(res.error.message));
+  return res.data as Material;
+}
+export async function updateMaterial(id: string, patch: Partial<Pick<Material, 'title' | 'content' | 'position'>>) {
+  const res = await sb().from('study_materials').update({ ...patch, updated_at: new Date().toISOString() }).eq('id', id);
+  if (res.error) throw new Error(materialError(res.error.message));
+}
+/** Sube un archivo del profesor (o tuyo) y crea su fila. */
+export async function uploadMaterial(topicId: string, file: File, position: number): Promise<Material> {
+  const clean = file.name.normalize('NFC').replace(/[^\p{L}\p{N}._ -]+/gu, '_').slice(-120) || 'archivo';
+  const path = `${me()}/${topicId}/${Date.now().toString(36)}-${clean}`;
+  const up = await sb().storage.from(MATERIAL).upload(path, file, { contentType: file.type || undefined });
+  if (up.error) throw new Error(materialError(up.error.message));
+  const res = await sb().from('study_materials').insert({
+    topic_id: topicId, kind: 'file', title: file.name.slice(0, 200), path, mime: file.type || null, size: file.size, position,
+  }).select(MATERIAL_COLS).single();
+  if (res.error) {
+    await sb().storage.from(MATERIAL).remove([path]);
+    throw new Error(materialError(res.error.message));
+  }
+  return { content: '', ...res.data } as Material;
+}
+export async function materialUrl(path: string, download?: string): Promise<string> {
+  const { data, error } = await sb().storage.from(MATERIAL).createSignedUrl(path, 600, download ? { download } : undefined);
+  if (error || !data) throw new Error(materialError(error?.message ?? 'Archivo no encontrado'));
+  return data.signedUrl;
+}
+export async function materialBlob(path: string): Promise<Blob> {
+  const { data, error } = await sb().storage.from(MATERIAL).download(path);
+  if (error || !data) throw new Error(materialError(error?.message ?? 'Archivo no encontrado'));
+  return data;
+}
+export async function deleteMaterial(m: Pick<Material, 'id' | 'path'>) {
+  if (m.path) await sb().storage.from(MATERIAL).remove([m.path]);
+  const res = await sb().from('study_materials').delete().eq('id', m.id);
+  if (res.error) throw new Error(materialError(res.error.message));
 }

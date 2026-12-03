@@ -6,7 +6,7 @@
 claro
 A = punto(0, 0)
 B = punto(6, 0)
-s = segmento(A, B) grosor=2.5
+s = segmento(A, B) grosor=2.5 medida
 ---
 c1 = circulo(A, B) discontinua color=azul grosor=1.5
 ---

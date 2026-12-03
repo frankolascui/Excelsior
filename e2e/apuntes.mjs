@@ -42,7 +42,7 @@ const db = {
   study_subjects: [{ id: 's1', user_id: ME, name: 'Matemáticas', color: '#a855f7', position: 0, level: 'equilibrado' }],
   study_topics: [{ id: 't1', subject_id: 's1', title: 'Derivadas', position: 0, exam_date: null }],
   study_cards: [card('c1', 't1', '¿Derivada de $x^2$?', '$2x$'), card('c2', 't1', '¿Derivada de $\\sin x$?', '$\\cos x$'), card('c3', 't1', 'Regla de la cadena', "$(f\\circ g)' = f'(g)\\,g'$", 0)],
-  study_reviews: [], study_exam_dates: [], study_settings: [], study_pages: PAGES, study_exams: [], study_exercises: [], nights: [], settings: [],
+  study_reviews: [], study_exam_dates: [], study_settings: [], study_pages: PAGES, study_exams: [], study_exercises: [], study_materials: [], nights: [], settings: [],
 };
 
 function filter(rows, params) {
@@ -69,7 +69,7 @@ async function fake(ctx) {
     const json = (status, body) => route.fulfill({ status, headers: { ...cors, 'content-type': 'application/json' }, body: JSON.stringify(body) });
     const out = (rows) => json(200, one ? rows[0] ?? null : rows);
     if (u.pathname.startsWith('/storage/v1/')) {
-      const rest = decodeURIComponent(u.pathname.slice('/storage/v1/object/'.length)).replace(/^(sign\/)?study-images\//, '$1');
+      const rest = decodeURIComponent(u.pathname.slice('/storage/v1/object/'.length)).replace(/^(sign\/)?(study-images|study-material)\//, '$1');
       if (rest.startsWith('sign/')) {
         const path = rest.slice(5);
         if (r.method() === 'GET') {
@@ -79,6 +79,7 @@ async function fake(ctx) {
         return storage.has(path) ? json(200, { signedURL: `/object/sign/${path}?token=t` }) : json(400, { message: 'Object not found' });
       }
       if (rest.startsWith('list/')) return json(200, []);
+      if (r.method() === 'GET' && storage.has(rest)) { const f = storage.get(rest); return route.fulfill({ status: 200, headers: { ...cors, 'content-type': f.type }, body: f.bytes }); }
       if (r.method() === 'POST' || r.method() === 'PUT') {
         let bytes = r.postDataBuffer();
         let type = r.headers()['content-type'] ?? 'application/octet-stream';
@@ -267,13 +268,20 @@ await page.waitForTimeout(300);
 check(await page.isVisible('text=Paso 4/4') && await shapes() === 7, 'los pasos se acumulan (dos arcos y la mediatriz)');
 check(await page.locator('.geo-board.claro svg text:has-text("Mediatriz")').count() === 1, 'con su nombre');
 check(await page.locator('.geo-board:not(.claro) svg').count() === 1, 'gráfica de funciones con ejes');
+check(await page.locator('.geo-board.claro svg text:has-text("AB = 6")').count() === 1, 'la medida del segmento sale (AB = 6)');
 const ptBox = await page.locator('.geo-board.claro svg ellipse:visible').first().boundingBox();
 await page.mouse.move(ptBox.x + ptBox.width / 2, ptBox.y + ptBox.height / 2);
 await page.mouse.down();
-await page.mouse.move(ptBox.x + 80, ptBox.y + 60, { steps: 5 });
+await page.mouse.move(ptBox.x + 60, ptBox.y + 50, { steps: 6 });
 await page.mouse.up();
+await page.waitForTimeout(150);
 const ptAfter = await page.locator('.geo-board.claro svg ellipse:visible').first().boundingBox();
-check(Math.abs(ptAfter.x - ptBox.x) < 1 && Math.abs(ptAfter.y - ptBox.y) < 1, 'los puntos no se mueven al arrastrar (la figura coincide con los datos)');
+check(Math.abs(ptAfter.x - ptBox.x) > 20, 'los puntos se arrastran');
+check(await page.locator('.geo-board.claro svg text:has-text("AB = 6")').count() === 0 && await page.locator('.geo-board.claro svg text:has-text("AB = ")').count() === 1, 'y la medida se recalcula (estilo GeoGebra)');
+await page.locator('.geo-figure').first().screenshot({ path: `${out}/apuntes-10c-arrastrado.png` });
+await page.locator('.geo-figure').first().locator('button:has-text("Restaurar")').click();
+await page.waitForTimeout(300);
+check(await page.locator('.geo-board.claro svg text:has-text("AB = 6")').count() === 1, '«Restaurar» vuelve a los datos de la hoja');
 await page.locator('.geo-figure').first().screenshot({ path: `${out}/apuntes-10-pasos.png` });
 await page.locator('.geo-figure').nth(1).screenshot({ path: `${out}/apuntes-10b-funciones.png` });
 await openSheet(page, 'p6');
@@ -380,22 +388,22 @@ await page.screenshot({ path: `${out}/apuntes-15-ejercicios.png`, fullPage: true
 await page.click('.ex-bar button:has-text("Pizarra")');
 await page.waitForSelector('.write-board canvas');
 const cv = await page.locator('.write-board canvas').boundingBox();
-check(cv.width > 300 && cv.x > 600, 'la pizarra sale al lado de los ejercicios');
+check(cv.width > 300 && cv.x > 600, 'la pizarra sale en un panel a la derecha');
 await page.mouse.move(cv.x + 60, cv.y + 80);
 await page.mouse.down();
 for (let i = 1; i <= 12; i++) await page.mouse.move(cv.x + 60 + i * 15, cv.y + 80 + Math.sin(i / 2) * 30);
 await page.mouse.up();
 await page.mouse.move(cv.x + 70, cv.y + 160); await page.mouse.down(); await page.mouse.move(cv.x + 220, cv.y + 170, { steps: 8 }); await page.mouse.up();
-const inked = () => page.locator('.write-board canvas').evaluate((c) => { const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 3; i < d.length; i += 4) if (d[i]) n++; return n; });
+const inked = () => page.locator('.write-board canvas').evaluate((c) => { const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 3; i < d.length; i += 4) if (d[i] > 200) n++; return n; });
 check(await inked() > 200, 'se puede escribir con el ratón o el dedo');
 await page.waitForTimeout(500);
 const savedBoard = await page.evaluate((k) => JSON.parse(localStorage.getItem(k)), `excelsior:pizarra:${exRow().id}`);
-check(savedBoard?.pages?.[0]?.length === 2, 'lo escrito se guarda en este dispositivo (2 trazos)');
+check(savedBoard?.strokes?.length === 2, 'lo escrito se guarda en este dispositivo (2 trazos)');
 await page.screenshot({ path: `${out}/apuntes-16-pizarra-escribir.png` });
 await page.click('.write-board button[aria-label="Deshacer"]');
 await page.waitForTimeout(500);
-check((await page.evaluate((k) => JSON.parse(localStorage.getItem(k)), `excelsior:pizarra:${exRow().id}`)).pages[0].length === 1, 'deshacer quita el último trazo');
-await page.click('.write-board button:has-text("Goma")');
+check((await page.evaluate((k) => JSON.parse(localStorage.getItem(k)), `excelsior:pizarra:${exRow().id}`)).strokes.length === 1, 'deshacer quita el último trazo');
+await page.click('.write-board button[aria-label="Goma (E)"]');
 await page.mouse.move(cv.x + 60 + 6 * 15, cv.y + 80 + Math.sin(3) * 30); await page.mouse.down(); await page.mouse.up();
 await page.waitForTimeout(500);
 check(await inked() === 0, 'la goma borra el trazo que toca');
@@ -406,6 +414,80 @@ await page.click('.modal button:has-text("Otra vuelta"), .dialog button:has-text
 await page.waitForTimeout(200);
 check(Object.keys(exRow().marks).length === 0 && exRow().attempts.length === 1 && exRow().attempts[0].ok === 2, '«Otra vuelta» guarda la vuelta (2 de 4) y deja las marcas en blanco');
 check(await page.isVisible('text=Vueltas anteriores (1)'), 'con su historial');
+
+// ---------- Pizarra libre en los apuntes ----------
+await openSheet(page, 'p1');
+await page.click('.paper-actions button:has-text("Pizarra")');
+await page.waitForSelector('.wb-host canvas');
+const hostBox = await page.locator('.wb-host').boundingBox();
+const paperBox = await page.locator('.paper').boundingBox();
+check(hostBox.x > 600 && paperBox.x + paperBox.width <= hostBox.x + 2, 'la pizarra sale a la derecha y la hoja le deja sitio');
+const hc = await page.locator('.wb-host canvas').boundingBox();
+await page.mouse.move(hc.x + 100, hc.y + 100); await page.mouse.down(); await page.mouse.move(hc.x + 260, hc.y + 160, { steps: 10 }); await page.mouse.up();
+const pct = () => page.locator('.wb-pct').innerText();
+check(await pct() === '100 %', 'empieza al 100 %');
+await page.click('.wb-host button[aria-label="Acercar"]');
+check(await pct() === '125 %', 'se puede ampliar');
+await page.click('.wb-host button[aria-label="Mover el lienzo (H o espacio)"]');
+await page.mouse.move(hc.x + 300, hc.y + 300); await page.mouse.down(); await page.mouse.move(hc.x + 200, hc.y + 250, { steps: 5 }); await page.mouse.up();
+await page.waitForTimeout(500);
+const sheetBoard = await page.evaluate(() => JSON.parse(localStorage.getItem('excelsior:pizarra:hoja:p1')));
+check(sheetBoard.strokes.length === 1 && sheetBoard.view.z === 1.25 && sheetBoard.view.x < 0, 'el trazo, el zoom y el desplazamiento se guardan en este dispositivo');
+await page.screenshot({ path: `${out}/apuntes-19-pizarra-apuntes.png` });
+await page.click('.wb-host button[aria-label="Cerrar pizarra"]');
+check(await page.locator('.wb-host').count() === 0 && !(await page.evaluate(() => document.documentElement.classList.contains('wb-open'))), 'al cerrarla la hoja recupera el ancho');
+
+// ---------- Material: archivos del profesor y documento tipo Docs ----------
+await page.evaluate(() => { location.hash = '#academy/a/s1/t/t1'; });
+await page.waitForSelector('.mode-tabs');
+await page.click('.mode-tabs button:has-text("Material")');
+await page.waitForSelector('text=Aquí va lo tuyo');
+check(true, 'pestaña «Material»');
+await page.click('button:has-text("Subir archivos")');
+const pdf = Buffer.from('%PDF-1.4\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj 2 0 obj<</Type/Pages/Kids[3 0 R]/Count 1>>endobj 3 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 200 200]>>endobj\ntrailer<</Root 1 0 R>>\n%%EOF');
+await page.setInputFiles('.modal input[type=file]', [
+  { name: 'Tema 3 del profe.pdf', mimeType: 'application/pdf', buffer: pdf },
+  { name: 'pizarra-clase.png', mimeType: 'image/png', buffer: readFileSync('e2e/hojas/estomago.png') },
+]);
+await page.waitForFunction(() => document.querySelectorAll('.mat-row').length === 2, null, { timeout: 8000 }).catch(() => {});
+check(await page.locator('.mat-row').count() === 2 && db.study_materials.every((m) => m.kind === 'file' && storage.has(m.path) && m.path.startsWith(`${ME}/t1/`)), 'sube el PDF y la foto a su carpeta');
+await page.click('.mat-row[data-kind="pdf"] a');
+await page.waitForSelector('.mat-pdf');
+check(true, 'el PDF se ve dentro de la app');
+await page.click('.dialog button:has-text("Cerrar")');
+await page.click('.mat-row[data-kind="image"] a');
+await page.waitForSelector('.acad-zoom .mat-img');
+check(true, 'la foto se abre con zoom');
+await page.keyboard.press('Escape');
+await page.click('button:has-text("Documento nuevo")');
+await page.waitForSelector('.doc-page .ProseMirror');
+await page.fill('.doc-title', 'Mis apuntes del tema 3');
+await page.click('.doc-page .ProseMirror');
+await page.keyboard.type('Ideas clave');
+await page.click('.doc-btn[aria-label="Apartado"]');
+await page.keyboard.press('End'); await page.keyboard.press('Enter');
+await page.click('.doc-btn[aria-label="Negrita"]');
+await page.keyboard.type('Derivada');
+await page.click('.doc-btn[aria-label="Negrita"]');
+await page.keyboard.type(' = pendiente de la tangente.');
+await page.waitForFunction(() => document.querySelector('.doc-state')?.textContent === 'Guardado', null, { timeout: 5000 }).catch(() => {});
+await page.waitForTimeout(900);
+const docRow = db.study_materials.find((m) => m.kind === 'doc');
+check(!!docRow && /<h2>Ideas clave<\/h2>/.test(docRow.content) && /<strong>Derivada<\/strong>/.test(docRow.content), 'el documento se guarda solo con su formato (título y negrita)');
+check(docRow?.title === 'Mis apuntes del tema 3', 'y con su título');
+await page.screenshot({ path: `${out}/apuntes-20-docs.png` });
+await page.click('button:has-text("Copiar a Hojas")');
+await page.waitForTimeout(400);
+const copied = db.study_pages.find((p) => p.title === 'Mis apuntes del tema 3');
+check(!!copied && /## Ideas clave/.test(copied.content) && /\*\*Derivada\*\*/.test(copied.content), '«Copiar a Hojas» lo pasa a una hoja en Markdown');
+await page.click('.back-btn:has-text("Material")');
+await page.waitForSelector('.mat-row[data-kind="doc"]');
+const [dl] = await Promise.all([page.waitForEvent('download'), page.click('button:has-text("Descargar todo")')]);
+const zipPath = `${out}/material.zip`;
+await dl.saveAs(zipPath);
+const zipBytes = readFileSync(zipPath);
+check(/material\.zip$/.test(dl.suggestedFilename()) && zipBytes.includes(Buffer.from('Tema 3 del profe.pdf')) && zipBytes.includes(Buffer.from('Mis apuntes del tema 3.md')), '«Descargar todo» junta archivos y documentos en un .zip');
+await page.screenshot({ path: `${out}/apuntes-21-material.png`, fullPage: true });
 
 // ---------- Móvil (390 px) ----------
 const m = await login({ width: 390, height: 844 });

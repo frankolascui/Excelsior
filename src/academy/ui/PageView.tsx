@@ -15,6 +15,7 @@ import { sfx } from '../sfx';
 import { Icon } from './Icon';
 import { askConfirm } from './Dialog';
 import { Menu } from './Kit';
+import { WriteBoard } from './WriteBoard';
 
 // Las fórmulas (KaTeX) pesan mucho: se cargan solo al abrir una hoja.
 const md = () => import('./Markdown');
@@ -47,6 +48,7 @@ export function PageView({ subjectId, topicId, pageId, edit: wantEdit }: Props) 
   const [beforeFormat, setBeforeFormat] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [uploading, setUploading] = useState(false);
+  const [board, setBoard] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const area = useRef<HTMLTextAreaElement>(null);
   const reading = useSheet(page?.content ?? '', page?.title ?? '');
@@ -231,19 +233,19 @@ export function PageView({ subjectId, topicId, pageId, edit: wantEdit }: Props) 
             <header className="paper-head">
               <p className="eyebrow">{topicName}</p>
               <h1 className="page-title">{page.title}</h1>
-              {editable && (
-                <div className="paper-actions">
-                  <button className="ghost small" onClick={() => go(true)}><Icon name="edit" size={16} /> Editar</button>
-                  {page.prev_content != null && <Menu label="Más opciones de la hoja" items={[
-                    { icon: 'undo', label: 'Volver a la versión anterior', onSelect: restorePrevious },
-                  ]} />}
-                </div>
-              )}
+              <div className="paper-actions">
+                <button className={`ghost small${board ? ' on' : ''}`} aria-pressed={board} onClick={() => { setBoard((v) => !v); sfx.open(); }}><Icon name="pen" size={16} /> Pizarra</button>
+                {editable && <button className="ghost small" onClick={() => go(true)}><Icon name="edit" size={16} /> Editar</button>}
+                {editable && page.prev_content != null && <Menu label="Más opciones de la hoja" items={[
+                  { icon: 'undo', label: 'Volver a la versión anterior', onSelect: restorePrevious },
+                ]} />}
+              </div>
             </header>
             {page.content.trim()
               ? <StudyModes pageId={page.id} markdown={reading.markdown} checks={reading.blocks} />
               : <p className="muted">{editable ? 'Hoja en blanco. Pulsa Editar para escribir o pegar tus apuntes.' : 'Hoja en blanco.'}</p>}
           </article>
+          {board && <WriteBoard storageKey={`excelsior:pizarra:hoja:${page.id}`} title={page.title} onClose={() => setBoard(false)} />}
         </div>
       )}
       {error && <p className="error">{error}</p>}

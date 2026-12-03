@@ -24,6 +24,12 @@ export interface GeoCommand {
   /** Texto que se ve junto al objeto. Para puntos, por defecto, su nombre si empieza por mayúscula. */
   label?: string;
   hidden?: boolean;
+  /** Enseña su medida al lado, y se actualiza al mover los puntos: longitud, radio, ángulo o área. */
+  measure?: boolean;
+  /** Para puntos: enseña sus coordenadas (x, y). */
+  coords?: boolean;
+  /** Para puntos: no se puede arrastrar. */
+  fixed?: boolean;
   /** Paso al que pertenece (desde 0). */
   step: number;
   line: number;
@@ -149,7 +155,10 @@ export function parseGeometry(code: string): Geometry {
       else if (k === 'grosor' && v && num(v) !== null) cmd.width = Math.min(10, Math.max(0.5, num(v)!));
       else if ((k === 'nombre' || k === 'etiqueta') && v !== undefined) cmd.label = v.slice(0, 60);
       else if (k === 'oculto' || k === 'oculta') cmd.hidden = true;
-      else throw new GeoError(line, `opción «${o}» no conocida (color=…, discontinua, grosor=…, nombre="…", oculto)`);
+      else if (k === 'medida') cmd.measure = true;
+      else if (k === 'coordenadas') cmd.coords = true;
+      else if (k === 'fijo' || k === 'fija') cmd.fixed = true;
+      else throw new GeoError(line, `opción «${o}» no conocida (color=…, discontinua, grosor=…, nombre="…", oculto, medida, coordenadas, fijo)`);
     }
     if (cmd.label === undefined && fn === 'punto' || (cmd.label === undefined && ['medio', 'interseccion'].includes(fn))) {
       if (/^[A-Z]/.test(id)) cmd.label = id;

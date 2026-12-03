@@ -170,7 +170,7 @@ function ExerciseRun({ sheet, onBack, onChange, onError, error }: {
 
   const visible = (it: ExerciseItem) => !onlyFails || sheet.marks[it.key] === 'fail';
   return (
-    <div className={`ex-layout${board ? ' with-board' : ''}`}>
+    <div className="ex-layout">
       <div className="stack ex-main">
         <div className="ex-head">
           <button type="button" className="back-btn ghost small" onClick={onBack}><Icon name="left" size={16} /> Ejercicios</button>
@@ -203,7 +203,7 @@ function ExerciseRun({ sheet, onBack, onChange, onError, error }: {
         )}
         {error && <p className="error">{error}</p>}
       </div>
-      {board && <WriteBoard storageKey={`excelsior:pizarra:${sheet.id}`} onClose={() => setBoard(false)} />}
+      {board && <WriteBoard storageKey={`excelsior:pizarra:${sheet.id}`} title={sheet.title} onClose={() => setBoard(false)} />}
     </div>
   );
 }
