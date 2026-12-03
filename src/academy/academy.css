@@ -981,13 +981,10 @@ html.wb-open .acad .paper { padding-inline: 22px; }
   box-shadow: 0 6px 22px rgba(0, 0, 0, 0.5), 0 0 0 1px color-mix(in srgb, var(--spine, var(--c2)) 40%, transparent);
 }
 
-/* Hojas más anchas: el texto sigue en una columna cómoda de leer (760 px), pero dibujos,
-   gráficos, tablas e imágenes usan todo el ancho del folio. Varias imágenes seguidas van en fila. */
-.acad .reader { max-width: 1120px; }
-.acad .paper .md { max-width: none; }
-.acad .paper .md > * { width: 100%; max-width: 760px; justify-self: center; }
-.acad .paper .md > :is(.diagram, .svg-figure, .table-wrap, pre.esquema),
-.acad .paper .md > p:has(> .md-figure) { max-width: 1040px; }
+/* Hojas más anchas, con UN solo margen: texto, dibujos, tablas e imágenes ocupan la misma columna
+   (más ancha que antes). Varias imágenes seguidas van en fila. */
+.acad .reader { max-width: 1000px; }
+.acad .paper .md, .acad .paper-head, .acad .paper .toc, .acad .study-modes, .acad .mode-note, .acad .cold { max-width: 880px; }
 .acad .paper .md > p:has(> .md-figure + br + .md-figure, > .md-figure + .md-figure) {
   display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; align-items: start;
 }
@@ -1029,3 +1026,15 @@ html.wb-open .acad .reader { max-width: 860px; }
 .acad .doc-page .doc-body ul, .acad .doc-page .doc-body ol { padding-left: 1.4em; }
 .acad .doc-page .doc-body p { margin: 0; }
 .acad .doc-page .doc-body code { background: #eef0f4; padding: 1px 5px; border-radius: 5px; }
+
+/* Dos paneles (≥ 1280 px y sin pizarra abierta): texto a la izquierda, dibujos del apartado a la derecha.
+   El panel derecho se queda fijo mientras lees su apartado. Todo empieza en el mismo margen izquierdo. */
+.acad .reader:has(.panes) { max-width: 1480px; }
+.acad .paper:has(.panes) :is(.paper-head, .toc, .study-modes) { max-width: none; margin-inline: 0; }
+.acad .panes { display: grid; gap: 28px; }
+.acad .pane-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 0.9fr); gap: 36px; align-items: start; }
+.acad .pane-row.no-figs { grid-template-columns: minmax(0, 1fr) minmax(0, 0.9fr); }
+.acad .pane-text .md { max-width: none; margin: 0; }
+.acad .pane-figs { position: sticky; top: 16px; max-height: calc(100vh - 32px); overflow: auto; padding: 14px; border-radius: 16px; border: 1px solid var(--line); background: color-mix(in srgb, var(--surface) 70%, transparent); scrollbar-width: thin; }
+.acad .pane-figs .md { max-width: none; margin: 0; gap: 16px; }
+.acad .pane-figs .md > * { max-width: none; }
