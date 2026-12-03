@@ -11,6 +11,8 @@ import { sfx } from '../sfx';
 import { askConfirm } from './Dialog';
 import { Icon } from './Icon';
 import { ImportCards } from './ImportCards';
+import { CopyCards } from './Groups';
+import type { Subject, Topic } from '../study/types';
 import { Menu } from './Kit';
 import { addSharedCards, canEdit, deleteSharedCard, listSharedCards, saveSharedCard, type Access, type SharedCard } from '../study/groups';
 
@@ -22,7 +24,8 @@ const asRow = (c: SharedCard): CardRow => ({
 import { addDrafts, draftFlags, FLAG_HINT, FLAG_LABEL, loadDrafts, saveDrafts, type Draft } from '../study/drafts';
 
 /** Las flashcards de un tema: crear, editar, borrar, importar y lanzar el repaso. */
-export function CardsPanel({ subjectId, topicId, onTopicsChanged, access = 'owner' }: { subjectId: string; topicId: string; onTopicsChanged?: () => void; access?: Access }) {
+export function CardsPanel({ subjectId, topicId, onTopicsChanged, access = 'owner', source }: { subjectId: string; topicId: string; onTopicsChanged?: () => void; access?: Access; source?: { subject: Subject | null; topic: Topic } }) {
+  const [copying, setCopying] = useState(false);
   // En una asignatura compartida, la memoria de las tarjetas es del dueño: aquí no se repasa ni se aparta.
   const own = access === 'owner';
   const editable = canEdit(access);
@@ -85,6 +88,9 @@ export function CardsPanel({ subjectId, topicId, onTopicsChanged, access = 'owne
           <strong>{cards.length}</strong> tarjetas{own && <> · <span className="pill due">{dueNow} tocan</span> <span className="pill new">{fresh} nuevas</span></>}
           {own && apartadas > 0 && <> <span className="pill off">{apartadas} apartadas</span></>}
         </div>
+        {!own && cards.length > 0 && (
+          <button className="primary" onClick={() => { setCopying(true); sfx.open(); }} data-testid="copy-cards"><Icon name="copy" /> Copiar todas a mis tarjetas</button>
+        )}
         {own && <div className="row">
           <button className="ghost" onClick={() => { setImporting(true); sfx.open(); }}><Icon name="download" /> Importar</button>
           <a
@@ -101,6 +107,7 @@ export function CardsPanel({ subjectId, topicId, onTopicsChanged, access = 'owne
           ]} />}
         </div>}
       </div>
+      {copying && <CopyCards cards={cards} subjectName={source?.subject?.name ?? 'Compartida'} subjectColor={source?.subject?.color} topicTitle={source?.topic.title ?? 'Tema'} onClose={() => setCopying(false)} />}
       {importing && (
         <ImportCards subjectId={subjectId} topicId={topicId} existing={cards}
           onClose={() => setImporting(false)}

@@ -38,6 +38,8 @@ const db = {
   friendships: [{ requester: ANA, addressee: BEA, status: 'accepted' }, { requester: DANI, addressee: ANA, status: 'accepted' }],
   study_subjects: [
     { id: 's1', user_id: ANA, name: 'Biología', color: '#22c55e', position: 0, level: 'equilibrado' },
+    { id: 's3', user_id: ANA, name: 'Historia', color: '#ffb547', position: 1, level: 'equilibrado' },
+    { id: 's4', user_id: ANA, name: 'Inglés', color: '#ff6b5c', position: 2, level: 'equilibrado' },
     { id: 's2', user_id: BEA, name: 'Química', color: '#3fb6ff', position: 0, level: 'equilibrado' },
   ],
   study_topics: [
@@ -146,7 +148,7 @@ async function fake(ctx, me) {
     if (r.method() === 'POST') {
       const b = r.postDataJSON();
       const added = (Array.isArray(b) ? b : [b]).map((x) => {
-        const fresh = { id: `${table}-${rows.length + 1}`, created_at: iso(Date.now()), ...x };
+        const fresh = { id: `${table}-${rows.length + 1}`, created_at: iso(Date.now()), ...(table.startsWith('study_') && !table.startsWith('study_group') ? { user_id: me } : {}), ...x };
         if (table === 'study_group_links') fresh.token = 'fedcba9876543210fedcba9876543210';
         rows.push(fresh);
         return fresh;
@@ -185,7 +187,7 @@ async function login(me, viewport, hash = '', ready = 'text=¿Qué hago ahora?')
 const ana = await login(ANA, { width: 1280, height: 900 });
 await ana.evaluate(() => { location.hash = '#academy/'; });
 await ana.waitForSelector('[data-testid="groups-shelf"] .group-tile:has-text("Bio y Quími")', { timeout: 8000 });
-check(await ana.locator('.shelf .binder-cover').count() === 1, 'la estantería solo tiene tus asignaturas (la de Bea no se cuela)');
+check(await ana.locator('.shelf .binder-cover').count() === 3, 'la estantería solo tiene tus asignaturas (la de Bea no se cuela)');
 check(await ana.isVisible('.binder-cover:has-text("Biología") .binder-label:has-text("Compartida")'), 'tu asignatura compartida lleva la marca «Compartida»');
 await ana.screenshot({ path: `${out}/grupos-01-estanteria.png`, fullPage: true });
 
@@ -210,6 +212,15 @@ check(db.study_group_links.some((l) => l.role === 'editor'), 'el enlace de edito
 await ana.click('.modal-head .icon-btn');
 await ana.waitForSelector('.member-row:has-text("Dani")');
 check(true, 'Dani aparece en Personas al cerrar');
+await ana.click('[data-testid="add-group-subject"]');
+await ana.waitForSelector('[data-testid="add-all-subjects"]:has-text("Añadir todas (2)")');
+await ana.screenshot({ path: `${out}/grupos-08-anadir-todas.png` });
+await ana.click('[data-testid="add-all-subjects"]');
+await ana.waitForSelector('.pick-row.done:has-text("Inglés")');
+check(['s3', 's4'].every((id) => db.study_group_subjects.some((g) => g.subject_id === id)), '«Añadir todas» comparte todas tus asignaturas de una vez');
+await ana.click('.dialog-actions button:has-text("Listo")');
+await ana.waitForSelector('.binder-cover:has-text("Inglés")');
+check(true, 'y salen en el grupo al cerrar');
 
 // ---------- Cris abre el enlace de lector (móvil) ----------
 const cris = await login(CRIS, { ...(await import('playwright')).devices['iPhone 13'] }, `#academy/unirse/${TOKEN}`, '[data-testid="join-card"]');
@@ -238,6 +249,15 @@ await cris.waitForSelector('[data-testid="shared-note"]');
 await cris.click('[role="tab"]:has-text("Tarjetas")');
 await cris.waitForSelector('.card-row:has-text("enlace covalente")');
 check(!(await cris.isVisible('.composer')) && !(await cris.isVisible('a:has-text("Repasar")')), 'las tarjetas se ven, sin añadir ni repasar (la memoria es de Bea)');
+await cris.click('[data-testid="copy-cards"]');
+await cris.waitForSelector('[data-testid="copy-cards-dialog"] .pick-row:has-text("Nueva asignatura «Química»")');
+await cris.screenshot({ path: `${out}/grupos-09-copiar-tarjetas-movil.png` });
+await cris.click('[data-testid="copy-cards-dialog"] .pick-row');
+await cris.waitForSelector('[data-testid="copy-cards-dialog"]:has-text("Copiadas 1 tarjeta")');
+const mineNow = db.study_cards.filter((c) => c.user_id === CRIS);
+check(mineNow.length === 1 && /covalente/.test(mineNow[0].front), '«Copiar todas a mis tarjetas» se las lleva a tu estantería');
+check(db.study_topics.some((t) => t.user_id === CRIS && t.title === 'Enlace químico'), 'en un tema con el mismo nombre');
+await cris.click('[data-testid="copy-cards-dialog"] button:has-text("Cerrar")');
 await cris.click('[data-testid="shared-note"] button:has-text("Copiar")');
 await cris.click('.dialog button:has-text("Copiar")');
 await cris.waitForFunction(() => location.hash.includes('#academy/a/copia'), null, { timeout: 8000 });

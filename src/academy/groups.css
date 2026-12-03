@@ -50,3 +50,5 @@
 /* Asignatura compartida: aviso arriba del archivador. */
 .acad .shared-note { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 10px 14px; border-radius: 14px; background: var(--surface); border: 1px solid var(--line); }
 .acad .shared-note .grow { flex: 1; min-width: 200px; color: var(--muted); }
+.acad .pick-row.done { opacity: 0.7; cursor: default; }
+.acad .pick-row .pick-state { margin-left: auto; display: inline-flex; align-items: center; gap: 4px; }
