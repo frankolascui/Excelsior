@@ -1050,4 +1050,21 @@ html.wb-open .acad .reader { max-width: 860px; }
   html:not(.wb-open) .acad .paper .md > :is(h1, h2, hr) { clear: both; }
   html:not(.wb-open) .acad .paper .md > :is(blockquote, .checks, pre, .table-wrap, ul, ol, .check-slot) { display: flow-root; }
   html:not(.wb-open) .acad .paper .md::after { content: ''; display: block; clear: both; }
+  /* Columna de lectura de ~68 caracteres por línea (lo más cómodo para leer y recordar);
+     los dibujos ocupan el margen derecho que sobra, como en un libro de texto bien maquetado. */
+  html:not(.wb-open) .acad .paper .md > :not(figure, .table-wrap, h1, h2, hr, p:has(> .md-figure)) { max-width: 68ch; }
+  html:not(.wb-open) .acad .paper .md > :is(figure.diagram, figure.svg-figure),
+  html:not(.wb-open) .acad .paper .md > p:has(> .md-figure) { width: clamp(300px, calc(100% - 68ch - 40px), 560px); max-width: none; }
 }
+
+/* Geometría interactiva: deslizadores encima del dibujo (también en el ampliado). */
+.acad .geo-sliders, .acad-zoom .geo-sliders { display: grid; gap: 4px 16px; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); padding: 2px 4px; }
+.acad .geo-slider, .acad-zoom .geo-slider { display: grid; grid-template-columns: auto 1fr 3.5em; align-items: center; gap: 10px; font-size: 15px; color: var(--fg, #e6e6ef); }
+.acad .geo-slider-name, .acad-zoom .geo-slider-name { font-weight: 700; font-style: italic; color: var(--spine, #a855f7); }
+.acad .geo-slider input[type='range'], .acad-zoom .geo-slider input[type='range'] { width: 100%; accent-color: var(--spine, #a855f7); }
+.acad .geo-slider-val, .acad-zoom .geo-slider-val { font-variant-numeric: tabular-nums; text-align: right; color: var(--muted, #9a9ab0); }
+.acad-zoom .geo-zoom { display: grid; gap: 10px; width: min(94vw, 1200px); }
+.acad-zoom .geo-zoom .geo-board { width: 100%; max-height: 78vh; }
+.acad .md .geo-board { cursor: grab; }
+.acad .md .geo-board:active { cursor: grabbing; }
+.acad .figure-tools .icon-only { padding-inline: 8px; }

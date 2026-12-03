@@ -22,3 +22,5 @@ Pestaña **Material** (solo tus asignaturas): sube PDF, fotos, Word, PowerPoint 
 # Geometría tipo GeoGebra
 
 Los puntos libres se arrastran y todo lo que depende de ellos se recalcula. Opciones nuevas: `medida` (longitud de segmento, radio, ángulo en grados, área de polígono), `coordenadas` (en un punto) y `fijo` (punto que no se mueve). «Restaurar» vuelve a los datos de la hoja.
+
+Diciembre: `a = deslizador(mín, máx, inicio, paso)` (barra encima del dibujo), `P = sobre(f, x)` (punto que corre por una curva, recta o círculo) y `tangente(f, P) medida` (tangente con su pendiente). Las fórmulas las calcula un analizador propio (`compileFormula` en study/geometry.ts), sin ejecutar código, y admiten `2x`, `3(x+1)` y los nombres de los deslizadores. La vista se mueve arrastrando el fondo; − + y Encuadrar. La cuadrícula es de cuadros iguales y suave.

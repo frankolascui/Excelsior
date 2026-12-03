@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { GeoError, parseGeometry } from './geometry';
+import { compileFormula, GeoError, parseGeometry, sliderOf } from './geometry';
 
 describe('parseGeometry', () => {
   const MEDIATRIZ = `claro
@@ -34,7 +34,7 @@ m = mediatriz(A, B) color=rojo nombre="Mediatriz"`;
     const f = parseGeometry('f = funcion("sin(x) + x^2/2", -3, 3) nombre="f(x)"').commands[0];
     expect(f).toMatchObject({ fn: 'funcion', label: 'f(x)', args: [{ kind: 'str', value: 'sin(x) + x^2/2' }, { kind: 'num', value: -3 }, { kind: 'num', value: 3 }] });
     expect(() => parseGeometry('f = funcion("alert(1)")')).toThrow(GeoError);
-    expect(() => parseGeometry('f = funcion("x; window.x")')).toThrow(/solo valen/);
+    expect(() => parseGeometry('f = funcion("x; window.x")')).toThrow(/Línea 1/);
   });
 
   it('explica los errores con su línea', () => {
@@ -44,5 +44,31 @@ m = mediatriz(A, B) color=rojo nombre="Mediatriz"`;
     expect(() => parseGeometry('A = punto(0, 0) color=fucsia')).toThrow(/color «fucsia»/);
     expect(() => parseGeometry('A = punto(0,0)\nA = punto(1,1)')).toThrow(/ya existe/);
     expect(() => parseGeometry('')).toThrow(/vacío/);
+  });
+
+  it('calcula fórmulas sin ejecutar código: prioridades, potencias y multiplicar sin «*»', () => {
+    const f = (s: string, x: number, v?: (n: string) => number) => compileFormula(s, new Set(['a', 'b']))(x, v);
+    expect(f('2x^2 - 3x + 1', 2)).toBe(3);
+    expect(f('-x^2', 3)).toBe(-9);
+    expect(f('2^3^2', 0)).toBe(512);
+    expect(f('(x-1)(x+2)', 2)).toBe(4);
+    expect(f('3(x+1)', 1)).toBe(6);
+    expect(f('sen(pi/2) + raiz(x)', 9)).toBeCloseTo(4);
+    expect(f('a x + b', 2, (n) => (n === 'a' ? 3 : 1))).toBe(7);
+    expect(f('x**2', 4)).toBe(16);
+    expect(() => compileFormula('constructor(x)')).toThrow(/no es x/);
+    expect(() => compileFormula('(x+1')).toThrow(/paréntesis/);
+    expect(() => compileFormula('x +')).toThrow(/incompleta/);
+    expect(() => compileFormula('sin x')).toThrow(/paréntesis/);
+  });
+
+  it('deslizadores y puntos sobre una curva', () => {
+    const g = parseGeometry('a = deslizador(-2, 4, 1)\nf = funcion("a*x^2")\nP = sobre(f, 1)\nt = tangente(f, P) medida');
+    expect(sliderOf(g.commands[0])).toEqual({ id: 'a', min: -2, max: 4, value: 1, step: 0.06, label: 'a' });
+    expect(sliderOf(parseGeometry('k = deslizador(10, 0)').commands[0])).toMatchObject({ min: 0, max: 10, value: 5 });
+    expect(g.commands[2]).toMatchObject({ fn: 'sobre', label: 'P' });
+    expect(() => parseGeometry('f = funcion("a*x")')).toThrow(/«a» no es/);
+    expect(() => parseGeometry('deslizador(0, 1)')).toThrow(/necesita nombre/);
+    expect(() => parseGeometry('f = funcion("x")\nP = sobre(f, "1")')).toThrow(/sobre va con/);
   });
 });

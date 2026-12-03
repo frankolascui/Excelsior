@@ -37,13 +37,23 @@ export interface GeoCommand {
 
 export interface Geometry { commands: GeoCommand[]; steps: number; light: boolean; axes: boolean; grid: boolean }
 
+/** Un deslizador: a = deslizador(mín, máx, inicio?, paso?). Se mueve con una barra encima del dibujo. */
+export interface GeoSlider { id: string; min: number; max: number; value: number; step: number; label: string }
+export function sliderOf(k: GeoCommand): GeoSlider {
+  const n = k.args.map((a) => (a.kind === 'num' ? a.value : NaN));
+  const [min, max] = n[0] <= n[1] ? [n[0], n[1]] : [n[1], n[0]];
+  const value = Number.isFinite(n[2]) ? Math.min(max, Math.max(min, n[2])) : min + (max - min) / 2;
+  const step = Number.isFinite(n[3]) && n[3] > 0 ? n[3] : (max - min) / 100;
+  return { id: k.id, min, max, value, step, label: k.label ?? k.id };
+}
+
 /** Órdenes que se entienden y cuántos datos llevan (mínimo, máximo). */
 export const GEO_FNS = {
   punto: [2, 2], segmento: [2, 2], recta: [2, 2], semirrecta: [2, 2], vector: [2, 2],
   circulo: [2, 2], arco: [3, 3], semicircunferencia: [2, 2], poligono: [3, 20],
   medio: [2, 2], mediatriz: [2, 2], perpendicular: [2, 2], paralela: [2, 2], bisectriz: [3, 3],
   interseccion: [2, 3], angulo: [3, 3], tangente: [2, 2], circunscrita: [3, 3], inscrita: [3, 3],
-  texto: [3, 3], funcion: [1, 3],
+  texto: [3, 3], funcion: [1, 3], deslizador: [2, 4], sobre: [2, 3],
 } as const satisfies Record<string, readonly [number, number]>;
 export type GeoFn = keyof typeof GEO_FNS;
 
@@ -53,7 +63,85 @@ export const GEO_COLORS: Record<string, string> = {
 };
 
 /** Funciones matemáticas que puede llevar funcion("…"). Nada más pasa: así no se ejecuta código de la hoja. */
-const MATH_WORDS = new Set(['x', 'sin', 'cos', 'tan', 'sqrt', 'exp', 'log', 'abs', 'pi', 'e', 'PI']);
+const MATH_FNS: Record<string, (v: number) => number> = {
+  sin: Math.sin, cos: Math.cos, tan: Math.tan, sqrt: Math.sqrt, exp: Math.exp, log: Math.log, ln: Math.log, abs: Math.abs,
+  sen: Math.sin, raiz: Math.sqrt, asin: Math.asin, acos: Math.acos, atan: Math.atan,
+};
+const MATH_CONST: Record<string, number> = { pi: Math.PI, PI: Math.PI, e: Math.E };
+const MATH_WORDS = new Set(['x', ...Object.keys(MATH_FNS), ...Object.keys(MATH_CONST)]);
+
+/**
+ * Convierte «2x^2 - a*sen(x)» en una función f(x, valor) SIN ejecutar código de la hoja: es un analizador propio
+ * que solo entiende números, x, + - * / ^, paréntesis, funciones matemáticas y nombres de deslizadores.
+ * Admite multiplicar sin «*»: 2x, 3(x+1), (x-1)(x+2).
+ */
+export function compileFormula(src: string, vars: ReadonlySet<string> = new Set()): (x: number, v?: (name: string) => number) => number {
+  type Tok = { t: 'n'; v: number } | { t: 'id'; v: string } | { t: 'op'; v: string };
+  const toks: Tok[] = [];
+  const re = /\s*(?:(\d+(?:\.\d+)?|\.\d+)|([A-Za-z_][A-Za-z0-9_]*)|(\*\*|[-+*/^()]))/y;
+  let i = 0;
+  while (i < src.length) {
+    if (/^\s*$/.test(src.slice(i))) break;
+    re.lastIndex = i;
+    const m = re.exec(src);
+    if (!m) throw new Error(`no entiendo «${src.slice(i).trim()[0]}» en la fórmula`);
+    i = re.lastIndex;
+    const prev = toks[toks.length - 1];
+    const tok: Tok = m[1] ? { t: 'n', v: Number(m[1]) } : m[2] ? { t: 'id', v: m[2] } : { t: 'op', v: m[3] === '**' ? '^' : m[3] };
+    // Multiplicación implícita: 2x, 2(x), )(, )x, x(… pero no sin(…
+    const startsValue = tok.t !== 'op' || tok.v === '(';
+    const endsValue = prev && (prev.t === 'n' || (prev.t === 'id' && !(prev.v in MATH_FNS)) || (prev.t === 'op' && prev.v === ')'));
+    if (startsValue && endsValue) toks.push({ t: 'op', v: '*' });
+    if (tok.t === 'id' && !MATH_WORDS.has(tok.v) && !vars.has(tok.v)) throw new Error(`«${tok.v}» no es x, un número, una función (${Object.keys(MATH_FNS).join(', ')}) ni un deslizador`);
+    toks.push(tok);
+  }
+  type F = (x: number, v: (n: string) => number) => number;
+  let p = 0;
+  const peek = () => toks[p];
+  const isOp = (v: string) => peek()?.t === 'op' && peek().v === v;
+  function expr(): F {
+    let a = term();
+    while (isOp('+') || isOp('-')) { const o = toks[p++].v; const l = a, r = term(); a = o === '+' ? (x, v) => l(x, v) + r(x, v) : (x, v) => l(x, v) - r(x, v); }
+    return a;
+  }
+  function term(): F {
+    let a = unary();
+    while (isOp('*') || isOp('/')) { const o = toks[p++].v; const l = a, r = unary(); a = o === '*' ? (x, v) => l(x, v) * r(x, v) : (x, v) => l(x, v) / r(x, v); }
+    return a;
+  }
+  function unary(): F {
+    if (isOp('-')) { p++; const a = unary(); return (x, v) => -a(x, v); }
+    if (isOp('+')) { p++; return unary(); }
+    return power();
+  }
+  function power(): F {
+    const b = atom();
+    if (isOp('^')) { p++; const e = unary(); return (x, v) => Math.pow(b(x, v), e(x, v)); }
+    return b;
+  }
+  function atom(): F {
+    const k = toks[p++];
+    if (!k) throw new Error('la fórmula está incompleta');
+    if (k.t === 'n') { const n = k.v; return () => n; }
+    if (k.t === 'op' && k.v === '(') { const a = expr(); if (!isOp(')')) throw new Error('falta cerrar un paréntesis'); p++; return a; }
+    if (k.t === 'id') {
+      if (k.v in MATH_FNS) {
+        const fn = MATH_FNS[k.v];
+        if (!isOp('(')) throw new Error(`${k.v} va con paréntesis: ${k.v}(x)`);
+        const a = atom();
+        return (x, v) => fn(a(x, v));
+      }
+      if (k.v === 'x') return (x) => x;
+      if (k.v in MATH_CONST) { const c = MATH_CONST[k.v]; return () => c; }
+      const name = k.v;
+      return (_x, v) => v(name);
+    }
+    throw new Error(`sobra «${k.v}» en la fórmula`);
+  }
+  const f = expr();
+  if (p < toks.length) throw new Error(`sobra «${toks[p].v}» en la fórmula`);
+  return (x, v = () => NaN) => f(x, v);
+}
 
 export class GeoError extends Error {
   constructor(public line: number, msg: string) { super(`Línea ${line}: ${msg}`); }
@@ -94,6 +182,7 @@ export function parseGeometry(code: string): Geometry {
   let axes = false;
   let grid = false;
   let auto = 0;
+  const sliders = new Set<string>();
   code.split('\n').forEach((raw, i) => {
     const line = i + 1;
     const text = raw.replace(/\s*(\/\/|#).*$/, '').trim(); // comentarios con // o #
@@ -136,9 +225,15 @@ export function parseGeometry(code: string): Geometry {
     if (fn === 'funcion') {
       const term = args[0];
       if (term.kind !== 'str') throw new GeoError(line, 'funcion lleva la fórmula entre comillas: funcion("x^2")');
-      const words = term.value.match(/[A-Za-z]+/g) ?? [];
-      const bad = words.find((w) => !MATH_WORDS.has(w));
-      if (bad || !/^[\dA-Za-z+\-*/^().\s]*$/.test(term.value)) throw new GeoError(line, `en la fórmula solo valen x, números, + - * / ^ y ${[...MATH_WORDS].filter((w) => w.length > 1).join(', ')}`);
+      try { compileFormula(term.value, sliders); } catch (e) { throw new GeoError(line, (e as Error).message); }
+      if (args.slice(1).some((a) => a.kind !== 'num')) throw new GeoError(line, 'el intervalo de funcion va con números: funcion("x^2", -3, 3)');
+    }
+    if (fn === 'deslizador') {
+      if (args.some((a) => a.kind !== 'num')) throw new GeoError(line, 'deslizador lleva números: a = deslizador(mín, máx, inicio, paso)');
+      if (!m[1]) throw new GeoError(line, 'el deslizador necesita nombre: a = deslizador(-5, 5)');
+    }
+    if (fn === 'sobre' && (args[0].kind !== 'ref' || args.slice(1).some((a) => a.kind !== 'num'))) {
+      throw new GeoError(line, 'sobre va con un objeto y una x: P = sobre(f, 1)');
     }
     const cmd: GeoCommand = { id, fn, args, step, line };
     // Opciones detrás: color=rojo  discontinua  grosor=3  nombre="Mediatriz"  oculto
@@ -160,10 +255,11 @@ export function parseGeometry(code: string): Geometry {
       else if (k === 'fijo' || k === 'fija') cmd.fixed = true;
       else throw new GeoError(line, `opción «${o}» no conocida (color=…, discontinua, grosor=…, nombre="…", oculto, medida, coordenadas, fijo)`);
     }
-    if (cmd.label === undefined && fn === 'punto' || (cmd.label === undefined && ['medio', 'interseccion'].includes(fn))) {
+    if (cmd.label === undefined && ['punto', 'medio', 'interseccion', 'sobre'].includes(fn)) {
       if (/^[A-Z]/.test(id)) cmd.label = id;
     }
     names.add(id);
+    if (fn === 'deslizador') sliders.add(id);
     commands.push(cmd);
   });
   if (!commands.length) throw new GeoError(1, 'el dibujo está vacío');
