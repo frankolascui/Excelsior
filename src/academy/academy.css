@@ -1027,14 +1027,19 @@ html.wb-open .acad .reader { max-width: 860px; }
 .acad .doc-page .doc-body p { margin: 0; }
 .acad .doc-page .doc-body code { background: #eef0f4; padding: 1px 5px; border-radius: 5px; }
 
-/* Dos paneles (≥ 1280 px y sin pizarra abierta): texto a la izquierda, dibujos del apartado a la derecha.
-   El panel derecho se queda fijo mientras lees su apartado. Todo empieza en el mismo margen izquierdo. */
-.acad .reader:has(.panes) { max-width: 1480px; }
-.acad .paper:has(.panes) :is(.paper-head, .toc, .study-modes) { max-width: none; margin-inline: 0; }
-.acad .panes { display: grid; gap: 28px; }
-.acad .pane-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 0.9fr); gap: 36px; align-items: start; }
-.acad .pane-row.no-figs { grid-template-columns: minmax(0, 1fr) minmax(0, 0.9fr); }
-.acad .pane-text .md { max-width: none; margin: 0; }
-.acad .pane-figs { position: sticky; top: 16px; max-height: calc(100vh - 32px); overflow: auto; padding: 14px; border-radius: 16px; border: 1px solid var(--line); background: color-mix(in srgb, var(--surface) 70%, transparent); scrollbar-width: thin; }
-.acad .pane-figs .md { max-width: none; margin: 0; gap: 16px; }
-.acad .pane-figs .md > * { max-width: none; }
+/* Dibujos al lado de su párrafo (pantallas anchas, sin pizarra abierta): cada gráfico, pizarra o imagen
+   se pone a la derecha, más pequeño, y el texto lo rodea. Un apartado nuevo (##) empieza debajo. */
+.acad .paper .md :is(.diagram, .svg-figure, .md-figure) { max-width: 560px; margin-inline: auto; width: 100%; }
+@media (min-width: 1100px) {
+  html:not(.wb-open) .acad .paper .md { display: block; }
+  html:not(.wb-open) .acad .paper .md > * + * { margin-top: 12px; }
+  html:not(.wb-open) .acad .paper .md > :is(figure.diagram, figure.svg-figure),
+  html:not(.wb-open) .acad .paper .md > p:has(> .md-figure) {
+    float: right; clear: right; width: 44%; max-width: 440px; margin: 4px 0 14px 28px;
+  }
+  html:not(.wb-open) .acad .paper .md > p:has(> .md-figure) { display: grid; gap: 10px; grid-template-columns: 1fr; }
+  html:not(.wb-open) .acad .paper .md > p:has(> .md-figure) .md-figure { max-width: none; margin: 0; }
+  html:not(.wb-open) .acad .paper .md > :is(h1, h2, hr) { clear: both; }
+  html:not(.wb-open) .acad .paper .md > :is(blockquote, .checks, pre, .table-wrap, ul, ol, .check-slot) { display: flow-root; }
+  html:not(.wb-open) .acad .paper .md::after { content: ''; display: block; clear: both; }
+}

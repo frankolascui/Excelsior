@@ -16,7 +16,6 @@ import { Icon } from './Icon';
 import { askConfirm } from './Dialog';
 import { Menu } from './Kit';
 import { WriteBoard } from './WriteBoard';
-import { hasFigures, splitPanes } from '../study/panes';
 
 // Las fórmulas (KaTeX) pesan mucho: se cargan solo al abrir una hoja.
 const md = () => import('./Markdown');
@@ -50,7 +49,6 @@ export function PageView({ subjectId, topicId, pageId, edit: wantEdit }: Props) 
   const [saving, setSaving] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [board, setBoard] = useState(false);
-  const wide = useWide();
   const [error, setError] = useState<string | null>(null);
   const area = useRef<HTMLTextAreaElement>(null);
   const reading = useSheet(page?.content ?? '', page?.title ?? '');
@@ -244,7 +242,7 @@ export function PageView({ subjectId, topicId, pageId, edit: wantEdit }: Props) 
               </div>
             </header>
             {page.content.trim()
-              ? <StudyModes pageId={page.id} markdown={reading.markdown} checks={reading.blocks} twoPane={wide && !board} />
+              ? <StudyModes pageId={page.id} markdown={reading.markdown} checks={reading.blocks} />
               : <p className="muted">{editable ? 'Hoja en blanco. Pulsa Editar para escribir o pegar tus apuntes.' : 'Hoja en blanco.'}</p>}
           </article>
           {board && <WriteBoard storageKey={`excelsior:pizarra:hoja:${page.id}`} title={page.title} onClose={() => setBoard(false)} />}
@@ -296,38 +294,8 @@ function writeLocal(key: string, value: unknown) {
  * Tres formas de usar la hoja (se recuerda la elegida en cada hoja, en este navegador):
  * Leer (entera), Esquema en frío (solo títulos; recuerdas y abres) y Solo ★ (lo de examen).
  */
-/** Pantalla ancha (≥ 1280 px): entonces los dibujos de cada apartado van en un panel a la derecha. */
-function useWide(min = 1280) {
-  const q = `(min-width: ${min}px)`;
-  const [wide, setWide] = useState(() => typeof matchMedia === 'function' && matchMedia(q).matches);
-  useEffect(() => {
-    if (typeof matchMedia !== 'function') return;
-    const m = matchMedia(q);
-    const on = () => setWide(m.matches);
-    m.addEventListener('change', on);
-    return () => m.removeEventListener('change', on);
-  }, [q]);
-  return wide;
-}
-
-/** Dos paneles: el texto de cada apartado a la izquierda y sus dibujos a la derecha, fijos mientras lo lees. */
-function TwoPanes({ markdown, checks }: { markdown: string; checks: CheckItem[][] }) {
-  const panes = useMemo(() => splitPanes(markdown), [markdown]);
-  return (
-    <div className="panes">
-      {panes.map((p, i) => (
-        <section key={i} className={`pane-row${p.figures ? '' : ' no-figs'}`}>
-          <div className="pane-text">{p.text && <Markdown text={p.text} checks={checks} />}</div>
-          {p.figures && <aside className="pane-figs" aria-label="Dibujos del apartado"><Markdown text={p.figures} /></aside>}
-        </section>
-      ))}
-    </div>
-  );
-}
-
-function StudyModes({ pageId, markdown, checks, twoPane }: { pageId: string; markdown: string; checks: CheckItem[][]; twoPane?: boolean }) {
+function StudyModes({ pageId, markdown, checks }: { pageId: string; markdown: string; checks: CheckItem[][] }) {
   const starred = useMemo(() => starOnly(markdown), [markdown]);
-  const split = useMemo(() => twoPane && hasFigures(splitPanes(markdown)), [twoPane, markdown]);
   const [mode, setMode] = useState<Mode>(() => readLocal<Mode>(modeKey(pageId), 'leer'));
   const shown: Mode = mode === 'estrella' && !starred ? 'leer' : mode;
   const pick = (m: Mode) => { setMode(m); writeLocal(modeKey(pageId), m); sfx.tick(); };
@@ -350,7 +318,7 @@ function StudyModes({ pageId, markdown, checks, twoPane }: { pageId: string; mar
       {shown === 'leer' && (
         <>
           <Suspense fallback={null}><Toc text={markdown} /></Suspense>
-          <Suspense fallback={<p className="muted">Cargando…</p>}>{split ? <TwoPanes markdown={markdown} checks={checks} /> : <Markdown text={markdown} checks={checks} />}</Suspense>
+          <Suspense fallback={<p className="muted">Cargando…</p>}><Markdown text={markdown} checks={checks} /></Suspense>
         </>
       )}
       {shown === 'estrella' && (
