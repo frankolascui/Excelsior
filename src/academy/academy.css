@@ -985,6 +985,13 @@ html.wb-open .acad .paper { padding-inline: 22px; }
    (más ancha que antes). Varias imágenes seguidas van en fila. */
 .acad .reader { max-width: 1000px; }
 .acad .paper .md, .acad .paper-head, .acad .paper .toc, .acad .study-modes, .acad .mode-note, .acad .cold { max-width: 880px; }
+/* Con la barra lateral escondida hay mucho más sitio: la hoja crece hasta ~1300 px y el texto rodea los dibujos. */
+@media (min-width: 1300px) {
+  .screen.screen-wide:has(.acad), .screen .acad, .acad .page { max-width: 1360px; }
+  .acad .reader { max-width: none; }
+  .acad .paper .md, .acad .paper-head, .acad .paper .toc, .acad .study-modes, .acad .mode-note, .acad .cold { max-width: none; }
+}
+
 .acad .paper .md > p:has(> .md-figure + br + .md-figure, > .md-figure + .md-figure) {
   display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; align-items: start;
 }
@@ -1035,10 +1042,11 @@ html.wb-open .acad .reader { max-width: 860px; }
   html:not(.wb-open) .acad .paper .md > * + * { margin-top: 12px; }
   html:not(.wb-open) .acad .paper .md > :is(figure.diagram, figure.svg-figure),
   html:not(.wb-open) .acad .paper .md > p:has(> .md-figure) {
-    float: right; clear: right; width: 44%; max-width: 440px; margin: 4px 0 14px 28px;
+    float: right; clear: right; width: 44%; max-width: 520px; margin: 4px 0 14px 28px;
   }
   html:not(.wb-open) .acad .paper .md > p:has(> .md-figure) { display: grid; gap: 10px; grid-template-columns: 1fr; }
   html:not(.wb-open) .acad .paper .md > p:has(> .md-figure) .md-figure { max-width: none; margin: 0; }
+  html:not(.wb-open) .acad .paper .md > figure.diagram .diagram-svg svg { max-width: 100% !important; }
   html:not(.wb-open) .acad .paper .md > :is(h1, h2, hr) { clear: both; }
   html:not(.wb-open) .acad .paper .md > :is(blockquote, .checks, pre, .table-wrap, ul, ol, .check-slot) { display: flow-root; }
   html:not(.wb-open) .acad .paper .md::after { content: ''; display: block; clear: both; }
