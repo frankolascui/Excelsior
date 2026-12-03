@@ -1989,3 +1989,8 @@ svg .node-icon { color: var(--fg); }
     transform: none; box-shadow: 12px 0 40px rgba(0, 0, 0, 0.45);
   }
 }
+
+/* La fila del título deja sitio a ⚙ y al altavoz (fijos arriba a la derecha) */
+@media (min-width: 761px) {
+  .main > .screen > :is(.title-row, .arena-top):first-child { padding-right: 96px; }
+}
