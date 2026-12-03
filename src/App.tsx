@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useState } from 'react';
-import logoUrl from './assets/logo.png';
 import { SureHost } from './confirm';
 import { HealthHandoff, hasHealthHandoff } from './health-handoff';
 import { APP_VERSION, APP_VERSION_LABEL } from './version';
@@ -234,10 +233,11 @@ export default function App() {
           <Icon name="wrench" /> Modo admin · partida de pruebas, todo desbloqueado · <span data-testid="admin-account">{!cloud.email ? 'sin cuenta' : isTestEmail(cloud.email) ? `cuenta de pruebas ${cloud.email}: amigos, gremios y Academy se guardan en ella` : 'tu cuenta real en solo lectura (para probar lo online, entra con un email con «+», p. ej. tucorreo+pruebas@gmail.com)'}</span> · <button className="link" onClick={() => setAdmin(false)}>Salir</button>
         </div>
       )}
+      <div className="nav-peek" aria-hidden="true" />
       <nav className="nav" aria-label="Secciones">
         <div className="nav-top">
-          <span className="nav-brand"><img className="nav-logo" src={logoUrl} alt="" width={26} height={26} /><span className="nav-brand-name">Excelsior</span></span>
-          <button className="nav-fold" onClick={toggleNav} aria-label={folded ? 'Abrir la barra lateral' : 'Cerrar la barra lateral'} title={`${folded ? 'Abrir' : 'Cerrar'} la barra lateral (Ctrl+B)`} aria-expanded={!folded}>
+          <span className="nav-brand">Excelsior</span>
+          <button className="nav-fold" onClick={toggleNav} aria-label={folded ? 'Fijar la barra lateral' : 'Cerrar la barra lateral'} title={`${folded ? 'Fijar' : 'Cerrar'} la barra lateral (Ctrl+B)`} aria-expanded={!folded}>
             <Icon name="panel-left" />
           </button>
         </div>

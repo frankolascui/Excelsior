@@ -211,18 +211,24 @@ for (const [name, vp] of [['pc', { width: 1280, height: 800 }], ['movil', { widt
   if (name === 'pc') {
     await page.click('.nav-fold');
     await page.waitForTimeout(300);
-    const w = (await page.locator('.nav').boundingBox()).width;
-    check(w <= 64, `la barra lateral se pliega (ancho ${Math.round(w)})`);
-    check(!(await page.isVisible('.nav-item .nav-label')), 'plegada, solo iconos');
+    const navRight = async () => page.evaluate(() => document.querySelector('.nav').getBoundingClientRect().right);
+    await page.mouse.move(900, 400); await page.waitForTimeout(350);
+    check(await navRight() <= 1, `cerrada, la barra lateral desaparece del todo (borde ${Math.round(await navRight())})`);
+    await page.mouse.move(3, 400); await page.waitForTimeout(350);
+    check(await navRight() > 200, 'al llevar el cursor al borde izquierdo asoma');
+    await shot(page, 'pc-asoma');
+    await page.mouse.move(900, 400); await page.waitForTimeout(350);
+    check(await navRight() <= 1, 'al quitar el cursor se vuelve a esconder');
     await shot(page, 'pc-plegada');
     await page.keyboard.press('Control+b');
     await page.waitForTimeout(300);
-    check((await page.locator('.nav').boundingBox()).width > 200, 'Ctrl+B la vuelve a abrir');
+    check((await navRight()) > 200, 'Ctrl+B la vuelve a abrir');
     await shot(page, 'pc-abierta');
     await page.keyboard.press('Control+b');
     await page.waitForTimeout(300);
     await page.reload(); await page.waitForSelector('.nav');
-    check((await page.locator('.nav').boundingBox()).width < 80, 'se recuerda plegada al recargar');
+    await page.mouse.move(900, 400); await page.waitForTimeout(350);
+    check((await page.evaluate(() => document.querySelector('.nav').getBoundingClientRect().right)) <= 1, 'se recuerda cerrada al recargar');
   }
 }
 check(errors.length === 0, `sin errores de la app ${errors.join(' | ')}`);

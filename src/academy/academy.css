@@ -908,6 +908,7 @@
 @media (max-width: 999px) {
   .acad .ex-layout.with-board { display: block; }
   .acad .write-board { position: fixed; inset: 0; z-index: 60; height: auto; border-radius: 0; border: 0; }
+}
 /* Subir y bajar cada tema desde la lista (sin abrir el menú «⋯»). */
 .acad .tab { position: relative; }
 .acad .tab-move { position: absolute; right: 6px; top: 50%; transform: translateY(-50%); display: flex; flex-direction: column; gap: 1px; opacity: 0; transition: opacity 0.15s; }

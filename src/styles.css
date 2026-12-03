@@ -1825,17 +1825,6 @@ svg .node-icon { color: var(--fg); }
 @media (min-width: 761px) {
   .nav { transition: width 0.2s ease, padding 0.2s ease; overflow-x: hidden; }
   .main { transition: margin-left 0.2s ease; }
-  .app.nav-folded .nav { width: 64px; padding-left: 8px; padding-right: 8px; }
-  .app.nav-folded .main { margin-left: 64px; }
-  .app.nav-folded .nav-top { flex-direction: column; gap: 10px; }
-  .app.nav-folded .nav-brand { padding: 0; font-size: 24px; text-align: center; }
-  .app.nav-folded .nav-item { justify-content: center; padding: 10px 0; }
-  .app.nav-folded .nav-label, .app.nav-folded .nav-lock, .app.nav-folded .nav-coins, .app.nav-folded .nav-version .ver-name, .app.nav-folded .nav-version .ver-ico { display: none; }
-  .app.nav-folded .nav-new { position: absolute; top: 5px; right: 8px; width: 8px; height: 8px; padding: 0; font-size: 0; margin: 0; }
-  .app.nav-folded .live-dot { position: absolute; top: 6px; right: 8px; margin: 0; }
-  .app.nav-folded .nav-level { padding: 0; text-align: center; font-size: 12px; }
-  .app.nav-folded .nav-version.version-btn { justify-content: center; padding: 6px 0; }
-  .app.nav-folded .nav-version .ver-tag { margin: 0; padding: 3px 5px; }
 }
 @media (max-width: 760px) { .nav-top { display: none; } }
 
@@ -1953,18 +1942,18 @@ svg .node-icon { color: var(--fg); }
 
 /* ---------- Barra lateral al estilo de Claude (escritorio) ----------
    Abierta: nombre arriba con el botón de panel a la derecha; filas sobrias; abajo tu personaje.
-   Cerrada: una franja de iconos, con el botón de panel arriba y tu inicial abajo. */
+   Cerrada: ver «Cerrada: la barra desaparece del todo» más abajo. */
 @media (min-width: 761px) {
-  .nav { width: 228px; gap: 2px; padding: calc(12px + env(safe-area-inset-top, 0px)) 10px 12px; background: color-mix(in srgb, var(--surface) 92%, #000); }
-  .main { margin-left: 228px; }
+  .nav { width: 256px; gap: 2px; padding: calc(12px + env(safe-area-inset-top, 0px)) 10px 12px; background: color-mix(in srgb, var(--surface) 92%, #000); }
+  .main { margin-left: 256px; }
   .nav-top { height: 40px; padding: 0 2px 0 10px; margin-bottom: 10px; }
-  .nav-brand { font-size: 21px; padding: 0; }
+  .nav-brand { font-size: 24px; padding: 0; }
   .nav-fold { width: 34px; height: 34px; border-radius: 9px; }
   .nav-fold .ico { font-size: 18px; }
-  .nav-item { padding: 8px 10px; gap: 11px; border-radius: 9px; font-size: 14.5px; }
+  .nav-item { padding: 10px 12px; gap: 13px; border-radius: 10px; font-size: 15.5px; }
   .nav-item:hover { background: color-mix(in srgb, var(--fg) 6%, transparent); }
   .nav-item.on { background: color-mix(in srgb, var(--fg) 9%, transparent); color: var(--fg); }
-  .nav-glyph { width: 18px; font-size: 17px; display: inline-grid; place-items: center; flex: none; }
+  .nav-glyph { width: 20px; font-size: 19px; display: inline-grid; place-items: center; flex: none; }
   .nav-label { white-space: nowrap; overflow: hidden; transition: opacity 0.15s ease; }
   .nav-foot { gap: 4px; padding: 8px 0 0; }
   .nav-me {
@@ -1973,27 +1962,14 @@ svg .node-icon { color: var(--fg); }
   }
   .nav-me:hover, .nav-me.on { background: color-mix(in srgb, var(--fg) 7%, transparent); }
   .nav-me-ava {
-    flex: none; width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center;
+    flex: none; width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center;
     font: 700 14px/1 var(--display); color: var(--on-accent, #fff); background: var(--grad);
   }
   .nav-me-txt { display: flex; flex-direction: column; min-width: 0; line-height: 1.25; }
-  .nav-me-name { font-size: 14px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .nav-me-sub { font-size: 11.5px; color: var(--muted); white-space: nowrap; }
+  .nav-me-name { font-size: 15px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .nav-me-sub { font-size: 12.5px; color: var(--muted); white-space: nowrap; }
   .nav-version.version-btn { border-color: transparent; background: none; padding: 4px 8px; }
 
-  .app.nav-folded .nav { width: 60px; padding-left: 8px; padding-right: 8px; }
-  .app.nav-folded .main { margin-left: 60px; }
-  .app.nav-folded .nav-top { flex-direction: row; justify-content: center; padding: 0; }
-  .app.nav-folded .nav-brand-name { display: none; }
-  /* Cerrada, como Claude: se ve el logo y, al pasar el ratón, el botón de abrir */
-  .app.nav-folded .nav-top { position: relative; }
-  .app.nav-folded .nav-fold { position: absolute; inset: 3px auto auto 50%; transform: translateX(-50%); opacity: 0; }
-  .app.nav-folded .nav-top:hover .nav-fold, .app.nav-folded .nav-fold:focus-visible { opacity: 1; }
-  .app.nav-folded .nav-top:hover .nav-logo, .app.nav-folded .nav-top:has(.nav-fold:focus-visible) .nav-logo { opacity: 0; }
-  .app.nav-folded .nav-item { justify-content: center; padding: 9px 0; }
-  .app.nav-folded .nav-me { justify-content: center; padding: 6px 0; }
-  .app.nav-folded .nav-me-txt { display: none; }
-  .app.nav-folded .nav-version .ver-tag { font-size: 9.5px; }
 }
 
 /* «Mapa del reino» pegado: solo el botón, sin franja que tape */
@@ -2002,6 +1978,14 @@ svg .node-icon { color: var(--fg); }
 .kingdom-back.stuck > :not(:first-child) { visibility: hidden; }
 .kingdom-back.stuck > :first-child { pointer-events: auto; background: var(--surface); box-shadow: 0 6px 22px rgba(0, 0, 0, 0.5); }
 
-/* Logo de Excelsior junto al nombre */
-.nav-brand { display: flex; align-items: center; gap: 9px; }
-.nav-logo { width: 26px; height: 26px; border-radius: 7px; flex: none; display: block; }
+/* Cerrada: la barra desaparece del todo. Al llevar el cursor al borde izquierdo asoma por encima
+   y se vuelve a esconder al quitarlo. El botón de panel (o Ctrl+B) la deja fija. */
+.nav-peek { display: none; }
+@media (min-width: 761px) {
+  .app.nav-folded .main { margin-left: 0; }
+  .app.nav-folded .nav { transform: translateX(-100%); transition: transform 0.18s ease, box-shadow 0.18s ease; z-index: 60; }
+  .app.nav-folded .nav-peek { display: block; position: fixed; left: 0; top: 0; bottom: 0; width: 14px; z-index: 59; }
+  .app.nav-folded .nav-peek:hover + .nav, .app.nav-folded .nav:hover, .app.nav-folded .nav:has(:focus-visible) {
+    transform: none; box-shadow: 12px 0 40px rgba(0, 0, 0, 0.45);
+  }
+}
