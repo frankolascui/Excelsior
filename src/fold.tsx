@@ -17,3 +17,30 @@ export function Fold({ label, icon, count, className, defaultOpen = false, child
     </div>
   );
 }
+
+/**
+ * Panel desplegable: `cls` va en el <section className="panel…"> y `button` dentro de su cabecera (primer hijo).
+ * Plegado, el panel deja solo la cabecera. Se recuerda en este dispositivo.
+ */
+export function useFold(id: string, defaultOpen = true) {
+  const key = `excelsior:fold:${id}`;
+  const [open, setOpen] = useState(() => {
+    try {
+      const v = localStorage.getItem(key);
+      return v === null ? defaultOpen : v === '1';
+    } catch {
+      return defaultOpen;
+    }
+  });
+  function toggle() {
+    const next = !open;
+    setOpen(next);
+    try { localStorage.setItem(key, next ? '1' : '0'); } catch { /* sin almacenamiento */ }
+  }
+  const button = (
+    <button type="button" className="fold-toggle" aria-expanded={open} onClick={toggle} aria-label={open ? 'Plegar' : 'Desplegar'} title={open ? 'Plegar' : 'Desplegar'}>
+      <Icon name="chevron-down" />
+    </button>
+  );
+  return { open, toggle, button, cls: open ? ' foldable' : ' foldable folded' };
+}

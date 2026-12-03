@@ -6,9 +6,9 @@ import { decayWarning, recentDecay } from './decay';
 import { formatMinutes } from './ui';
 import { Icon, type IconName } from './icons';
 
-function Tile({ icon, value, label, sub, ratio, hot }: { icon: IconName; value: string; label: string; sub?: string; ratio?: number; hot?: boolean }) {
+function Tile({ icon, value, label, sub, ratio, hot, extra = '' }: { icon: IconName; value: string; label: string; sub?: string; ratio?: number; hot?: boolean; extra?: string }) {
   return (
-    <div className={hot ? 'today-tile hot' : 'today-tile'}>
+    <div className={`today-tile${hot ? ' hot' : ''}${extra}`}>
       <Icon name={icon} className="today-ico" />
       <div className="today-txt">
         <span className="today-val mono">{value}</span>
@@ -46,6 +46,7 @@ export function TodayStrip({ state, now }: { state: GameState; now: number }) {
         label={streak.days === 1 ? 'día seguido' : 'días seguidos'}
         sub={streak.days > 0 && !streak.today ? 'falta hoy' : undefined}
         hot={streak.today && streak.days > 1}
+        extra={streak.days > 0 ? ` streak-tile${streak.today ? ' lit' : ' pending'}` : ''}
       />
     </section>
     {(warn || (lost > 0 && xp === 0)) && (

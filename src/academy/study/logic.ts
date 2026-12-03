@@ -116,3 +116,24 @@ export function routeToHash(r: Route): string {
 export function blockMath(markdown: string): string {
   return markdown.replace(/^([ \t]*)\$\$([^\n$]+)\$\$[ \t]*$/gm, (_m, indent: string, f: string) => `${indent}$$\n${indent}${f.trim()}\n${indent}$$`);
 }
+
+/** 1 → I, 4 → IV, 12 → XII… (para numerar las hojas de un tema). */
+export function toRoman(n: number): string {
+  const R: [number, string][] = [[1000, 'M'], [900, 'CM'], [500, 'D'], [400, 'CD'], [100, 'C'], [90, 'XC'], [50, 'L'], [40, 'XL'], [10, 'X'], [9, 'IX'], [5, 'V'], [4, 'IV'], [1, 'I']];
+  let out = '';
+  let x = Math.max(1, Math.floor(n));
+  for (const [v, s] of R) while (x >= v) { out += s; x -= v; }
+  return out;
+}
+
+/**
+ * Nombre de una hoja sin título: el del tema y su número en romano («Derivadas III» para la tercera).
+ * Si ese nombre ya existe en el tema, prueba el siguiente número.
+ */
+export function defaultSheetTitle(topicTitle: string, n: number, taken: string[] = []): string {
+  const base = topicTitle.trim() || 'Hoja';
+  const used = new Set(taken.map((t) => t.trim().toLowerCase()));
+  let i = Math.max(1, n);
+  while (used.has(`${base} ${toRoman(i)}`.toLowerCase())) i++;
+  return `${base} ${toRoman(i)}`.slice(0, 120);
+}

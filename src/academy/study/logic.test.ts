@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { blockMath, byPosition, daysUntil, nextPosition, parseRoute, routeToHash, swapWithNeighbour, titleFromMarkdown, type Route } from './logic';
+import { blockMath, byPosition, defaultSheetTitle, toRoman, daysUntil, nextPosition, parseRoute, routeToHash, swapWithNeighbour, titleFromMarkdown, type Route } from './logic';
 
 const items = [
   { id: 'b', position: 1 },
@@ -83,5 +83,15 @@ describe('blockMath', () => {
   });
   it('no toca fórmulas dentro de una frase', () => {
     expect(blockMath('sea $$a$$ y $b$')).toBe('sea $$a$$ y $b$');
+  });
+});
+
+describe('hojas sin título', () => {
+  it('números romanos', () => {
+    expect([1, 2, 3, 4, 9, 14, 40].map(toRoman)).toEqual(['I', 'II', 'III', 'IV', 'IX', 'XIV', 'XL']);
+  });
+  it('nombre del tema y número; salta los que ya existen', () => {
+    expect(defaultSheetTitle('Derivadas', 3)).toBe('Derivadas III');
+    expect(defaultSheetTitle('Derivadas', 2, ['derivadas ii'])).toBe('Derivadas III');
   });
 });

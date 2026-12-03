@@ -489,7 +489,11 @@ export function HabitItem({
                 : <span key={d} className={cls} title={tip} />;
             })}
           </span>
-          <span className="mono streak">{iced && <Icon name="snowflake" />}{streak > 0 ? `racha ${streak}${weekly ? ' sem' : ''}` : 'sin racha'}</span>
+          <span className={`streak streak-chip${streak === 0 ? ' none' : streak >= 7 ? ' hot' : ''}${done || weekDone ? ' lit' : ''}`}
+            title={streak > 0 ? `Racha: ${streak} ${weekly ? (streak === 1 ? 'semana seguida' : 'semanas seguidas') : (streak === 1 ? 'día seguido' : 'días seguidos')}` : 'Sin racha todavía'}>
+            <Icon name={iced ? 'snowflake' : 'flame'} />
+            {streak > 0 ? <><b className="mono">{streak}</b> {weekly ? 'sem' : streak === 1 ? 'día' : 'días'}</> : 'sin racha'}
+          </span>
           {habit.progression && <span className="goal-tag" title="Meta actual (sobrecarga progresiva)">meta {progressionText(habit)}</span>}
           {focusMin > 0 && <span className="goal-tag" title="Minutos de Deep Work de hoy / los que lo marcan">{Math.min(deepWorkMinutesOnDay(state, today), focusMin)}/{focusMin} min</span>}
         </span>

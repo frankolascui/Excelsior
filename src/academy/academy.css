@@ -908,4 +908,65 @@
 @media (max-width: 999px) {
   .acad .ex-layout.with-board { display: block; }
   .acad .write-board { position: fixed; inset: 0; z-index: 60; height: auto; border-radius: 0; border: 0; }
+/* Subir y bajar cada tema desde la lista (sin abrir el menú «⋯»). */
+.acad .tab { position: relative; }
+.acad .tab-move { position: absolute; right: 6px; top: 50%; transform: translateY(-50%); display: flex; flex-direction: column; gap: 1px; opacity: 0; transition: opacity 0.15s; }
+.acad .tab:hover .tab-move, .acad .tab.active .tab-move, .acad .tab-move:focus-within { opacity: 1; }
+.acad .tab-move button { display: grid; place-items: center; width: 22px; height: 16px; padding: 0; border: 0; border-radius: 5px; background: none; color: var(--muted); }
+.acad .tab-move button:hover:not(:disabled) { color: var(--fg); background: color-mix(in srgb, var(--spine) 25%, transparent); }
+.acad .tab-move button:disabled { opacity: 0.2; }
+.acad .tab:has(.tab-move) a { padding-right: 34px; }
+@media (hover: none) { .acad .tab-move { opacity: 1; } }
+@media (max-width: 760px) {
+  /* en el móvil los temas van en fila: las flechas apuntan a los lados */
+  .acad .tab-move { flex-direction: row; right: 4px; }
+  .acad .tab-move .icon { transform: rotate(-90deg); }
+  .acad .tab:has(.tab-move) a { padding-right: 54px; }
+}
+.acad .menu-list.up { top: auto; bottom: calc(100% + 6px); }
+
+/* Móvil: la hoja aprovecha el ancho y las tablas no parten palabras letra a letra. */
+@media (max-width: 760px) {
+  .acad .paper { padding: 18px 12px 24px; border-radius: 14px; }
+  .acad .md { font-size: 16.5px; line-height: 1.6; }
+  .acad .md h2 { font-size: 21px; padding-left: 10px; }
+  .acad .md blockquote { padding: 10px 12px 10px 38px; }
+  .acad .md .callout-icon { left: 11px; top: 11px; }
+  .acad .md td, .acad .md th { padding: 7px 9px; }
+  .acad .md td { overflow-wrap: normal; word-break: normal; hyphens: auto; min-width: 7.5em; }
+  .acad .md table { font-size: 14.5px; }
+  .acad .md pre.esquema { padding: 10px 12px; }
+  .acad .md pre.esquema code { font-size: 12.5px; }
+  .acad .md .checks { padding: 10px; }
+  .acad .check-item { grid-template-columns: 24px 1fr; gap: 8px; }
+  .acad .check-n { width: 24px; height: 24px; font-size: 12px; }
+}
+
+/* El «Volver» acompaña al bajar: la miga de pan se queda pegada arriba como una píldora */
+.acad .crumbs:has(> .back-btn) {
+  position: sticky; top: 8px; z-index: 15; width: fit-content; max-width: 100%;
+  padding: 4px 12px 4px 4px; border-radius: 99px;
+  background: color-mix(in srgb, #07070b 82%, transparent); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.35);
+}
+.acad .review .crumbs:has(> .back-btn) { width: 100%; padding-right: 8px; border-radius: 16px; }
+.acad .crumbs:has(> .back-btn) { flex-wrap: nowrap; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; background: color-mix(in srgb, #07070b 93%, transparent); }
+.acad .crumbs:has(> .back-btn) > .back-btn { flex: none; }
+.acad .crumbs:has(> .back-btn) > :not(.back-btn) { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+@media (max-width: 760px) {
+  /* en el móvil solo cabe el botón y el último paso de la ruta */
+  .acad .crumbs:has(> .back-btn) > :not(.back-btn):not(:last-child) { display: none; }
+}
+
+/* Corrección (3 dic): pegada arriba solo se ve «Volver»; la ruta «Estantería › …» se vuelve invisible y deja pasar los clics */
+.acad .crumbs:has(> .back-btn) {
+  padding: 0; border-radius: 0; background: none; box-shadow: none; backdrop-filter: none; -webkit-backdrop-filter: none;
+  width: auto; overflow: visible; flex-wrap: nowrap;
+}
+.acad .review .crumbs:has(> .back-btn) { padding: 0; }
+.acad .crumbs.stuck { pointer-events: none; }
+.acad .crumbs.stuck > :not(.back-btn) { visibility: hidden; }
+.acad .crumbs.stuck > .back-btn {
+  pointer-events: auto; background: color-mix(in srgb, #15151f 96%, transparent);
+  box-shadow: 0 6px 22px rgba(0, 0, 0, 0.5), 0 0 0 1px color-mix(in srgb, var(--spine, var(--c2)) 40%, transparent);
 }

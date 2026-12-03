@@ -1,5 +1,6 @@
 // Historial de un hábito: las últimas 5 semanas en cuadrícula (lunes a domingo), escudos y números del mes.
 import { useState, type CSSProperties, type ReactNode } from 'react';
+import { useFold } from './fold';
 import type { GameState, Habit, HabitProgression } from './types';
 import { atMax, clockText, constancy, habitHints, levelUpDue, nextValue, parseClock, PROGRESSION_RULES, valueText } from './progression';
 import { GuidePortrait } from './tutorial';
@@ -413,6 +414,7 @@ export function FocusHabitAdd({ onAdd }: { onAdd: (min: number) => void }) {
  * Cuenta a la derecha: % de días hechos (diarios) o veces (semanales).
  */
 export function HabitMonth({ state, now }: { state: GameState; now: number }) {
+  const fold = useFold('habits-month');
   const today = dayKey(now);
   const [offset, setOffset] = useState(0);
   const base = new Date(now);
@@ -427,12 +429,13 @@ export function HabitMonth({ state, now }: { state: GameState; now: number }) {
   const title = first.toLocaleDateString('es-ES', { month: 'long', year: offset === 0 ? undefined : 'numeric' });
   if (state.habits.length === 0 && !state.retiredHabits?.length) return null;
   return (
-    <section className="panel habit-month" aria-labelledby="hm-h">
+    <section className={`panel habit-month${fold.cls}`} aria-labelledby="hm-h">
       <header className="hm-head">
         <h3 id="hm-h">{title.charAt(0).toUpperCase() + title.slice(1)}</h3>
         <span className="hm-nav">
           <button type="button" className="icon-btn" aria-label="Mes anterior" disabled={!canBack} onClick={() => setOffset(offset - 1)}><Icon name="chevron-left" /></button>
           <button type="button" className="icon-btn" aria-label="Mes siguiente" disabled={offset >= 0} onClick={() => setOffset(offset + 1)}><Icon name="chevron-right" /></button>
+          {fold.button}
         </span>
       </header>
       <div className="hm-grid" style={{ '--hm-days': n } as CSSProperties} role="table" aria-label={`Hábitos de ${title}`}>

@@ -8,7 +8,7 @@ import { canEdit, subjectAccess, type Access } from '../study/groups';
 import { headingsOf, sectionsOf, smartFormat, starOnly, stripLeadingTitle } from '../study/format';
 import { splitChecks, withCheckSlots, type CheckItem } from '../study/checks';
 import { CALLOUTS, insertCallout, type CalloutKind } from '../study/callouts';
-import { routeToHash } from '../study/logic';
+import { defaultSheetTitle, routeToHash } from '../study/logic';
 import { pastedMarkdown } from '../study/paste';
 import type { Page, Subject } from '../study/types';
 import { sfx } from '../sfx';
@@ -75,7 +75,7 @@ export function PageView({ subjectId, topicId, pageId, edit: wantEdit }: Props) 
     if (!page || !dirty) return;
     setSaving(true);
     try {
-      const clean = title.trim() || 'Hoja sin título';
+      const clean = title.trim() || (topicName !== '…' ? defaultSheetTitle(topicName, (page.position ?? 0) + 1) : page.title);
       await updatePage(page.id, { title: clean, content });
       setPage({ ...page, title: clean, content });
       setTitle(clean);

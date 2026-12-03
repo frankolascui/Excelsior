@@ -1,6 +1,7 @@
 // Escalera de hábitos en la pantalla de Hábitos: el plan por semanas, el escalón de esta semana con su 80 %
 // en vivo y el editor de escalones. La lógica vive en ladder.ts.
 import { useState } from 'react';
+import { useFold } from './fold';
 import type { GameState, LadderStep } from './types';
 import { climbNow, createLadder, deleteLadder, LADDER_RULES, lastWeekResult, newStep, stepDates, updateLadderSteps, weekPcts, weeksOnStep } from './ladder';
 import { dayKey, MINIMUM_MAX, shiftDay, weekStart } from './game';
@@ -52,13 +53,16 @@ export function LadderPanel({ state, act, toast, now, guide = 'Hiperión' }: { s
   const L = state.ladder;
   const [editing, setEditing] = useState(false);
   const [help, setHelp] = useState(false);
+  const emptyFold = useFold('ladder-empty');
+  const fold = useFold('ladder');
   if (editing || !L) {
     if (!editing) {
       return (
-        <section className="panel hladder ladder-empty" aria-labelledby="ladder-h">
+        <section className={`panel hladder ladder-empty${emptyFold.cls}`} aria-labelledby="ladder-h">
           <div className="ladder-head">
             <Icon name="mountain-climb" />
             <h3 id="ladder-h">Escalera de hábitos</h3>
+            {emptyFold.button}
           </div>
           <LadderGuide guide={guide} />
           <button className="secondary" onClick={() => setEditing(true)}><Icon name="plus" /> Crear mi escalera</button>
@@ -88,7 +92,7 @@ export function LadderPanel({ state, act, toast, now, guide = 'Hiperión' }: { s
   const P = Math.round(LADDER_RULES.pct * 100);
   const low = live.filter((x) => x.pct < LADDER_RULES.pct);
   return (
-    <section className="panel hladder" aria-labelledby="ladder-h" data-testid="ladder">
+    <section className={`panel hladder${fold.cls}`} aria-labelledby="ladder-h" data-testid="ladder">
       <div className="ladder-head">
         <Icon name="mountain-climb" />
         <div>
@@ -97,6 +101,7 @@ export function LadderPanel({ state, act, toast, now, guide = 'Hiperión' }: { s
         </div>
         <button className={help ? 'icon-btn on' : 'icon-btn'} onClick={() => setHelp(!help)} aria-expanded={help} aria-label="¿Cómo funciona la escalera?" title="¿Cómo funciona?"><Icon name="info" /></button>
         <button className="icon-btn" onClick={() => setEditing(true)} aria-label="Editar la escalera" title="Editar los escalones que faltan"><Icon name="pencil" /></button>
+        {fold.button}
       </div>
       {help && <LadderGuide guide={guide} />}
 

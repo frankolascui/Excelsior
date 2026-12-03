@@ -1804,3 +1804,204 @@ svg .node-icon { color: var(--fg); }
    Academy: antes los botones saltaban de sitio la primera vez que se pulsaba uno u otro. */
 .deep-tabs-row { max-width: 960px; margin: 0 auto 14px; display: flex; justify-content: center; }
 .deep-tabs-row .deep-tabs { flex: none; }
+
+/* ---------- Arreglos de diciembre (espacio y fallos visuales) ---------- */
+/* La barra de XP de Hoy usa <span>: sin display block el relleno no tenía ancho y la barra salía vacía. */
+.xpbar { display: block; }
+.xpbar-fill { display: block; }
+@media (max-width: 760px) {
+  /* ⚙ y el altavoz se quedan arriba y se van al bajar: ya no tapan lo que pasa por debajo */
+  .top-actions { position: absolute; }
+}
+
+/* ---------- Barra lateral plegable (escritorio) ---------- */
+.nav-top { display: flex; align-items: center; justify-content: space-between; gap: 6px; padding-bottom: 18px; }
+.nav-top .nav-brand { padding-bottom: 0; white-space: nowrap; overflow: hidden; }
+.nav-fold {
+  flex: none; width: 28px; height: 28px; display: grid; place-items: center; padding: 0; border-radius: 8px;
+  background: none; border: 1px solid transparent; color: var(--muted); cursor: pointer; transition: color 0.15s, border-color 0.15s, background 0.15s;
+}
+.nav-fold:hover { color: var(--fg); border-color: var(--line); background: var(--surface-2); }
+@media (min-width: 761px) {
+  .nav { transition: width 0.2s ease, padding 0.2s ease; overflow-x: hidden; }
+  .main { transition: margin-left 0.2s ease; }
+  .app.nav-folded .nav { width: 64px; padding-left: 8px; padding-right: 8px; }
+  .app.nav-folded .main { margin-left: 64px; }
+  .app.nav-folded .nav-top { flex-direction: column; gap: 10px; }
+  .app.nav-folded .nav-brand { padding: 0; font-size: 24px; text-align: center; }
+  .app.nav-folded .nav-item { justify-content: center; padding: 10px 0; }
+  .app.nav-folded .nav-label, .app.nav-folded .nav-lock, .app.nav-folded .nav-coins, .app.nav-folded .nav-version .ver-name, .app.nav-folded .nav-version .ver-ico { display: none; }
+  .app.nav-folded .nav-new { position: absolute; top: 5px; right: 8px; width: 8px; height: 8px; padding: 0; font-size: 0; margin: 0; }
+  .app.nav-folded .live-dot { position: absolute; top: 6px; right: 8px; margin: 0; }
+  .app.nav-folded .nav-level { padding: 0; text-align: center; font-size: 12px; }
+  .app.nav-folded .nav-version.version-btn { justify-content: center; padding: 6px 0; }
+  .app.nav-folded .nav-version .ver-tag { margin: 0; padding: 3px 5px; }
+}
+@media (max-width: 760px) { .nav-top { display: none; } }
+
+/* ---------- Social: gremio en el centro, amigos a la derecha ---------- */
+.screen.social-screen { max-width: 1240px; }
+.social-switch { display: none; }
+.social-switch .seg { display: inline-flex; align-items: center; gap: 6px; position: relative; }
+.social-switch .nav-new { margin-left: 2px; animation: none; }
+.social-layout { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 14px; align-items: start; }
+.social-main { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.social-side { display: flex; flex-direction: column; gap: 10px; min-width: 0; position: sticky; top: 14px; max-height: calc(100vh - 28px); overflow-y: auto; scrollbar-width: thin; }
+.social-side .side-panel { gap: 10px; padding: 12px; }
+.social-side .panel-head h3 { display: inline-flex; align-items: center; gap: 8px; }
+.side-list { gap: 4px; }
+.side-list .item.person { padding: 6px 8px; gap: 8px; flex-wrap: wrap; }
+.side-list .person-main { gap: 10px; min-width: 0; flex: 1 1 150px; }
+.side-list .item-title { font-size: 14.5px; }
+.side-list .item-actions { gap: 4px; }
+.add-friend-bare .add-friend { flex-wrap: nowrap; gap: 6px; }
+.add-friend-bare .add-friend input { min-width: 0; flex: 1; padding: 7px 10px; font-size: 14px; }
+.add-friend-bare .add-friend button { padding: 7px 10px; font-size: 14px; }
+.side-fold .fold-btn { width: 100%; justify-content: flex-start; padding: 7px 10px; font-size: 14px; }
+.side-fold .fold-btn .fold-count { margin-left: auto; }
+.side-fold .fold-body { margin-top: 8px; }
+.side-fold .leaderboard { padding: 0; border: 0; background: none; box-shadow: none; }
+.side-fold .leaderboard .panel-head { flex-direction: column; align-items: stretch; }
+.side-fold .leaderboard .panel-head h3 { display: none; }
+.my-profile.bare { display: flex; flex-direction: column; gap: 10px; }
+.my-profile.bare .profile-head { gap: 12px; }
+.guild-locked { text-align: center; align-items: center; }
+@media (max-width: 1179px) {
+  /* no caben las dos columnas: se elige Gremio o Amigos arriba */
+  .social-switch { display: inline-flex; }
+  .social-layout { grid-template-columns: minmax(0, 1fr); }
+  .social-layout.pane-gremio .social-side, .social-layout.pane-amigos .social-main { display: none; }
+  .social-side { position: static; max-height: none; overflow: visible; }
+}
+.app.nav-folded .social-layout { grid-template-columns: minmax(0, 1fr) 330px; }
+@media (min-width: 1040px) and (max-width: 1179px) {
+  .app.nav-folded .social-switch { display: none; }
+  .app.nav-folded .social-layout { grid-template-columns: minmax(0, 1fr) 300px; }
+  .app.nav-folded .social-layout.pane-gremio .social-side, .app.nav-folded .social-layout.pane-amigos .social-main { display: flex; }
+  .app.nav-folded .social-side { position: sticky; max-height: calc(100vh - 28px); overflow-y: auto; }
+}
+
+/* Gremio más compacto: tablón en filas, crónica y encargos pasados plegados, regla y salida en una línea */
+.pick-list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 6px; }
+.pick-row {
+  display: flex; align-items: center; gap: 12px; padding: 9px 12px; border-radius: 12px; min-width: 0;
+  background: var(--surface-2); border: 1px solid var(--line); transition: border-color 0.15s;
+}
+.pick-row:hover { border-color: color-mix(in srgb, var(--c1) 45%, var(--line)); }
+.pick-row.jefe { border-left: 3px solid color-mix(in srgb, #ff2d4a 70%, var(--line)); }
+.pick-row .pick-icon { font-size: 26px; display: flex; color: var(--c1); flex: none; }
+.pick-row.jefe .pick-icon { color: #ff5a72; }
+.pick-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.pick-body strong { font-size: 15px; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.pick-kind { font: 700 10px/1 var(--mono); letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); padding: 3px 6px; border-radius: 99px; border: 1px solid var(--line); }
+.pick-row.locked { opacity: 0.55; }
+.pick-row button { flex: none; }
+.pick-locked { margin-top: 2px; }
+.pick-locked .fold-body { margin-top: 8px; }
+.guild-folds { display: flex; flex-wrap: wrap; gap: 8px; }
+.guild-folds .fold.open { flex-basis: 100%; }
+.guild-folds .fold-body { margin-top: 8px; }
+.guild-folds .chron-list { margin: 0; }
+.panel.guild-foot { flex-direction: row; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; padding: 8px 14px; border-style: dashed; }
+.guild-foot .rule-card { margin: 0; }
+
+/* Rachas a la vista: llama naranja con los días; se enciende al cumplir hoy y brilla a partir de 7 */
+.streak-chip {
+  display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px 2px 6px; border-radius: 99px; font-size: 12.5px; line-height: 1.4;
+  color: #ffb26b; background: color-mix(in srgb, #ff8a3d 12%, transparent); border: 1px solid color-mix(in srgb, #ff8a3d 30%, transparent);
+}
+.streak-chip b { font-size: 13px; color: #ffd2a6; }
+.streak-chip .ico { font-size: 13px; }
+.streak-chip.lit .ico { color: #ff8a3d; filter: drop-shadow(0 0 4px rgba(255, 138, 61, 0.7)); }
+.streak-chip.hot { background: linear-gradient(90deg, color-mix(in srgb, #ff8a3d 22%, transparent), color-mix(in srgb, #ff3d6e 18%, transparent)); border-color: color-mix(in srgb, #ff8a3d 55%, transparent); }
+.streak-chip.none { color: var(--muted); background: none; border-color: var(--line); }
+.item.iced .streak-chip { color: var(--ice-deep); background: color-mix(in srgb, var(--ice-deep) 12%, transparent); border-color: color-mix(in srgb, var(--ice-deep) 35%, transparent); }
+.today-tile.streak-tile .today-ico { color: #ff8a3d; }
+.today-tile.streak-tile.lit { border-color: color-mix(in srgb, #ff8a3d 45%, var(--line)); background: linear-gradient(135deg, color-mix(in srgb, #ff8a3d 14%, var(--surface)), var(--surface) 70%); }
+.today-tile.streak-tile.lit .today-ico { filter: drop-shadow(0 0 8px rgba(255, 138, 61, 0.75)); }
+.today-tile.streak-tile .today-val { color: #ffd2a6; }
+.today-tile.streak-tile.pending .today-lbl .muted { color: #ffb26b; }
+
+/* Paneles desplegables (useFold): plegados dejan solo la cabecera */
+.fold-toggle {
+  flex: none; width: 28px; height: 28px; display: inline-grid; place-items: center; padding: 0; margin-left: 4px; border-radius: 8px;
+  background: none; border: 1px solid transparent; color: var(--muted); cursor: pointer; transition: color 0.15s, border-color 0.15s;
+}
+.fold-toggle:hover { color: var(--fg); border-color: var(--line); }
+.fold-toggle .ico { transition: transform 0.18s ease; }
+.panel.folded .fold-toggle .ico { transform: rotate(-90deg); }
+.panel.folded > :not(:first-child) { display: none !important; }
+.panel.folded { gap: 0; }
+.panel.foldable > .panel-head { align-items: center; }
+.panel.foldable > .panel-head > .fold-toggle:only-of-type { margin-left: auto; }
+.ladder-head .fold-toggle { margin-left: auto; }
+.hladder .ladder-head .icon-btn + .fold-toggle { margin-left: 0; }
+.panel.foldable > .panel-head { justify-content: flex-start; gap: 8px; }
+.panel.foldable > .panel-head > :first-child { margin-right: auto; }
+
+/* «Mapa del reino» / «Arena»: el botón de volver se queda arriba al bajar */
+.kingdom-back {
+  position: sticky; top: 8px; z-index: 15; padding: 6px; margin-left: -6px; margin-right: -6px; border-radius: 14px;
+  background: color-mix(in srgb, var(--bg, #07070b) 82%, transparent); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+}
+@media (max-width: 760px) {
+  .main > .screen > .kingdom-back:first-child { margin-top: 46px; }
+}
+
+/* Anillo de Deep Work: lo mueve RingFill fotograma a fotograma; sin transición (la transición daba tirones y vueltas atrás) */
+.ring .ring-fill { transition: none; will-change: stroke-dashoffset; }
+
+/* ---------- Barra lateral al estilo de Claude (escritorio) ----------
+   Abierta: nombre arriba con el botón de panel a la derecha; filas sobrias; abajo tu personaje.
+   Cerrada: una franja de iconos, con el botón de panel arriba y tu inicial abajo. */
+@media (min-width: 761px) {
+  .nav { width: 228px; gap: 2px; padding: calc(12px + env(safe-area-inset-top, 0px)) 10px 12px; background: color-mix(in srgb, var(--surface) 92%, #000); }
+  .main { margin-left: 228px; }
+  .nav-top { height: 40px; padding: 0 2px 0 10px; margin-bottom: 10px; }
+  .nav-brand { font-size: 21px; padding: 0; }
+  .nav-fold { width: 34px; height: 34px; border-radius: 9px; }
+  .nav-fold .ico { font-size: 18px; }
+  .nav-item { padding: 8px 10px; gap: 11px; border-radius: 9px; font-size: 14.5px; }
+  .nav-item:hover { background: color-mix(in srgb, var(--fg) 6%, transparent); }
+  .nav-item.on { background: color-mix(in srgb, var(--fg) 9%, transparent); color: var(--fg); }
+  .nav-glyph { width: 18px; font-size: 17px; display: inline-grid; place-items: center; flex: none; }
+  .nav-label { white-space: nowrap; overflow: hidden; transition: opacity 0.15s ease; }
+  .nav-foot { gap: 4px; padding: 8px 0 0; }
+  .nav-me {
+    display: flex; align-items: center; gap: 10px; width: 100%; padding: 7px 8px; border-radius: 10px; border: 0;
+    background: none; color: var(--fg); text-align: left; cursor: pointer; min-width: 0;
+  }
+  .nav-me:hover, .nav-me.on { background: color-mix(in srgb, var(--fg) 7%, transparent); }
+  .nav-me-ava {
+    flex: none; width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center;
+    font: 700 14px/1 var(--display); color: var(--on-accent, #fff); background: var(--grad);
+  }
+  .nav-me-txt { display: flex; flex-direction: column; min-width: 0; line-height: 1.25; }
+  .nav-me-name { font-size: 14px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .nav-me-sub { font-size: 11.5px; color: var(--muted); white-space: nowrap; }
+  .nav-version.version-btn { border-color: transparent; background: none; padding: 4px 8px; }
+
+  .app.nav-folded .nav { width: 60px; padding-left: 8px; padding-right: 8px; }
+  .app.nav-folded .main { margin-left: 60px; }
+  .app.nav-folded .nav-top { flex-direction: row; justify-content: center; padding: 0; }
+  .app.nav-folded .nav-brand-name { display: none; }
+  /* Cerrada, como Claude: se ve el logo y, al pasar el ratón, el botón de abrir */
+  .app.nav-folded .nav-top { position: relative; }
+  .app.nav-folded .nav-fold { position: absolute; inset: 3px auto auto 50%; transform: translateX(-50%); opacity: 0; }
+  .app.nav-folded .nav-top:hover .nav-fold, .app.nav-folded .nav-fold:focus-visible { opacity: 1; }
+  .app.nav-folded .nav-top:hover .nav-logo, .app.nav-folded .nav-top:has(.nav-fold:focus-visible) .nav-logo { opacity: 0; }
+  .app.nav-folded .nav-item { justify-content: center; padding: 9px 0; }
+  .app.nav-folded .nav-me { justify-content: center; padding: 6px 0; }
+  .app.nav-folded .nav-me-txt { display: none; }
+  .app.nav-folded .nav-version .ver-tag { font-size: 9.5px; }
+}
+
+/* «Mapa del reino» pegado: solo el botón, sin franja que tape */
+.kingdom-back { background: none; backdrop-filter: none; -webkit-backdrop-filter: none; padding: 0; margin-left: 0; margin-right: 0; border-radius: 0; }
+.kingdom-back.stuck { pointer-events: none; }
+.kingdom-back.stuck > :not(:first-child) { visibility: hidden; }
+.kingdom-back.stuck > :first-child { pointer-events: auto; background: var(--surface); box-shadow: 0 6px 22px rgba(0, 0, 0, 0.5); }
+
+/* Logo de Excelsior junto al nombre */
+.nav-brand { display: flex; align-items: center; gap: 9px; }
+.nav-logo { width: 26px; height: 26px; border-radius: 7px; flex: none; display: block; }

@@ -23,6 +23,7 @@ import { canFoundGuild, GUILD_FOUND_LEVEL } from './unlocks';
 import { Glyph, Icon } from './icons';
 import { InfoTip } from './infotip';
 import { AdminSocialNote } from './friends';
+import { Fold } from './fold';
 
 const fmt = (m: Metric, n: number) => (m === 'deep' ? formatMinutes(n) : `${n}${m === 'xp' ? ' XP' : ''}`);
 const DAY = 86_400_000;
@@ -230,23 +231,20 @@ function ChallengeCard({ game, c, now }: { game: Game; c: ChallengeRow; now: num
 
 function PickChallenge({ game, members, command, leader, level }: { game: Game; members: number; command: boolean; leader: string; level: number }) {
   const [busy, act] = useAct(game);
-  const card = (t: ChallengeTemplate) => (t.minLevel ?? 1) > level ? (
-    <li key={t.id} className={`pick-card ${t.kind} locked`}>
+  const open = CHALLENGES.filter((t) => (t.minLevel ?? 1) <= level);
+  const locked = CHALLENGES.filter((t) => (t.minLevel ?? 1) > level);
+  // Una fila por encargo: icono, nombre, meta y premio; la historia del jefe va al pasar el ratón.
+  const row = (t: ChallengeTemplate) => (
+    <li key={t.id} className={`pick-row ${t.kind}`} title={t.lore}>
       <span className="pick-icon" aria-hidden="true"><Icon name={t.icon} /></span>
-      <strong>{t.name}</strong>
-      <span className="muted small-text">{t.lore}</span>
-      <span className="pick-lock small-text"><Icon name="lock" /> Nivel de gremio {t.minLevel}{t.title && ` · da el título «${t.title}»`}</span>
-    </li>
-  ) : (
-    <li key={t.id} className={`pick-card ${t.kind}`}>
-      <span className="pick-icon" aria-hidden="true"><Icon name={t.icon} /></span>
-      <strong>{t.name}</strong>
-      <span className="muted small-text">{t.lore}</span>
-      <span className="mono small-text">{goalLine(buildGoal(t, members))} · {t.days} días</span>
-      <span className="small-text">+{t.reward} XP cada uno · +{t.guildXp} XP de gremio{t.title && <> · título «{t.title}»</>}</span>
+      <span className="pick-body">
+        <strong>{t.name} <span className="pick-kind">{t.kind === 'jefe' ? 'Jefe' : 'Misión'}</span></strong>
+        <span className="mono small-text">{goalLine(buildGoal(t, members))} · {t.days} días</span>
+        <span className="muted small-text">+{t.reward} XP cada uno · +{t.guildXp} XP de gremio{t.title && <> · título «{t.title}»</>}</span>
+      </span>
       {command && (
-        <button className="primary small" disabled={busy} onClick={() => act(() => startChallenge(t, game.state), `¡${t.name} en marcha!`)}>
-          {t.kind === 'jefe' ? 'Invocar jefe' : 'Aceptar encargo'}
+        <button className={t.kind === 'jefe' ? 'secondary small' : 'primary small'} disabled={busy} onClick={() => act(() => startChallenge(t, game.state), `¡${t.name} en marcha!`)}>
+          {t.kind === 'jefe' ? 'Invocar' : 'Aceptar'}
         </button>
       )}
     </li>
@@ -256,14 +254,27 @@ function PickChallenge({ game, members, command, leader, level }: { game: Game; 
       <header className="panel-head">
         <div className="with-info">
           <h3 id="pick-h">Tablón de encargos</h3>
-          <InfoTip label="Cómo funcionan los encargos"><p>Las metas se calculan para {members} {members === 1 ? 'miembro' : 'miembros'}. Cuenta lo que hagáis desde que empieza el encargo.</p></InfoTip>
+          <InfoTip label="Cómo funcionan los encargos"><p>Las metas se calculan para {members} {members === 1 ? 'miembro' : 'miembros'}. Cuenta lo que hagáis desde que empieza el encargo. Pasa el ratón por un encargo para leer su historia.</p></InfoTip>
         </div>
+        <span className="count mono">{open.length}</span>
       </header>
       {!command && <p className="hint rank-note"><Icon name="crown" /> Solo el líder y los colíderes aceptan encargos. Dile a {leader} cuál os apetece.</p>}
-      <p className="eyebrow">Misiones</p>
-      <ul className="pick-grid">{CHALLENGES.filter((t) => t.kind === 'mision').map(card)}</ul>
-      <p className="eyebrow">Jefes</p>
-      <ul className="pick-grid">{CHALLENGES.filter((t) => t.kind === 'jefe').map(card)}</ul>
+      <ul className="pick-list">{open.map(row)}</ul>
+      {locked.length > 0 && (
+        <Fold label="Más adelante" icon="lock" count={locked.length} className="pick-locked">
+          <ul className="pick-list">
+            {locked.map((t) => (
+              <li key={t.id} className={`pick-row ${t.kind} locked`} title={t.lore}>
+                <span className="pick-icon" aria-hidden="true"><Icon name={t.icon} /></span>
+                <span className="pick-body">
+                  <strong>{t.name}</strong>
+                  <span className="muted small-text">Nivel de gremio {t.minLevel}{t.title && ` · da el título «${t.title}»`}</span>
+                </span>
+              </li>
+            ))}
+          </ul>
+        </Fold>
+      )}
     </section>
   );
 }
@@ -353,7 +364,7 @@ function Members({ game }: { game: Game }) {
       <p className="eyebrow">Invitar amigos</p>
       {!canCommand(myRankNow) ? <p className="hint">Solo el líder y los colíderes pueden invitar. Si quieres traer a un amigo, díselo a ellos.</p>
         : full ? <p className="hint">El gremio está completo.</p> : friends.length === 0
-        ? <p className="hint">Añade amigos en la pestaña Amigos para poder invitarlos.</p>
+        ? <p className="hint">Añade amigos en la barra de Amigos para poder invitarlos.</p>
         : (
           <ul className="list">
             {friends.map((p) => (
@@ -437,8 +448,7 @@ function Chronicle({ now }: { now: number }) {
   if (items.length === 0) return null;
   const shown = all ? items : items.slice(0, 8);
   return (
-    <section className="panel chronicle" aria-labelledby="gchron-h">
-      <header className="panel-head"><h3 id="gchron-h">Crónica del gremio</h3></header>
+    <Fold label="Crónica" icon="scroll" count={items.length} className="chronicle-fold">
       <ol className="chron-list">
         {shown.map((e) => (
           <li key={e.id} className={`chron-item k-${e.kind}`}>
@@ -449,7 +459,7 @@ function Chronicle({ now }: { now: number }) {
         ))}
       </ol>
       {items.length > 8 && <button className="link" onClick={() => setAll(!all)}>{all ? 'Ver menos' : `Ver todo (${items.length})`}</button>}
-    </section>
+    </Fold>
   );
 }
 
@@ -462,6 +472,10 @@ function InGuild({ game, now }: { game: Game; now: number }) {
   const lvl = guildLevel(gxp);
   const active = g.challenges.find((c) => challengeState(c, now) === 'active');
   const past = g.challenges.filter((c) => c !== active);
+  // Lo ganado sin cobrar se queda a la vista; el resto de encargos pasados va plegado.
+  const claims = game.state.guildClaims ?? [];
+  const toClaim = past.filter((c) => challengeState(c, now) === 'won' && !claims.includes(c.id));
+  const older = past.filter((c) => !toClaim.includes(c));
   const wins = g.challenges.filter((c) => c.completed_at).length;
   const guild = g.guild!;
   const mine = g.members.find((m) => m.user_id === me);
@@ -481,24 +495,26 @@ function InGuild({ game, now }: { game: Game; now: number }) {
         </div>
       </section>
 
+      {toClaim.map((c) => <ChallengeCard key={c.id} game={game} c={c} now={now} />)}
+
       {active ? <ChallengeCard game={game} c={active} now={now} /> : <PickChallenge game={game} members={g.members.length} command={canCommand(rank)} leader={g.people[guild.owner]?.name ?? 'tu líder'} level={lvl.level} />}
 
       <Leaderboard id="lb-guild-h" title="Ranking del gremio" people={ranked} me={me} now={now} onOpen={setOpen}
         hint={g.members.length === 1 ? 'Invita a tus amigos al gremio para competir por la corona de la semana.' : undefined} />
 
-      <Chronicle now={now} />
-
-      {past.length > 0 && (
-        <section className="panel" aria-labelledby="gpast-h">
-          <header className="panel-head"><h3 id="gpast-h">Encargos pasados</h3></header>
-          <div className="guild-past">{past.slice(0, 5).map((c) => <ChallengeCard key={c.id} game={game} c={c} now={now} />)}</div>
-        </section>
-      )}
-
       <Members game={game} />
-      <RuleCard />
 
-      <section className="panel quiet">
+      <div className="guild-folds">
+        <Chronicle now={now} />
+        {older.length > 0 && (
+          <Fold label="Encargos pasados" icon="trophy" count={older.length}>
+            <div className="guild-past">{older.slice(0, 5).map((c) => <ChallengeCard key={c.id} game={game} c={c} now={now} />)}</div>
+          </Fold>
+        )}
+      </div>
+
+      <section className="panel quiet guild-foot">
+        <RuleCard />
         {leaving ? (
           <div className="row">
             <span>{g.members.length === 1 ? 'Eres el último: el gremio se disolverá. ¿Seguro?'
@@ -513,7 +529,7 @@ function InGuild({ game, now }: { game: Game; now: number }) {
   );
 }
 
-function GuildBody({ game }: { game: Game }) {
+export function GuildBody({ game }: { game: Game }) {
   const g = useGuild();
   const me = useCloud().userId;
   const [now, setNow] = useState(Date.now);

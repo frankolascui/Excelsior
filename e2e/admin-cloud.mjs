@@ -221,6 +221,7 @@ check(await page.isVisible('.admin-note').catch(() => false), 'modo admin: se av
 // Borrar en modo admin borra solo la partida de pruebas (mismo email, pero tu personaje real no se toca).
 const realLocal = await page.evaluate(() => localStorage.getItem('excelsior:v1'));
 await page.evaluate(() => { location.hash = '#hoy'; location.hash = '#ajustes'; });
+await page.click('section:has(> .panel-head h3:text-is("Zona peligrosa")) .fold-toggle');
 await page.waitForSelector('[data-testid="admin-danger-note"]');
 check(!(await page.isVisible('button:has-text("Borrar mi cuenta")')), 'modo admin: no se ofrece borrar la cuenta');
 await page.click('button:has-text("Borrar la partida de pruebas")');

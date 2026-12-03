@@ -1,5 +1,6 @@
 // Camino del héroe: los 10 avatares como un sendero que sube la montaña hasta la cima (Excelsior: «siempre más alto»).
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
+import { useFold } from './fold';
 import type { GameState } from './types';
 import { AVATARS, avatarInfo, avatarRequirements, requirementStatus } from './attributes';
 import { AvatarPortrait, initialOf } from './portrait';
@@ -35,6 +36,7 @@ function smooth(points: [number, number][]): string {
 type NodeState = 'past' | 'current' | 'next' | 'locked';
 
 export function HeroPath({ state, now }: { state: GameState; now: number }) {
+  const fold = useFold('hero-path');
   const info = avatarInfo(state, now);
   const [selected, setSelected] = useState(info.next ? info.index + 1 : info.index);
   const scroller = useRef<HTMLDivElement>(null);
@@ -65,13 +67,13 @@ export function HeroPath({ state, now }: { state: GameState; now: number }) {
   };
 
   return (
-    <section className="panel hero-path" aria-labelledby="path-h" data-tour="ladder">
+    <section className={`panel hero-path${fold.cls}`} aria-labelledby="path-h" data-tour="ladder">
       <header className="panel-head">
         <div className="with-info">
           <h3 id="path-h">Camino del héroe</h3>
           <InfoTip label="Cómo se sube de avatar"><p>Requisitos iguales para todos. Al cumplirlos, {DEFAULT_GUIDE} te espera para el ritual y ganas un aro más épico.</p></InfoTip>
         </div>
-        <span className="count mono">{info.index + 1}/{AVATARS.length}</span></header>
+        <span className="count mono">{info.index + 1}/{AVATARS.length}</span>{fold.button}</header>
       <div className="path-scroll" ref={scroller}>
         <svg className="path-map" viewBox={`0 0 ${W} ${H}`} role="group" aria-label="Camino del héroe: 10 avatares hasta la cima">
           <defs>

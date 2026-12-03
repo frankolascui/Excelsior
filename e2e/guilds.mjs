@@ -180,7 +180,7 @@ const errors = [];
 page.on('pageerror', (e) => errors.push(e.message));
 await login(page);
 await page.waitForTimeout(800);
-check(await page.isVisible('.nav-item:has-text("Gremios") .nav-new:has-text("1")'), 'el menú avisa de la invitación de gremio');
+check(await page.isVisible('.nav-item:has-text("Social") .nav-new:has-text("1")'), 'el menú avisa de la invitación de gremio');
 await openGuilds(page);
 
 // Invitación de Leo: se ve y se rechaza.
@@ -201,7 +201,8 @@ check(mine && mine.owner === ME && mine.emblem === emblem && mine.motto === 'Un 
 check(db.guild_members.some((m) => m.user_id === ME && m.guild_id === mine?.id), 'el fundador entra como miembro');
 check(await page.isVisible('.guild-card :text("Nivel de gremio")') && await page.isVisible('#gm-h + .count, .count:has-text("1/8")'), 'ficha del gremio: nivel y 1/8 miembros');
 check(await page.isVisible('#pick-h'), 'sin reto: elige el próximo');
-check(await page.isVisible('.pick-card.locked:has-text("El Remolino del Scroll") :text("Nivel de gremio 3")'), 'los jefes de nivel alto salen bloqueados');
+await page.click(".pick-locked .fold-btn");
+check(await page.isVisible('.pick-row.locked:has-text("El Remolino del Scroll") :text("Nivel de gremio 3")'), 'los jefes de nivel alto salen bloqueados');
 check(await page.isVisible('.guild-card.tier-1') && await page.isVisible('.guild-next:has-text("nivel 3")'), 'estandarte de bronce y lo que desbloquea el nivel 3');
 
 // Invita a Ana (amiga); Leo ya está en otro gremio pero también es amigo, así que sale.
@@ -215,7 +216,7 @@ db.guild_members.push({ user_id: ANA, guild_id: mine.id, joined_at: iso(Date.now
 db.guild_invites = db.guild_invites.filter((i) => i.user_id !== ANA);
 await openGuilds(page);
 check(await page.isVisible('.count:has-text("2/8")'), 'con Ana son 2/8');
-check(await page.isVisible('.pick-card:has-text("1 h 40 min")') || await page.isVisible('.pick-card:has-text("100")'), 'las metas se recalculan para 2 miembros (mínimo 100 min)');
+check(await page.isVisible('.pick-row:has-text("1 h 40 min")') || await page.isVisible('.pick-row:has-text("100")'), 'las metas se recalculan para 2 miembros (mínimo 100 min)');
 const glb = await page.locator('section.leaderboard:has(#lb-guild-h) .lb-row').evaluateAll((els) => els.map((e) => e.innerText.replace(/\s+/g, ' ').trim()));
 check(glb.length === 2 && glb[0].includes('Ana') && glb[0].includes('5000 XP') && glb[1].includes('Nicolas (tú)'), `ranking del gremio con sus miembros (${glb.join(' / ')})`);
 await page.click('section.leaderboard:has(#lb-guild-h) button[aria-label="Ver perfil de Ana"]');
@@ -223,7 +224,7 @@ check(await page.isVisible('.profile-card:has-text("Ana")'), 'desde el ranking s
 await page.click('.profile-card .close-x');
 
 // Empieza la misión de los cien minutos.
-await page.click('.pick-card:has-text("Los 100 minutos") button');
+await page.click('.pick-row:has-text("Los 100 minutos") button');
 await page.waitForSelector('.challenge.st-active', { timeout: 5000 });
 const ch = db.guild_challenges[0];
 check(ch && ch.template === 'cien-minutos' && ch.goal.deep === 100 && ch.goal.cap === 0.5 && ch.created_by === ME, `el reto se guarda con meta y tope (${JSON.stringify(ch?.goal)})`);
@@ -256,12 +257,14 @@ check(!!db.guild_challenges[0].completed_at, 'al cumplir la meta el servidor mar
 check(db.guild_challenges[0].mvp === ANA, 'el servidor elige al MVP: empate en lo que cuenta, gana quien hizo más (Ana)');
 await openGuilds(page);
 check(await page.isVisible('.challenge.st-won :text("¡Encargo cumplido!")'), 've la victoria');
-check(await page.isVisible('.nav-item:has-text("Gremios") .nav-new:has-text("1")'), 'el menú avisa de la recompensa por cobrar');
-check(await page.isVisible('.chronicle :text("¡Victoria en Los 100 minutos! MVP: Ana")'), 'la victoria sale en la crónica con su MVP');
+check(await page.isVisible('.nav-item:has-text("Social") .nav-new:has-text("1")'), 'el menú avisa de la recompensa por cobrar');
+await page.click('.chronicle-fold .fold-btn');
+check(await page.isVisible('.chronicle-fold :text("¡Victoria en Los 100 minutos! MVP: Ana")'), 'la victoria sale en la crónica con su MVP');
 check(await page.isVisible('.challenge.st-won .ch-mvp:has-text("Ana")'), 'el encargo ganado muestra a Ana como MVP');
 await page.click('.challenge.st-won button:has-text("Cobrar +40 XP")');
 await page.waitForTimeout(400);
-check(await page.isVisible('.challenge.st-won :text("Recompensa cobrada")'), 'cobra la recompensa una vez');
+await page.click('.fold-btn:has-text("Encargos pasados")');
+check(await page.isVisible('.challenge.st-won :text("Recompensa cobrada")'), 'cobra la recompensa una vez (y pasa a «Encargos pasados»)');
 const saved = JSON.parse(await page.evaluate(() => localStorage.getItem('excelsior:v1')));
 check(saved.guildClaims?.includes(ch.id) && saved.xp.some((x) => x.source === 'guild' && x.amount === 40), '+40 XP de gremio en su partida');
 check(await page.isVisible('.guild-card :text("50 XP de gremio")'), 'el gremio gana 50 XP de gremio');
@@ -272,13 +275,13 @@ await page.click('section:has(#gm-h) li:has-text("Ana") .cheer-btn');
 await page.waitForTimeout(400);
 check(db.guild_events.some((e) => e.kind === 'cheer' && e.actor === ME && e.target === ANA), 'dar ánimos a Ana llega al servidor');
 check(await page.isVisible('section:has(#gm-h) li:has-text("Ana") .cheer-btn:disabled:has-text("Animado")'), 'el botón queda como «Animado» hasta mañana');
-check(await page.isVisible('.chronicle :text("Animaste a Ana")'), 'el ánimo sale en la crónica');
+check(await page.isVisible('.chronicle-fold :text("Animaste a Ana")'), 'el ánimo sale en la crónica');
 
 // Inventario: el estandarte del encargo (sin MVP: lo fue Ana).
 await page.click('.nav-item:has-text("Personaje")');
 await page.click('.inventory button:has-text("Trofeos")');
 check(await page.isVisible('.inventory .trophy.k-guild:has-text("Los 100 minutos")') && !(await page.isVisible('.inventory .trophy.k-mvp')), 'el inventario guarda el estandarte del encargo');
-await page.click('.nav-item:has-text("Gremios")');
+await page.click('.nav-item:has-text("Social")');
 await page.waitForSelector('.guild-card', { timeout: 5000 });
 await page.screenshot({ path: 'e2e/17-guild.png', fullPage: true });
 
@@ -302,7 +305,7 @@ check(db.guild_members.find((m) => m.user_id === ANA)?.role === 'member', 'Ana d
 db.guild_members.push({ user_id: ME, guild_id: mine.id, joined_at: iso(Date.now()), role: 'member' });
 await openGuilds(page);
 check(await page.isVisible('.rank-note:has-text("Solo el líder y los colíderes aceptan encargos")'), 'miembro: ve el tablón pero no puede aceptar encargos');
-check(await page.locator('.pick-card button').count() === 0, 'miembro: sin botones de aceptar');
+check(await page.locator('.pick-row button').count() === 0, 'miembro: sin botones de aceptar');
 check(await page.isVisible('text=Solo el líder y los colíderes pueden invitar'), 'miembro: no puede invitar');
 check(await page.locator('section:has(#gm-h) button:has-text("Expulsar")').count() === 0, 'miembro: no puede expulsar');
 db.guild_members = db.guild_members.filter((m) => m.user_id !== ME);
