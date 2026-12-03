@@ -42,7 +42,7 @@ const db = {
   study_subjects: [{ id: 's1', user_id: ME, name: 'Matemáticas', color: '#a855f7', position: 0, level: 'equilibrado' }],
   study_topics: [{ id: 't1', subject_id: 's1', title: 'Derivadas', position: 0, exam_date: null }],
   study_cards: [card('c1', 't1', '¿Derivada de $x^2$?', '$2x$'), card('c2', 't1', '¿Derivada de $\\sin x$?', '$\\cos x$'), card('c3', 't1', 'Regla de la cadena', "$(f\\circ g)' = f'(g)\\,g'$", 0)],
-  study_reviews: [], study_exam_dates: [], study_settings: [], study_pages: PAGES, study_exams: [], nights: [], settings: [],
+  study_reviews: [], study_exam_dates: [], study_settings: [], study_pages: PAGES, study_exams: [], study_exercises: [], nights: [], settings: [],
 };
 
 function filter(rows, params) {
@@ -267,6 +267,13 @@ await page.waitForTimeout(300);
 check(await page.isVisible('text=Paso 4/4') && await shapes() === 7, 'los pasos se acumulan (dos arcos y la mediatriz)');
 check(await page.locator('.geo-board.claro svg text:has-text("Mediatriz")').count() === 1, 'con su nombre');
 check(await page.locator('.geo-board:not(.claro) svg').count() === 1, 'gráfica de funciones con ejes');
+const ptBox = await page.locator('.geo-board.claro svg ellipse:visible').first().boundingBox();
+await page.mouse.move(ptBox.x + ptBox.width / 2, ptBox.y + ptBox.height / 2);
+await page.mouse.down();
+await page.mouse.move(ptBox.x + 80, ptBox.y + 60, { steps: 5 });
+await page.mouse.up();
+const ptAfter = await page.locator('.geo-board.claro svg ellipse:visible').first().boundingBox();
+check(Math.abs(ptAfter.x - ptBox.x) < 1 && Math.abs(ptAfter.y - ptBox.y) < 1, 'los puntos no se mueven al arrastrar (la figura coincide con los datos)');
 await page.locator('.geo-figure').first().screenshot({ path: `${out}/apuntes-10-pasos.png` });
 await page.locator('.geo-figure').nth(1).screenshot({ path: `${out}/apuntes-10b-funciones.png` });
 await openSheet(page, 'p6');
@@ -342,6 +349,64 @@ check(true, 'y se ve en la vista previa');
 await page.click('button:has-text("Guardar")');
 await page.waitForTimeout(300);
 
+// ---------- Ejercicios ----------
+await page.evaluate(() => { location.hash = '#academy/a/s1/t/t1'; });
+await page.waitForSelector('.mode-tabs');
+await page.click('.mode-tabs button:has-text("Ejercicios")');
+await page.waitForSelector('text=Sin ejercicios todavía');
+check(true, 'pestaña «Ejercicios» junto a Tarjetas');
+await page.click('button:has-text("Importar")');
+await page.setInputFiles('.modal input[type=file]', [{ name: 'ejercicios-derivadas.md', mimeType: 'text/markdown', buffer: readFileSync('e2e/hojas/ejercicios-derivadas.md') }]);
+await page.waitForSelector('.ex-row');
+check(await page.isVisible('.ex-row:has-text("Ejercicios · Derivadas")') && await page.isVisible('.ex-row:has-text("4 preguntas")'), 'importar un .md crea la hoja de ejercicios con sus 4 preguntas');
+await page.click('.ex-row a');
+await page.waitForSelector('.ex-q');
+check(await page.locator('.ex-q').count() === 4, 'cuatro preguntas');
+check(await page.locator('text=Soluciones').count() === 0 && await page.locator('textarea').count() === 0 && await page.locator('text=/\\d+:\\d\\d/').count() === 0, 'sin reloj, sin panel de respuestas y sin la sección de soluciones');
+await page.click('.ex-q[data-key="1"] .ex-mark.ok');
+await page.click('.ex-q[data-key="2"] .ex-mark.fail');
+await page.click('.ex-q[data-key="3"] .ex-mark.ok');
+await page.waitForTimeout(200);
+const exRow = () => db.study_exercises[0];
+check(JSON.stringify(exRow().marks) === JSON.stringify({ 1: 'ok', 2: 'fail', 3: 'ok' }), 'las marcas se guardan en la nube');
+check((await page.locator('.ex-bar .ex-score').innerText()).replace(/\s+/g, ' ').includes('2 1 1 sin hacer'), 'resumen: 2 bien, 1 mal, 1 sin hacer');
+await page.click('.ex-q[data-key="2"] .ex-sol-btn');
+check(await page.isVisible('.ex-q[data-key="2"] .ex-sol .katex'), '«Ver solución» enseña la suya');
+await page.click('.ex-bar .toggle');
+check(await page.locator('.ex-q').count() === 1, '«Solo los fallados» deja solo la 2');
+await page.click('.ex-bar .toggle');
+await page.screenshot({ path: `${out}/apuntes-15-ejercicios.png`, fullPage: true });
+// Pizarra para escribir
+await page.click('.ex-bar button:has-text("Pizarra")');
+await page.waitForSelector('.write-board canvas');
+const cv = await page.locator('.write-board canvas').boundingBox();
+check(cv.width > 300 && cv.x > 600, 'la pizarra sale al lado de los ejercicios');
+await page.mouse.move(cv.x + 60, cv.y + 80);
+await page.mouse.down();
+for (let i = 1; i <= 12; i++) await page.mouse.move(cv.x + 60 + i * 15, cv.y + 80 + Math.sin(i / 2) * 30);
+await page.mouse.up();
+await page.mouse.move(cv.x + 70, cv.y + 160); await page.mouse.down(); await page.mouse.move(cv.x + 220, cv.y + 170, { steps: 8 }); await page.mouse.up();
+const inked = () => page.locator('.write-board canvas').evaluate((c) => { const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 3; i < d.length; i += 4) if (d[i]) n++; return n; });
+check(await inked() > 200, 'se puede escribir con el ratón o el dedo');
+await page.waitForTimeout(500);
+const savedBoard = await page.evaluate((k) => JSON.parse(localStorage.getItem(k)), `excelsior:pizarra:${exRow().id}`);
+check(savedBoard?.pages?.[0]?.length === 2, 'lo escrito se guarda en este dispositivo (2 trazos)');
+await page.screenshot({ path: `${out}/apuntes-16-pizarra-escribir.png` });
+await page.click('.write-board button[aria-label="Deshacer"]');
+await page.waitForTimeout(500);
+check((await page.evaluate((k) => JSON.parse(localStorage.getItem(k)), `excelsior:pizarra:${exRow().id}`)).pages[0].length === 1, 'deshacer quita el último trazo');
+await page.click('.write-board button:has-text("Goma")');
+await page.mouse.move(cv.x + 60 + 6 * 15, cv.y + 80 + Math.sin(3) * 30); await page.mouse.down(); await page.mouse.up();
+await page.waitForTimeout(500);
+check(await inked() === 0, 'la goma borra el trazo que toca');
+await page.click('.write-board button[aria-label="Cerrar pizarra"]');
+// Otra vuelta
+await page.click('.ex-bar button:has-text("Otra vuelta")');
+await page.click('.modal button:has-text("Otra vuelta"), .dialog button:has-text("Otra vuelta")');
+await page.waitForTimeout(200);
+check(Object.keys(exRow().marks).length === 0 && exRow().attempts.length === 1 && exRow().attempts[0].ok === 2, '«Otra vuelta» guarda la vuelta (2 de 4) y deja las marcas en blanco');
+check(await page.isVisible('text=Vueltas anteriores (1)'), 'con su historial');
+
 // ---------- Móvil (390 px) ----------
 const m = await login({ width: 390, height: 844 });
 await openSheet(m, 'p1');
@@ -373,6 +438,18 @@ await m.click('.zoom-close');
 await openSheet(m, anat.id);
 check(await m.evaluate(() => document.documentElement.scrollWidth - innerWidth) <= 1, 'la hoja con dibujo e imagen cabe en 390 px');
 await m.screenshot({ path: `${out}/apuntes-14-movil-dibujo.png`, fullPage: true });
+// Ejercicios y pizarra en el móvil
+await m.evaluate(() => { location.hash = '#academy/a/s1/t/t1'; });
+await m.waitForSelector('.mode-tabs');
+await m.click('.mode-tabs button:has-text("Ejercicios")');
+await m.click('.ex-row a');
+await m.waitForSelector('.ex-q');
+check(await m.evaluate(() => document.documentElement.scrollWidth - innerWidth) <= 1, 'ejercicios caben en 390 px');
+await m.screenshot({ path: `${out}/apuntes-17-movil-ejercicios.png`, fullPage: true });
+await m.click('.ex-bar button:has-text("Pizarra")');
+const mcv = await m.locator('.write-board canvas').boundingBox();
+check(mcv.width >= 380 && mcv.height > 600, `en el móvil la pizarra ocupa la pantalla (${Math.round(mcv.width)}×${Math.round(mcv.height)})`);
+await m.screenshot({ path: `${out}/apuntes-18-movil-pizarra.png` });
 
 check(errors.length === 0, `sin errores en la consola${errors.length ? ': ' + errors.join(' | ') : ''}`);
 await browser.close();

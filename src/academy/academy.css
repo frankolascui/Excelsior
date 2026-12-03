@@ -852,3 +852,60 @@
 .acad .sketch-board text.halo, .acad-zoom .sketch-board text.halo { paint-order: stroke; stroke: var(--sk-bg); stroke-width: 6px; stroke-linejoin: round; }
 .acad-zoom .sketch-board { width: min(94vw, 1200px); max-height: 86vh; }
 .acad-zoom .sketch-board svg { max-height: calc(86vh - 20px); }
+
+/* ---------- Ejercicios (pestaña junto a Tarjetas) ---------- */
+.acad .ex-score { display: inline-flex; gap: 10px; align-items: center; font-variant-numeric: tabular-nums; }
+.acad .ex-score .ex-ok { color: #22c55e; display: inline-flex; align-items: center; gap: 3px; }
+.acad .ex-score .ex-fail { color: #ef4444; display: inline-flex; align-items: center; gap: 3px; }
+.acad .ex-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.acad .ex-head h3 { margin: 0; }
+.acad .ex-bar { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; padding: 8px 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); position: sticky; top: 0; z-index: 2; }
+.acad .ex-bar-actions { display: inline-flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.acad .ghost.on { border-color: var(--spine); color: var(--fg); }
+.acad .ex-list { display: grid; gap: 10px; }
+.acad .ex-q { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 12px; align-items: start; padding: 12px 14px; border: 1px solid var(--line); border-left: 4px solid var(--line); border-radius: 12px; background: var(--surface); }
+.acad .ex-q.is-ok { border-left-color: #22c55e; }
+.acad .ex-q.is-fail { border-left-color: #ef4444; }
+.acad .ex-n { min-width: 28px; height: 28px; padding: 0 6px; border-radius: 999px; display: grid; place-items: center; font-weight: 700; font-size: 13px; background: color-mix(in srgb, var(--spine) 25%, transparent); }
+.acad .ex-body { min-width: 0; }
+.acad .ex-body .md > :first-child { margin-top: 0; }
+.acad .ex-body .md > :last-child { margin-bottom: 0; }
+.acad .ex-sol { margin-top: 8px; padding: 8px 12px; border-radius: 10px; border: 1px dashed var(--line); }
+.acad .ex-sol-btn { margin-top: 6px; }
+.acad .ex-marks { display: flex; flex-direction: column; gap: 6px; }
+.acad .ex-mark { display: inline-flex; align-items: center; gap: 5px; padding: 5px 10px; border-radius: 999px; border: 1px solid var(--line); background: transparent; color: var(--muted, inherit); cursor: pointer; font: inherit; font-size: 13px; }
+.acad .ex-mark.ok[aria-pressed='true'] { background: #22c55e; border-color: #22c55e; color: #06210f; }
+.acad .ex-mark.fail[aria-pressed='true'] { background: #ef4444; border-color: #ef4444; color: #fff; }
+.acad .ex-mark.ok:hover { border-color: #22c55e; }
+.acad .ex-mark.fail:hover { border-color: #ef4444; }
+.acad .ex-history ul { list-style: none; padding: 0; margin: 6px 0 0; display: grid; gap: 4px; font-size: 14px; }
+.acad .ex-text { width: 100%; font-family: 'IBM Plex Mono', monospace; font-size: 13px; }
+@media (max-width: 560px) {
+  .acad .ex-q { grid-template-columns: auto minmax(0, 1fr); }
+  .acad .ex-marks { grid-column: 1 / -1; flex-direction: row; justify-content: flex-end; }
+}
+
+/* Pizarra para escribir: al lado de los ejercicios en pantallas anchas; a pantalla completa en el móvil. */
+.acad .ex-layout.with-board { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 14px; align-items: start; }
+.acad .write-board {
+  --wb-bg: #1b2420; position: sticky; top: 8px; height: calc(100vh - 120px); min-height: 360px;
+  display: flex; flex-direction: column; border-radius: 14px; border: 1px solid var(--line); background: var(--wb-bg); overflow: hidden;
+}
+.acad .write-board.claro { --wb-bg: #fdfcf7; border-color: #d8d8e0; }
+.acad .wb-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 6px 8px; background: var(--surface); border-bottom: 1px solid var(--line); }
+.acad .wb-group { display: inline-flex; gap: 4px; }
+.acad .wb-ink { width: 24px; height: 24px; border-radius: 50%; border: 2px solid var(--line); background: var(--ink); cursor: pointer; padding: 0; }
+.acad .wb-ink[aria-checked='true'] { outline: 2px solid var(--spine); outline-offset: 2px; }
+.acad .wb-width { width: 28px; height: 28px; border-radius: 8px; border: 1px solid var(--line); background: transparent; display: grid; place-items: center; cursor: pointer; padding: 0; }
+.acad .wb-width span { display: block; border-radius: 50%; background: var(--fg); }
+.acad .wb-width[aria-checked='true'] { border-color: var(--spine); }
+.acad .wb-pages { display: inline-flex; align-items: center; gap: 4px; }
+.acad .wb-close { margin-left: auto; }
+.acad .wb-paper { flex: 1; position: relative; min-height: 0; }
+.acad .wb-paper canvas { position: absolute; inset: 0; touch-action: none; cursor: crosshair; display: block; }
+.acad .wb-paper canvas.erasing { cursor: cell; }
+.acad .wb-note { margin: 0; padding: 4px 10px; }
+@media (max-width: 999px) {
+  .acad .ex-layout.with-board { display: block; }
+  .acad .write-board { position: fixed; inset: 0; z-index: 60; height: auto; border-radius: 0; border: 0; }
+}

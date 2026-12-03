@@ -12,6 +12,7 @@ import { sfx } from '../sfx';
 import { askConfirm, askText } from './Dialog';
 import { CardsPanel } from './CardsPanel';
 import { ExamsPanel } from './Exams';
+import { ExercisesPanel } from './Exercises';
 import { ExamDatesPanel } from './ExamDates';
 import { Icon } from './Icon';
 import { DropZone, Menu, Modal } from './Kit';
@@ -162,8 +163,11 @@ interface PanelProps {
 function TopicPanel({ subjectId, topic, access, onMove, onRename, onDelete, onTopicsChanged }: PanelProps) {
   const [pages, setPages] = useState<PageSummary[] | null>(null);
   // Pestaña elegida (hojas o tarjetas); se recuerda en este navegador.
-  const [mode, setMode] = useState<'hojas' | 'tarjetas'>(() => { try { return sessionStorage.getItem('modo') === 'tarjetas' ? 'tarjetas' : 'hojas'; } catch { return 'hojas'; } });
-  const pick = (m: 'hojas' | 'tarjetas') => { setMode(m); sfx.page(); try { sessionStorage.setItem('modo', m); } catch { /* sin almacenamiento */ } };
+  type Mode = 'hojas' | 'tarjetas' | 'ejercicios';
+  const [saved, setMode] = useState<Mode>(() => { try { const v = sessionStorage.getItem('modo'); return v === 'tarjetas' || v === 'ejercicios' ? v : 'hojas'; } catch { return 'hojas'; } });
+  // Los ejercicios son solo tuyos: en asignaturas compartidas por un grupo no salen.
+  const mode: Mode = saved === 'ejercicios' && access !== 'owner' ? 'hojas' : saved;
+  const pick = (m: Mode) => { setMode(m); sfx.page(); try { sessionStorage.setItem('modo', m); } catch { /* sin almacenamiento */ } };
   const [error, setError] = useState<string | null>(null);
   const [importing, setImporting] = useState(false);
   const reload = () => listPages(topic.id).then(setPages).catch((e) => setError(e.message));
@@ -250,9 +254,12 @@ function TopicPanel({ subjectId, topic, access, onMove, onRename, onDelete, onTo
       <div className="mode-tabs" role="tablist">
         <button role="tab" aria-selected={mode === 'hojas'} onClick={() => pick('hojas')}><Icon name="page" size={16} /> Hojas{pages ? ` (${pages.length})` : ''}</button>
         <button role="tab" aria-selected={mode === 'tarjetas'} onClick={() => pick('tarjetas')}><Icon name="cards" size={16} /> Tarjetas</button>
+        {access === 'owner' && <button role="tab" aria-selected={mode === 'ejercicios'} onClick={() => pick('ejercicios')}><Icon name="pen" size={16} /> Ejercicios</button>}
       </div>
 
-      {mode === 'tarjetas' ? (
+      {mode === 'ejercicios' ? (
+        <ExercisesPanel topicId={topic.id} />
+      ) : mode === 'tarjetas' ? (
         <CardsPanel subjectId={subjectId} topicId={topic.id} onTopicsChanged={onTopicsChanged} access={access} />
       ) : !pages ? (
         <p className="muted">Cargando hojas…</p>

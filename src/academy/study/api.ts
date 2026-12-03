@@ -9,7 +9,7 @@ import { getUserId } from '../../cloud';
  * Las consultas de «lo mío» (estantería, repaso, estadísticas, pausa) se quedan solo con tus filas.
  */
 const me = () => getUserId() ?? '00000000-0000-0000-0000-000000000000';
-import type { CardRow, Exam, ExamDate, Page, Subject, Topic } from './types';
+import type { CardRow, Exam, ExamDate, ExerciseSheet, Page, Subject, Topic } from './types';
 
 function check<T>(res: { data: T | null; error: { message: string } | null }): T {
   if (res.error) throw new Error(res.error.message);
@@ -396,4 +396,19 @@ export async function shiftDueForPause(fromIso: string, days: number, onProgress
     onProgress?.(Math.min(i + 500, rows.length), rows.length);
   }
   return rows.length;
+}
+
+// ---------- Ejercicios (supabase/10-ejercicios.sql) ----------
+
+export async function listExercises(topicId: string): Promise<ExerciseSheet[]> {
+  return check(await sb().from('study_exercises').select('*').eq('topic_id', topicId).eq('user_id', me()).order('position').order('created_at'));
+}
+export async function createExercise(e: Pick<ExerciseSheet, 'topic_id' | 'title' | 'content' | 'position'>): Promise<ExerciseSheet> {
+  return check(await sb().from('study_exercises').insert(e).select('*').single());
+}
+export async function updateExercise(id: string, patch: Partial<Pick<ExerciseSheet, 'title' | 'content' | 'marks' | 'attempts' | 'position'>>) {
+  check(await sb().from('study_exercises').update({ ...patch, updated_at: new Date().toISOString() }).eq('id', id));
+}
+export async function deleteExercise(id: string) {
+  check(await sb().from('study_exercises').delete().eq('id', id));
 }

@@ -50,7 +50,7 @@ function make(board: Any, k: GeoCommand, a: Any[], c: ReturnType<typeof colorsOf
   const point = { ...base, strokeColor: k.color ?? c.accent, fillColor: k.color ?? c.accent, size: 3, strokeWidth: 1, label: { ...base.label, offset: [6, 8] } };
   const hide = { visible: false, withLabel: false, fixed: true };
   switch (k.fn) {
-    case 'punto': return board.create('point', a, { ...point, fixed: false, highlight: true });
+    case 'punto': return board.create('point', a, point);
     case 'segmento': return board.create('segment', a, base);
     case 'recta': return board.create('line', a, base);
     case 'semirrecta': return board.create('line', a, { ...base, straightFirst: false });
@@ -157,7 +157,7 @@ function GeoBoard({ g, step, big }: { g: Geometry; step: number; big?: boolean }
 
 /**
  * Un bloque ```geometria: la figura la dibuja la app con JSXGraph a partir de las órdenes
- * (study/geometry.ts). Con «---» hay pasos ◀ ▶; los puntos libres se pueden arrastrar.
+ * (study/geometry.ts). Con «---» hay pasos ◀ ▶. Todo queda fijo: la figura siempre coincide con los datos de la hoja.
  * Si una orden está mal, se ve el texto y qué línea falla.
  */
 export function GeometryFigure({ code }: { code: string }) {
