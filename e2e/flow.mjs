@@ -520,7 +520,7 @@ await page.keyboard.press('Escape');
 await page.click('.cal-views [role=radio]:has-text("Mes")');
 
 // 7c. Modo admin: con contraseña, partida de pruebas con todo desbloqueado, sin tocar la real
-const realLevel = (await page.textContent('.nav-level')).match(/Nv \d+/)[0];
+const realLevel = (await page.textContent('.nav-me-sub')).match(/Nv \d+/)[0];
 await page.click('button[aria-label="Ajustes"]');
 await page.click('button:has-text("Avanzado")');
 await page.fill('#admin-pw', 'no-es-la-buena');
@@ -602,7 +602,7 @@ check(await seen('.goal:has-text("Ahorrar") >> text=400 / 1500'), 'la revisión 
 await page.click('button[aria-label="Ajustes"]');
 await page.click('.admin-panel button:has-text("Salir del modo admin")');
 await page.waitForSelector('.nav');
-check(!(await page.$('.admin-bar')) && (await page.textContent('.nav-level')).includes(realLevel), `al salir vuelve la partida real intacta (${realLevel})`);
+check(!(await page.$('.admin-bar')) && (await page.textContent('.nav-me-sub')).includes(realLevel), `al salir vuelve la partida real intacta (${realLevel})`);
 
 // 7f. Tu vida real: hábitos semanales, Deep Work por tipo, estado del día y eventos
 // Una partida antigua con medidas (peso, dinero) y horas de sueño sigue cargando; esas secciones ya no salen.

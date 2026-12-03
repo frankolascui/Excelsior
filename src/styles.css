@@ -1950,3 +1950,58 @@ svg .node-icon { color: var(--fg); }
 
 /* Anillo de Deep Work: lo mueve RingFill fotograma a fotograma; sin transición (la transición daba tirones y vueltas atrás) */
 .ring .ring-fill { transition: none; will-change: stroke-dashoffset; }
+
+/* ---------- Barra lateral al estilo de Claude (escritorio) ----------
+   Abierta: nombre arriba con el botón de panel a la derecha; filas sobrias; abajo tu personaje.
+   Cerrada: una franja de iconos, con el botón de panel arriba y tu inicial abajo. */
+@media (min-width: 761px) {
+  .nav { width: 228px; gap: 2px; padding: calc(12px + env(safe-area-inset-top, 0px)) 10px 12px; background: color-mix(in srgb, var(--surface) 92%, #000); }
+  .main { margin-left: 228px; }
+  .nav-top { height: 40px; padding: 0 2px 0 10px; margin-bottom: 10px; }
+  .nav-brand { font-size: 21px; padding: 0; }
+  .nav-fold { width: 34px; height: 34px; border-radius: 9px; }
+  .nav-fold .ico { font-size: 18px; }
+  .nav-item { padding: 8px 10px; gap: 11px; border-radius: 9px; font-size: 14.5px; }
+  .nav-item:hover { background: color-mix(in srgb, var(--fg) 6%, transparent); }
+  .nav-item.on { background: color-mix(in srgb, var(--fg) 9%, transparent); color: var(--fg); }
+  .nav-glyph { width: 18px; font-size: 17px; display: inline-grid; place-items: center; flex: none; }
+  .nav-label { white-space: nowrap; overflow: hidden; transition: opacity 0.15s ease; }
+  .nav-foot { gap: 4px; padding: 8px 0 0; }
+  .nav-me {
+    display: flex; align-items: center; gap: 10px; width: 100%; padding: 7px 8px; border-radius: 10px; border: 0;
+    background: none; color: var(--fg); text-align: left; cursor: pointer; min-width: 0;
+  }
+  .nav-me:hover, .nav-me.on { background: color-mix(in srgb, var(--fg) 7%, transparent); }
+  .nav-me-ava {
+    flex: none; width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center;
+    font: 700 14px/1 var(--display); color: var(--on-accent, #fff); background: var(--grad);
+  }
+  .nav-me-txt { display: flex; flex-direction: column; min-width: 0; line-height: 1.25; }
+  .nav-me-name { font-size: 14px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .nav-me-sub { font-size: 11.5px; color: var(--muted); white-space: nowrap; }
+  .nav-version.version-btn { border-color: transparent; background: none; padding: 4px 8px; }
+
+  .app.nav-folded .nav { width: 60px; padding-left: 8px; padding-right: 8px; }
+  .app.nav-folded .main { margin-left: 60px; }
+  .app.nav-folded .nav-top { flex-direction: row; justify-content: center; padding: 0; }
+  .app.nav-folded .nav-brand-name { display: none; }
+  /* Cerrada, como Claude: se ve el logo y, al pasar el ratón, el botón de abrir */
+  .app.nav-folded .nav-top { position: relative; }
+  .app.nav-folded .nav-fold { position: absolute; inset: 3px auto auto 50%; transform: translateX(-50%); opacity: 0; }
+  .app.nav-folded .nav-top:hover .nav-fold, .app.nav-folded .nav-fold:focus-visible { opacity: 1; }
+  .app.nav-folded .nav-top:hover .nav-logo, .app.nav-folded .nav-top:has(.nav-fold:focus-visible) .nav-logo { opacity: 0; }
+  .app.nav-folded .nav-item { justify-content: center; padding: 9px 0; }
+  .app.nav-folded .nav-me { justify-content: center; padding: 6px 0; }
+  .app.nav-folded .nav-me-txt { display: none; }
+  .app.nav-folded .nav-version .ver-tag { font-size: 9.5px; }
+}
+
+/* «Mapa del reino» pegado: solo el botón, sin franja que tape */
+.kingdom-back { background: none; backdrop-filter: none; -webkit-backdrop-filter: none; padding: 0; margin-left: 0; margin-right: 0; border-radius: 0; }
+.kingdom-back.stuck { pointer-events: none; }
+.kingdom-back.stuck > :not(:first-child) { visibility: hidden; }
+.kingdom-back.stuck > :first-child { pointer-events: auto; background: var(--surface); box-shadow: 0 6px 22px rgba(0, 0, 0, 0.5); }
+
+/* Logo de Excelsior junto al nombre */
+.nav-brand { display: flex; align-items: center; gap: 9px; }
+.nav-logo { width: 26px; height: 26px; border-radius: 7px; flex: none; display: block; }

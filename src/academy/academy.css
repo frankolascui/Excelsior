@@ -902,3 +902,16 @@
   /* en el móvil solo cabe el botón y el último paso de la ruta */
   .acad .crumbs:has(> .back-btn) > :not(.back-btn):not(:last-child) { display: none; }
 }
+
+/* Corrección (3 dic): pegada arriba solo se ve «Volver»; la ruta «Estantería › …» se vuelve invisible y deja pasar los clics */
+.acad .crumbs:has(> .back-btn) {
+  padding: 0; border-radius: 0; background: none; box-shadow: none; backdrop-filter: none; -webkit-backdrop-filter: none;
+  width: auto; overflow: visible; flex-wrap: nowrap;
+}
+.acad .review .crumbs:has(> .back-btn) { padding: 0; }
+.acad .crumbs.stuck { pointer-events: none; }
+.acad .crumbs.stuck > :not(.back-btn) { visibility: hidden; }
+.acad .crumbs.stuck > .back-btn {
+  pointer-events: auto; background: color-mix(in srgb, #15151f 96%, transparent);
+  box-shadow: 0 6px 22px rgba(0, 0, 0, 0.5), 0 0 0 1px color-mix(in srgb, var(--spine, var(--c2)) 40%, transparent);
+}

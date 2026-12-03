@@ -195,6 +195,12 @@ for (const [name, vp] of [['pc', { width: 1280, height: 800 }], ['movil', { widt
   await page.waitForTimeout(200);
   const back = await page.locator('.back-btn').first().boundingBox();
   check(back && back.y >= 0 && back.y < 40, `${name}: «Volver al tema» sigue arriba al bajar (y=${back && Math.round(back.y)})`);
+  check(await page.isVisible('.crumbs.stuck') && !(await page.isVisible('.crumbs.stuck a:not(.back-btn)')), `${name}: al bajar solo se ve «Volver»; la ruta no tapa`);
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await page.waitForTimeout(150);
+  check(!(await page.isVisible('.crumbs.stuck')) && await page.isVisible('.crumbs a:not(.back-btn) >> nth=-1'), `${name}: arriba del todo vuelve la ruta`);
+  await page.evaluate(() => window.scrollTo(0, 1500));
+  await page.waitForTimeout(150);
   await shot(page, `${name}-volver`);
   // Social: gremio y amigos juntos
   await page.evaluate(() => { location.hash = '#amigos'; });
@@ -206,9 +212,15 @@ for (const [name, vp] of [['pc', { width: 1280, height: 800 }], ['movil', { widt
     await page.click('.nav-fold');
     await page.waitForTimeout(300);
     const w = (await page.locator('.nav').boundingBox()).width;
-    check(w < 80, `la barra lateral se pliega (ancho ${Math.round(w)})`);
+    check(w <= 64, `la barra lateral se pliega (ancho ${Math.round(w)})`);
     check(!(await page.isVisible('.nav-item .nav-label')), 'plegada, solo iconos');
     await shot(page, 'pc-plegada');
+    await page.keyboard.press('Control+b');
+    await page.waitForTimeout(300);
+    check((await page.locator('.nav').boundingBox()).width > 200, 'Ctrl+B la vuelve a abrir');
+    await shot(page, 'pc-abierta');
+    await page.keyboard.press('Control+b');
+    await page.waitForTimeout(300);
     await page.reload(); await page.waitForSelector('.nav');
     check((await page.locator('.nav').boundingBox()).width < 80, 'se recuerda plegada al recargar');
   }

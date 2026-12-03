@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import logoUrl from './assets/logo.png';
 import { SureHost } from './confirm';
 import { HealthHandoff, hasHealthHandoff } from './health-handoff';
 import { APP_VERSION, APP_VERSION_LABEL } from './version';
@@ -22,6 +23,7 @@ import { useAcademyExamsSync } from './academy-exams-cloud';
 import { SettingsScreen } from './settings';
 import { Social } from './social-ui';
 import { useSocialAlerts } from './social-alerts';
+import { useStuckBars } from './sticky-back';
 import type { Quest } from './types';
 import { loadTutorial, saveTutorial, Tutorial, TOURS, type TutorialPrefs } from './tutorial';
 import { isUnlocked, unlockedBetween, unlockLevel, UNLOCKS } from './unlocks';
@@ -62,6 +64,7 @@ export default function App() {
   useHealthBridge(game); // Reino de la Salud: noches de la nube → hábito y obras
   useAgendaAlerts(game.state, game.toast);
   useAcademyExamsSync(game); // exámenes de Academy → calendario
+  useStuckBars(); // «Volver» pegado arriba al bajar, sin tapar
   const { state } = game;
   const [tab, setTab] = useState<Tab>(tabFromHash);
   const [handoff, setHandoff] = useState(hasHealthHandoff); // noches del Diario de Sueño por traer
@@ -79,10 +82,23 @@ export default function App() {
   const [sheet, setSheet] = useState<'more' | null>(null);
   const [folded, setFolded] = useState(loadFolded);
   function toggleNav() {
-    const next = !folded;
-    setFolded(next);
-    try { localStorage.setItem(NAV_KEY, next ? '1' : '0'); } catch { /* sin almacenamiento */ }
+    setFolded((f) => {
+      try { localStorage.setItem(NAV_KEY, f ? '0' : '1'); } catch { /* sin almacenamiento */ }
+      return !f;
+    });
   }
+  // Ctrl+B (⌘B en Mac) abre y cierra la barra, salvo escribiendo en un campo.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (!(e.ctrlKey || e.metaKey) || e.key.toLowerCase() !== 'b' || e.altKey || e.shiftKey) return;
+      const el = e.target as HTMLElement | null;
+      if (el && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName))) return;
+      e.preventDefault();
+      toggleNav();
+    };
+    addEventListener('keydown', onKey);
+    return () => removeEventListener('keydown', onKey);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const [review, setReview] = useState(false);
   useEffect(() => onReviewRequest(() => setReview(true)), []);
   const avatar = avatarInfo(state, Date.now());
@@ -220,9 +236,9 @@ export default function App() {
       )}
       <nav className="nav" aria-label="Secciones">
         <div className="nav-top">
-          <div className="nav-brand">{folded ? 'E' : 'Excelsior'}</div>
-          <button className="nav-fold" onClick={toggleNav} aria-label={folded ? 'Desplegar la barra lateral' : 'Plegar la barra lateral'} title={folded ? 'Desplegar' : 'Plegar'} aria-expanded={!folded}>
-            <Icon name={folded ? 'chevron-right' : 'chevron-left'} />
+          <span className="nav-brand"><img className="nav-logo" src={logoUrl} alt="" width={26} height={26} /><span className="nav-brand-name">Excelsior</span></span>
+          <button className="nav-fold" onClick={toggleNav} aria-label={folded ? 'Abrir la barra lateral' : 'Cerrar la barra lateral'} title={`${folded ? 'Abrir' : 'Cerrar'} la barra lateral (Ctrl+B)`} aria-expanded={!folded}>
+            <Icon name="panel-left" />
           </button>
         </div>
         {TABS.map((t) => navButton(t, MOBILE_MAIN.includes(t.id) ? '' : ' mob-hide'))}
@@ -232,7 +248,14 @@ export default function App() {
           {avatar.ready && <span className="nav-new" aria-label="Ritual disponible" />}
         </button>
         <div className="nav-foot">
-          <div className="nav-level mono" title={`Nivel ${level}`}>Nv {level}<span className="nav-coins"> · <CoinBadge amount={coinBalance(state, Date.now())} /></span></div>
+          {/* como la cuenta en la barra de Claude: tu inicial, nombre y nivel; lleva a Personaje */}
+          <button className={`nav-me${tab === 'personaje' ? ' on' : ''}`} onClick={() => go('personaje')} title={folded ? `${state.profile.name} · Nv ${level}` : 'Tu personaje'}>
+            <span className="nav-me-ava" aria-hidden="true">{(state.profile.name.trim()[0] ?? '?').toUpperCase()}</span>
+            <span className="nav-me-txt">
+              <span className="nav-me-name">{state.profile.name}</span>
+              <span className="nav-me-sub mono">Nv {level} · <CoinBadge amount={coinBalance(state, Date.now())} /></span>
+            </span>
+          </button>
           <VersionButton className="nav-version" label={APP_VERSION_LABEL} />
         </div>
       </nav>
