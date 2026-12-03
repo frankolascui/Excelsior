@@ -210,6 +210,9 @@ for (const [name, vp] of [['pc', { width: 1280, height: 800 }], ['movil', { widt
   await shot(page, `${name}-social`);
   if (name === 'pc') {
     await page.click('.nav-fold');
+    await page.waitForTimeout(350);
+    { const r = await page.evaluate(() => document.querySelector('.nav').getBoundingClientRect().right);
+      check(r <= 1, `al cerrarla con el ratón encima se va igualmente (borde ${Math.round(r)})`); }
     await page.waitForTimeout(300);
     const navRight = async () => page.evaluate(() => document.querySelector('.nav').getBoundingClientRect().right);
     await page.mouse.move(900, 400); await page.waitForTimeout(350);
@@ -217,8 +220,14 @@ for (const [name, vp] of [['pc', { width: 1280, height: 800 }], ['movil', { widt
     await page.mouse.move(3, 400); await page.waitForTimeout(350);
     check(await navRight() > 200, 'al llevar el cursor al borde izquierdo asoma');
     await shot(page, 'pc-asoma');
-    await page.mouse.move(900, 400); await page.waitForTimeout(350);
+    await page.mouse.move(120, 300, { steps: 5 }); await page.waitForTimeout(400);
+    check(await navRight() > 200, 'al pasar del borde a la barra sigue abierta');
+    await page.mouse.move(900, 400, { steps: 5 }); await page.waitForTimeout(500);
     check(await navRight() <= 1, 'al quitar el cursor se vuelve a esconder');
+    await page.mouse.move(3, 400); await page.waitForTimeout(350);
+    await page.locator('.nav-fold').click(); await page.waitForTimeout(350);
+    check(!(await page.evaluate(() => document.querySelector('.app').classList.contains('nav-folded'))) && await navRight() > 200, 'el botón de panel la deja fija');
+    await page.keyboard.press('Control+b'); await page.waitForTimeout(350);
     await shot(page, 'pc-plegada');
     await page.keyboard.press('Control+b');
     await page.waitForTimeout(300);
@@ -226,7 +235,7 @@ for (const [name, vp] of [['pc', { width: 1280, height: 800 }], ['movil', { widt
     await shot(page, 'pc-abierta');
     await page.keyboard.press('Control+b');
     await page.waitForTimeout(300);
-    await page.reload(); await page.waitForSelector('.nav');
+    await page.reload(); await page.waitForSelector('.nav', { state: 'attached' });
     await page.mouse.move(900, 400); await page.waitForTimeout(350);
     check((await page.evaluate(() => document.querySelector('.nav').getBoundingClientRect().right)) <= 1, 'se recuerda cerrada al recargar');
   }
