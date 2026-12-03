@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { SureHost } from './confirm';
 import { HealthHandoff, hasHealthHandoff } from './health-handoff';
 import { APP_VERSION, APP_VERSION_LABEL } from './version';
@@ -80,7 +80,14 @@ export default function App() {
   const [ritual, setRitual] = useState(false);
   const [sheet, setSheet] = useState<'more' | null>(null);
   const [folded, setFolded] = useState(loadFolded);
+  // Cerrada, la barra asoma al llevar el cursor al borde izquierdo y se esconde poco después de quitarlo.
+  const [peek, setPeek] = useState(false);
+  const peekTimer = useRef<number>(0);
+  const showPeek = () => { clearTimeout(peekTimer.current); setPeek(true); };
+  const hidePeek = () => { clearTimeout(peekTimer.current); peekTimer.current = window.setTimeout(() => setPeek(false), 220); };
   function toggleNav() {
+    clearTimeout(peekTimer.current);
+    setPeek(false);
     setFolded((f) => {
       try { localStorage.setItem(NAV_KEY, f ? '0' : '1'); } catch { /* sin almacenamiento */ }
       return !f;
@@ -233,8 +240,8 @@ export default function App() {
           <Icon name="wrench" /> Modo admin · partida de pruebas, todo desbloqueado · <span data-testid="admin-account">{!cloud.email ? 'sin cuenta' : isTestEmail(cloud.email) ? `cuenta de pruebas ${cloud.email}: amigos, gremios y Academy se guardan en ella` : 'tu cuenta real en solo lectura (para probar lo online, entra con un email con «+», p. ej. tucorreo+pruebas@gmail.com)'}</span> · <button className="link" onClick={() => setAdmin(false)}>Salir</button>
         </div>
       )}
-      <div className="nav-peek" aria-hidden="true" />
-      <nav className="nav" aria-label="Secciones">
+      {folded && <div className="nav-peek" aria-hidden="true" onMouseEnter={showPeek} onMouseLeave={hidePeek} />}
+      <nav className={`nav${folded && peek ? ' peeking' : ''}`} aria-label="Secciones" onMouseEnter={folded && peek ? showPeek : undefined} onMouseLeave={folded ? hidePeek : undefined}>
         <div className="nav-top">
           <span className="nav-brand">Excelsior</span>
           <button className="nav-fold" onClick={toggleNav} aria-label={folded ? 'Fijar la barra lateral' : 'Cerrar la barra lateral'} title={`${folded ? 'Fijar' : 'Cerrar'} la barra lateral (Ctrl+B)`} aria-expanded={!folded}>
