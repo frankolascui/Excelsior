@@ -83,7 +83,7 @@ export function Binder({ subjectId, topicId, section }: { subjectId: string; top
           <span className="grow">{access === 'editor'
             ? 'Compartida contigo: apuntes y tarjetas. Puedes cambiarlos; para repasarla a tu ritmo, cópiala.'
             : 'Compartida contigo: apuntes y tarjetas para leer. Para repasarlas, cópiala a tu estantería.'}</span>
-          <button className="secondary small" onClick={() => copyToShelf(subject, setError)}><Icon name="copy" size={16} /> Copiar a mi estantería</button>
+          <button className="secondary small" onClick={() => copyToShelf(subject, setError)}><Icon name="copy" size={16} /> Copiar la asignatura a mi estantería</button>
         </div>
       )}
 
@@ -130,6 +130,7 @@ export function Binder({ subjectId, topicId, section }: { subjectId: string; top
               key={current.id}
               subjectId={subjectId}
               topic={current}
+              subject={subject}
               access={access}
               onMove={(dir) => act(() => savePositions('study_topics', swapWithNeighbour(topics, current.id, dir)))}
               onTopicsChanged={reloadTopics}
@@ -159,6 +160,7 @@ export function Binder({ subjectId, topicId, section }: { subjectId: string; top
 interface PanelProps {
   subjectId: string;
   topic: Topic;
+  subject: Subject | null;
   access: Access;
   onMove: (dir: -1 | 1) => void;
   onRename: () => void;
@@ -167,7 +169,7 @@ interface PanelProps {
 }
 
 /** Las hojas de un tema, con las acciones del tema arriba. */
-function TopicPanel({ subjectId, topic, access, onMove, onRename, onDelete, onTopicsChanged }: PanelProps) {
+function TopicPanel({ subjectId, topic, subject, access, onMove, onRename, onDelete, onTopicsChanged }: PanelProps) {
   const [pages, setPages] = useState<PageSummary[] | null>(null);
   // Pestaña elegida (hojas o tarjetas); se recuerda en este navegador.
   const [mode, setMode] = useState<'hojas' | 'tarjetas'>(() => { try { return sessionStorage.getItem('modo') === 'tarjetas' ? 'tarjetas' : 'hojas'; } catch { return 'hojas'; } });
@@ -261,7 +263,7 @@ function TopicPanel({ subjectId, topic, access, onMove, onRename, onDelete, onTo
       </div>
 
       {mode === 'tarjetas' ? (
-        <CardsPanel subjectId={subjectId} topicId={topic.id} onTopicsChanged={onTopicsChanged} access={access} />
+        <CardsPanel subjectId={subjectId} topicId={topic.id} onTopicsChanged={onTopicsChanged} access={access} source={{ subject, topic }} />
       ) : !pages ? (
         <p className="muted">Cargando hojas…</p>
       ) : (
