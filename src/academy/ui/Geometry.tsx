@@ -76,17 +76,17 @@ function measure(board: Any, k: GeoCommand, ob: Any, c: ReturnType<typeof colors
   const name = k.label ?? (/^[A-Za-z]/.test(k.id) && !k.id.startsWith('_') ? k.id : '');
   const unit = () => { const [x0, , x1] = board.getBoundingBox(); return (x1 - x0) / 40; };
   if (k.coords && ob.elementClass === 1) {
-    t(() => ob.X() + unit() * 0.8, () => ob.Y() - unit() * 1.8, () => `(${fmt(ob.X())}, ${fmt(ob.Y())})`, 'left');
+    t(() => ob.X(), () => ob.Y() - 0.55, () => `(${fmt(ob.X())}, ${fmt(ob.Y())})`);
   }
   if (!k.measure) return;
   if (k.fn === 'segmento' || k.fn === 'vector') {
     const [p, q] = [ob.point1, ob.point2];
-    t(() => p.X() + (q.X() - p.X()) * 0.3, () => p.Y() + (q.Y() - p.Y()) * 0.3 + unit() * 0.6, () => `${p.name && q.name ? p.name + q.name : name} = ${fmt(Math.hypot(q.X() - p.X(), q.Y() - p.Y()))}`);
+    t(() => p.X() + (q.X() - p.X()) * 0.3, () => p.Y() + (q.Y() - p.Y()) * 0.3 + 0.3, () => `${p.name && q.name ? p.name + q.name : name} = ${fmt(Math.hypot(q.X() - p.X(), q.Y() - p.Y()))}`);
   } else if (k.fn === 'circulo' || k.fn === 'circunscrita' || k.fn === 'inscrita') {
-    t(() => ob.center.X(), () => ob.center.Y() + ob.Radius() + unit() * 0.4, () => `r = ${fmt(ob.Radius())}`);
+    t(() => ob.center.X(), () => ob.center.Y() + ob.Radius() + 0.15, () => `r = ${fmt(ob.Radius())}`);
   } else if (k.fn === 'angulo') {
     const v = ob.point2 ?? ob.center;
-    t(() => v.X(), () => v.Y() + unit() * 2.5, () => `${fmt((ob.Value() * 180) / Math.PI)}°`);
+    t(() => v.X(), () => v.Y() + 1, () => `${fmt((ob.Value() * 180) / Math.PI)}°`);
   } else if (k.fn === 'poligono') {
     const vs = ob.vertices.slice(0, -1);
     t(() => vs.reduce((s: number, p: Any) => s + p.X(), 0) / vs.length, () => vs.reduce((s: number, p: Any) => s + p.Y(), 0) / vs.length,
@@ -238,22 +238,13 @@ function GeoBoard({ g, step, big, live, version, onView, api }: {
       if (board) JXG.JSXGraph.freeBoard(board);
       node.innerHTML = '';
       const c = colorsOf(node, g.light);
-      const axis = (horizontal: boolean) => ({
-        strokeColor: c.soft, strokeOpacity: 0.8, highlight: false, lastArrow: { size: 6 },
-        ticks: {
-          strokeColor: c.soft, strokeOpacity: 0.6, majorHeight: 8, minorTicks: 0, insertTicks: true, minTicksDistance: 40,
-          label: { strokeColor: c.soft, display: 'internal', fontSize: 12, offset: horizontal ? [-4, -12] : [8, 0], anchorX: horizontal ? 'middle' : 'left', anchorY: 'middle' },
-        },
-      });
       board = JXG.JSXGraph.initBoard(node.id, {
-        boundingbox: view ?? box, keepaspectratio: true, axis: g.axes, showCopyright: false, showNavigation: false,
-        // Mover la vista arrastrando el fondo; acercar con la rueda + Mayús, con dos dedos o con los botones.
+        boundingbox: view ?? box, keepaspectratio: true, axis: g.axes, grid: g.grid, showCopyright: false, showNavigation: false,
+        // Acercar y alejar con los botones − + (o Mayús + rueda, o dos dedos); arrastrando el fondo se mueve la vista.
         pan: { enabled: true, needShift: false, needTwoFingers: true },
         zoom: { enabled: true, wheel: true, needShift: true, pinch: true, min: 0.05, max: 40 },
-        defaultAxes: { x: axis(true), y: axis(false) },
+        defaultAxes: { x: { strokeColor: c.soft, ticks: { strokeColor: c.soft, label: { strokeColor: c.soft, display: 'internal' } } }, y: { strokeColor: c.soft, ticks: { strokeColor: c.soft, label: { strokeColor: c.soft, display: 'internal' } } } },
       });
-      // Cuadrícula de cuadros (iguales en x e y), muy suave, para que no compita con el dibujo.
-      if (g.grid) board.create('grid', [], { forceSquare: 'min', majorStep: 'auto', minorElements: 0, strokeColor: c.soft, strokeOpacity: g.light ? 0.22 : 0.16, strokeWidth: 1, highlight: false });
       try { build(board, g, step, c, { ...live, draggable: true }); } catch (e) { setFailed((e as Error).message); }
       const start = board.getBoundingBox() as Box;
       board.on('boundingbox', () => {
@@ -353,10 +344,10 @@ export function GeometryFigure({ code }: { code: string }) {
         <span className="fig-steps">
           <button type="button" className="ghost small icon-only" aria-label="Alejar" title="Alejar" onClick={() => small()?.zoom(false)}><Icon name="minus" size={14} /></button>
           <button type="button" className="ghost small icon-only" aria-label="Acercar" title="Acercar" onClick={() => small()?.zoom(true)}><Icon name="plus" size={14} /></button>
-          {viewMoved && <button type="button" className="ghost small icon-only" aria-label="Encuadrar" title="Encuadrar" onClick={() => small()?.fit()}><Icon name="target" size={14} /></button>}
-          {dirty && <button type="button" className="ghost small icon-only" aria-label="Restaurar" title="Restaurar los datos de la hoja" onClick={restore}><Icon name="undo" size={14} /></button>}
-          <button type="button" className="ghost small icon-only" aria-label="Ampliar" title="Ampliar" onClick={() => setZoom(true)}><Icon name="eye" size={14} /></button>
+          {viewMoved && <button type="button" className="ghost small" aria-label="Encuadrar" title="Volver a la vista de la hoja" onClick={() => small()?.fit()}><Icon name="target" size={14} /> Encuadrar</button>}
         </span>
+        {dirty && <button type="button" className="ghost small" aria-label="Restaurar" title="Restaurar los datos de la hoja" onClick={restore}><Icon name="undo" size={14} /> Restaurar</button>}
+        <button type="button" className="ghost small" aria-label="Ampliar" onClick={() => setZoom(true)}><Icon name="eye" size={14} /> Ampliar</button>
       </div>
       <Sliders g={g} upto={shown} live={live} onChange={() => { setDirty(true); boards.forEach((b) => b.update()); }} />
       <GeoBoard g={g} step={shown} live={live} version={version} onView={setViewMoved} api={reg('small')} />

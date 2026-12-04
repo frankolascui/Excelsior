@@ -1065,6 +1065,4 @@ html.wb-open .acad .reader { max-width: 860px; }
 .acad .geo-slider-val, .acad-zoom .geo-slider-val { font-variant-numeric: tabular-nums; text-align: right; color: var(--muted, #9a9ab0); }
 .acad-zoom .geo-zoom { display: grid; gap: 10px; width: min(94vw, 1200px); }
 .acad-zoom .geo-zoom .geo-board { width: 100%; max-height: 78vh; }
-.acad .md .geo-board { cursor: grab; }
-.acad .md .geo-board:active { cursor: grabbing; }
 .acad .figure-tools .icon-only { padding-inline: 8px; }
