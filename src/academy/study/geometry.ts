@@ -265,3 +265,78 @@ export function parseGeometry(code: string): Geometry {
   if (!commands.length) throw new GeoError(1, 'el dibujo está vacío');
   return { commands, steps: Math.max(...commands.map((c) => c.step)) + 1, light, axes, grid };
 }
+
+/** Puntos clave de una o varias funciones, como los que marca Desmos: cortes con los ejes, máximos, mínimos y cortes entre curvas. */
+export type KeyKind = 'raiz' | 'corte-y' | 'max' | 'min' | 'interseccion';
+export interface KeyPoint { x: number; y: number; kind: KeyKind }
+export function keyPoints(fns: ((x: number) => number)[], x0: number, x1: number, n = 400): KeyPoint[] {
+  const out: KeyPoint[] = [];
+  const dx = (x1 - x0) / n;
+  const tol = (x1 - x0) * 1e-9;
+  /** Cero de h entre a y b (h(a) y h(b) de signo contrario), por bisección. */
+  const root = (h: (x: number) => number, a: number, b: number) => {
+    let ha = h(a);
+    for (let i = 0; i < 60 && b - a > tol; i++) {
+      const m = (a + b) / 2;
+      const hm = h(m);
+      if (Math.sign(hm) === Math.sign(ha)) { a = m; ha = hm; } else b = m;
+    }
+    return (a + b) / 2;
+  };
+  /** Recorre h buscando cambios de signo; descarta saltos (asíntotas) comprobando que f no se dispara. */
+  const scan = (h: (x: number) => number, f: (x: number) => number, kind: (x: number) => KeyKind | null) => {
+    let xa = x0;
+    let ha = h(xa);
+    for (let i = 1; i <= n; i++) {
+      const xb = x0 + i * dx;
+      const hb = h(xb);
+      if (Number.isFinite(ha) && Number.isFinite(hb) && (ha === 0 || Math.sign(ha) !== Math.sign(hb))) {
+        const x = ha === 0 ? xa : root(h, xa, xb);
+        const y = f(x);
+        const k = kind(x);
+        // En un salto (asíntota) h cambia de signo sin pasar por 0: ahí h(x) no es casi 0 y se descarta.
+        const real = Math.abs(h(x)) < 1e-3 * (1 + Math.abs(ha) + Math.abs(hb));
+        if (k && real && Number.isFinite(y) && !out.some((p) => Math.abs(p.x - x) < dx && Math.abs(p.y - y) < dx)) {
+          out.push({ x: clean(x), y: clean(y), kind: k });
+        }
+      }
+      xa = xb; ha = hb;
+    }
+  };
+  const d = (f: (x: number) => number) => (x: number) => { const h = Math.max(1e-6, Math.abs(dx) * 1e-3); return (f(x + h) - f(x - h)) / (2 * h); };
+  for (const f of fns) {
+    scan(f, f, () => 'raiz');
+    const df = d(f);
+    scan(df, f, (x) => { const s = d(df)(x); return s < 0 ? 'max' : s > 0 ? 'min' : null; });
+    if (x0 <= 0 && x1 >= 0 && Number.isFinite(f(0))) {
+      const y = clean(f(0));
+      if (!out.some((p) => Math.abs(p.x) < dx && Math.abs(p.y - y) < dx)) out.push({ x: 0, y, kind: 'corte-y' });
+    }
+  }
+  for (let i = 0; i < fns.length; i++) for (let j = i + 1; j < fns.length; j++) {
+    const [f, g] = [fns[i], fns[j]];
+    scan((x) => f(x) - g(x), f, () => 'interseccion');
+  }
+  return out;
+}
+/** Quita el ruido de la bisección: 1.9999999 → 2. */
+function clean(v: number) {
+  const r = Math.round(v * 1e6) / 1e6;
+  return Object.is(r, -0) ? 0 : r;
+}
+
+/** La fórmula escrita bonita, como en Desmos: x^2 → x², * → ·, sqrt → √. */
+export function prettyFormula(src: string): string {
+  const sup: Record<string, string> = { 0: '⁰', 1: '¹', 2: '²', 3: '³', 4: '⁴', 5: '⁵', 6: '⁶', 7: '⁷', 8: '⁸', 9: '⁹', '-': '⁻' };
+  return src
+    .replace(/\*\*/g, '^')
+    .replace(/\^\(?(-?\d+)\)?/g, (_m, n: string) => [...n].map((ch) => sup[ch] ?? ch).join(''))
+    .replace(/\s*\*\s*/g, '·')
+    .replace(/\b(sqrt|raiz)\b/g, '√')
+    .replace(/\bpi\b|\bPI\b/g, 'π')
+    .replace(/\s*([+\-])\s*/g, ' $1 ')
+    .replace(/^ - /, '−')
+    .replace(/ - /g, ' − ')
+    .replace(/\(\s*-\s*/g, '(−')
+    .trim();
+}

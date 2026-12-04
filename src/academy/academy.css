@@ -983,14 +983,16 @@ html.wb-open .acad .paper { padding-inline: 22px; }
 
 /* Hojas más anchas, con UN solo margen: texto, dibujos, tablas e imágenes ocupan la misma columna
    (más ancha que antes). Varias imágenes seguidas van en fila. */
-.acad .reader { max-width: 1000px; }
-.acad .paper .md, .acad .paper-head, .acad .paper .toc, .acad .study-modes, .acad .mode-note, .acad .cold { max-width: 880px; }
-/* Con la barra lateral escondida hay mucho más sitio: la hoja crece hasta ~1300 px y el texto rodea los dibujos. */
+
+
+/* Con la barra lateral escondida hay más sitio para las estanterías y listas de Academy. */
 @media (min-width: 1300px) {
   .screen.screen-wide:has(.acad), .screen .acad, .acad .page { max-width: 1360px; }
-  .acad .reader { max-width: none; }
-  .acad .paper .md, .acad .paper-head, .acad .paper .toc, .acad .study-modes, .acad .mode-note, .acad .cold { max-width: none; }
 }
+/* La hoja: una sola columna centrada de unos 75 caracteres por línea; todo (texto, recuadros, dibujos) con el mismo margen. */
+.acad .reader { max-width: 900px; }
+@media (min-width: 1100px) { html:not(.wb-open) .acad .reader { max-width: 1120px; } }
+.acad .paper .md, .acad .paper-head, .acad .paper .toc, .acad .study-modes, .acad .mode-note, .acad .cold { max-width: none; }
 
 .acad .paper .md > p:has(> .md-figure + br + .md-figure, > .md-figure + .md-figure) {
   display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; align-items: start;
@@ -1034,28 +1036,8 @@ html.wb-open .acad .reader { max-width: 860px; }
 .acad .doc-page .doc-body p { margin: 0; }
 .acad .doc-page .doc-body code { background: #eef0f4; padding: 1px 5px; border-radius: 5px; }
 
-/* Dibujos al lado de su párrafo (pantallas anchas, sin pizarra abierta): cada gráfico, pizarra o imagen
-   se pone a la derecha, más pequeño, y el texto lo rodea. Un apartado nuevo (##) empieza debajo. */
+/* Dibujos centrados debajo de su párrafo, a un tamaño moderado (Nicolas, 2026-12-04: nada de huecos a los lados). */
 .acad .paper .md :is(.diagram, .svg-figure, .md-figure) { max-width: 560px; margin-inline: auto; width: 100%; }
-@media (min-width: 1100px) {
-  html:not(.wb-open) .acad .paper .md { display: block; }
-  html:not(.wb-open) .acad .paper .md > * + * { margin-top: 12px; }
-  html:not(.wb-open) .acad .paper .md > :is(figure.diagram, figure.svg-figure),
-  html:not(.wb-open) .acad .paper .md > p:has(> .md-figure) {
-    float: right; clear: right; width: 44%; max-width: 520px; margin: 4px 0 14px 28px;
-  }
-  html:not(.wb-open) .acad .paper .md > p:has(> .md-figure) { display: grid; gap: 10px; grid-template-columns: 1fr; }
-  html:not(.wb-open) .acad .paper .md > p:has(> .md-figure) .md-figure { max-width: none; margin: 0; }
-  html:not(.wb-open) .acad .paper .md > figure.diagram .diagram-svg svg { max-width: 100% !important; }
-  html:not(.wb-open) .acad .paper .md > :is(h1, h2, hr) { clear: both; }
-  html:not(.wb-open) .acad .paper .md > :is(blockquote, .checks, pre, .table-wrap, ul, ol, .check-slot) { display: flow-root; }
-  html:not(.wb-open) .acad .paper .md::after { content: ''; display: block; clear: both; }
-  /* Columna de lectura de ~68 caracteres por línea (lo más cómodo para leer y recordar);
-     los dibujos ocupan el margen derecho que sobra, como en un libro de texto bien maquetado. */
-  html:not(.wb-open) .acad .paper .md > :not(figure, .table-wrap, h1, h2, hr, p:has(> .md-figure)) { max-width: 68ch; }
-  html:not(.wb-open) .acad .paper .md > :is(figure.diagram, figure.svg-figure),
-  html:not(.wb-open) .acad .paper .md > p:has(> .md-figure) { width: clamp(300px, calc(100% - 68ch - 40px), 560px); max-width: none; }
-}
 
 /* Geometría interactiva: deslizadores encima del dibujo (también en el ampliado). */
 .acad .geo-sliders, .acad-zoom .geo-sliders { display: grid; gap: 4px 16px; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); padding: 2px 4px; }
@@ -1066,3 +1048,25 @@ html.wb-open .acad .reader { max-width: 860px; }
 .acad-zoom .geo-zoom { display: grid; gap: 10px; width: min(94vw, 1200px); }
 .acad-zoom .geo-zoom .geo-board { width: 100%; max-height: 78vh; }
 .acad .figure-tools .icon-only { padding-inline: 8px; }
+
+/* Gráficas al estilo Desmos: números de los ejes con halo del color del fondo, lista de funciones. */
+.acad .geo-board .geo-tick, .acad-zoom .geo-board .geo-tick { paint-order: stroke; stroke: var(--surface, #111118); stroke-width: 4px; stroke-linejoin: round; }
+.acad .geo-board.claro .geo-tick, .acad-zoom .geo-board.claro .geo-tick { stroke: #ffffff; }
+.acad .geo-legend { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; }
+.acad .geo-fn { display: inline-flex; align-items: center; gap: 8px; padding: 4px 10px; border-radius: 999px; border: 1px solid var(--line); background: var(--surface); color: var(--fg); font: inherit; font-size: 15px; cursor: pointer; }
+.acad .geo-fn:hover { border-color: color-mix(in srgb, var(--spine) 60%, var(--line)); }
+.acad .geo-fn.off .geo-fn-text { opacity: 0.45; text-decoration: line-through; }
+.acad .geo-fn-dot { width: 12px; height: 12px; border-radius: 50%; border: 2px solid; flex: none; }
+.acad .geo-fn-text { font-family: 'Alegreya Sans', system-ui, sans-serif; font-style: italic; }
+
+/* Apartados con dibujos (study/columns.ts): en pantallas anchas, el texto a la izquierda y sus dibujos al lado,
+   que acompañan al bajar (sticky). En el móvil o con la pizarra abierta, los dibujos van al final del apartado. */
+.acad .md .md-sec, .acad .md .md-sec-text, .acad .md .md-sec-figs { display: grid; gap: 12px; min-width: 0; }
+.acad .md .md-sec-figs { gap: 16px; }
+.acad .md .md-sec-figs :is(.diagram, .svg-figure, .md-figure) { max-width: 100%; }
+@media (min-width: 1100px) {
+  html:not(.wb-open) .acad .md .md-sec { grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 12px 32px; align-items: start; }
+  html:not(.wb-open) .acad .md .md-sec > :is(h1, h2, h3) { grid-column: 1 / -1; }
+  html:not(.wb-open) .acad .md .md-sec-figs { position: sticky; top: 72px; }
+}
+.acad .md .md-sec-figs .diagram-svg svg { max-width: 100% !important; height: auto; }

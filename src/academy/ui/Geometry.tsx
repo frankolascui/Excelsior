@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { compileFormula, parseGeometry, sliderOf, type GeoArg, type GeoCommand, type Geometry } from '../study/geometry';
+import { compileFormula, keyPoints, parseGeometry, prettyFormula, sliderOf, type GeoArg, type GeoCommand, type Geometry } from '../study/geometry';
 import { Icon } from './Icon';
 import { ZoomLayer } from './Zoom';
 
@@ -27,7 +27,9 @@ type Box = [number, number, number, number];
 function colorsOf(el: HTMLElement, light: boolean) {
   const v = getComputedStyle(el).getPropertyValue('--spine').trim();
   const accent = /^#[0-9a-f]{3,8}$/i.test(v) ? v : '#a855f7';
-  return light ? { fg: '#1f2937', accent: '#7c3aed', soft: '#6b7280' } : { fg: '#e6e6ef', accent, soft: '#9a9ab0' };
+  // Colores de las funciones sin color, los de Desmos (algo más vivos sobre fondo oscuro).
+  const pal = light ? ['#c74440', '#2d70b3', '#388c46', '#6042a6', '#fa7e19', '#000000'] : ['#ef6b62', '#5b9bea', '#57b65f', '#a483e8', '#f59a42', '#e6e6ef'];
+  return light ? { fg: '#1f2937', accent: '#7c3aed', soft: '#6b7280', bg: '#ffffff', pal } : { fg: '#e6e6ef', accent, soft: '#9a9ab0', bg: '#111118', pal };
 }
 
 /** Puntos que el alumno ha arrastrado: nombre → [x, y]. Se conservan al cambiar de paso o de tamaño. */
@@ -37,6 +39,8 @@ interface Live {
   moved: Moved;
   /** Valor actual de cada deslizador. */
   vals: Map<string, number>;
+  /** Funciones apagadas desde la leyenda. */
+  off: Set<string>;
   draggable: boolean;
   onMove?: () => void;
 }
@@ -51,9 +55,11 @@ function build(board: Any, g: Geometry, upto: number, c: ReturnType<typeof color
   const sliders = new Set(g.commands.filter((k) => k.fn === 'deslizador').map((k) => k.id));
   const get = (name: string) => live.vals.get(name) ?? NaN;
   const val = (a: GeoArg) => (a.kind === 'ref' ? (sliders.has(a.name) ? () => get(a.name) : o[a.name]) : a.value);
-  for (const cmd of g.commands) {
-    if (cmd.step >= upto) break;
-    if (cmd.fn === 'deslizador') continue; // se mueve con la barra de encima del dibujo
+  let nf = 0;
+  for (const raw of g.commands) {
+    if (raw.step >= upto) break;
+    if (raw.fn === 'deslizador') continue; // se mueve con la barra de encima del dibujo
+    const cmd = raw.fn === 'funcion' ? { ...raw, color: raw.color ?? c.pal[nf++ % c.pal.length], hidden: raw.hidden || live.off.has(raw.id) } : raw;
     let args = cmd.args.map(val);
     const free = (cmd.fn === 'punto' && !cmd.fixed && cmd.args.every((a) => a.kind === 'num')) || (cmd.fn === 'sobre' && !cmd.fixed);
     if (free && live.moved.has(cmd.id)) args = cmd.fn === 'sobre' ? [args[0], ...live.moved.get(cmd.id)!] : live.moved.get(cmd.id)!;
@@ -200,7 +206,7 @@ function boxOf(objs: Any[], g: Geometry): Box {
 }
 
 /** Lo que la figura puede pedirle a su tablero: acercar, alejar, encuadrar y redibujar al mover un deslizador. */
-interface BoardApi { update: () => void; zoom: (inward: boolean) => void; fit: () => void }
+interface BoardApi { update: () => void; zoom: (inward: boolean) => void; fit: () => void; show: (id: string, on: boolean) => void }
 
 /** El tablero: dibuja los pasos que tocan dentro de `el`. */
 function GeoBoard({ g, step, big, live, version, onView, api }: {
@@ -238,22 +244,105 @@ function GeoBoard({ g, step, big, live, version, onView, api }: {
       if (board) JXG.JSXGraph.freeBoard(board);
       node.innerHTML = '';
       const c = colorsOf(node, g.light);
+      // Ejes al estilo Desmos: línea firme sin flechas, números en las marcas grandes con un halo del color del fondo.
+      const axis = (horizontal: boolean) => ({
+        strokeColor: c.fg, strokeOpacity: 0.75, strokeWidth: 1.4, highlight: false, lastArrow: false, firstArrow: false,
+        ticks: {
+          strokeColor: c.fg, strokeOpacity: 0.5, majorHeight: 6, minorTicks: 0, insertTicks: true, minTicksDistance: 36, drawZero: false,
+          label: { strokeColor: c.soft, display: 'internal', fontSize: 12, cssClass: 'geo-tick', highlightCssClass: 'geo-tick',
+            offset: horizontal ? [0, -10] : [-8, 0], anchorX: horizontal ? 'middle' : 'right', anchorY: horizontal ? 'top' : 'middle' },
+        },
+      });
       board = JXG.JSXGraph.initBoard(node.id, {
-        boundingbox: view ?? box, keepaspectratio: true, axis: g.axes, grid: g.grid, showCopyright: false, showNavigation: false,
+        boundingbox: view ?? box, keepaspectratio: true, axis: g.axes, showCopyright: false, showNavigation: false,
         // Acercar y alejar con los botones − + (o Mayús + rueda, o dos dedos); arrastrando el fondo se mueve la vista.
         pan: { enabled: true, needShift: false, needTwoFingers: true },
         zoom: { enabled: true, wheel: true, needShift: true, pinch: true, min: 0.05, max: 40 },
-        defaultAxes: { x: { strokeColor: c.soft, ticks: { strokeColor: c.soft, label: { strokeColor: c.soft, display: 'internal' } } }, y: { strokeColor: c.soft, ticks: { strokeColor: c.soft, label: { strokeColor: c.soft, display: 'internal' } } } },
+        defaultAxes: { x: axis(true), y: axis(false) },
       });
-      try { build(board, g, step, c, { ...live, draggable: true }); } catch (e) { setFailed((e as Error).message); }
+      // Cuadrícula como la de Desmos: líneas principales suaves y, entre ellas, otras más finas todavía.
+      if (g.grid) {
+        board.create('grid', [], {
+          forceSquare: 'min', majorStep: 'auto', minorElements: 'auto', highlight: false, strokeColor: c.fg,
+          major: { face: 'line', strokeOpacity: g.light ? 0.2 : 0.16, strokeWidth: 1 },
+          minor: { face: 'line', strokeOpacity: g.light ? 0.08 : 0.06, strokeWidth: 1 },
+        });
+      }
+      let objs: Record<string, Any> = {};
+      try { objs = build(board, g, step, c, { ...live, draggable: true }); } catch (e) { setFailed((e as Error).message); }
+      const fns = Object.entries(objs).filter(([, ob]) => ob?.__f).map(([id, ob]) => ({ id, ob }));
+
+      // Puntos clave (cortes, máximos, mínimos), grises como en Desmos: al pasar por encima o tocarlos dicen sus coordenadas.
+      let keys: Any[] = [];
+      const KIND: Record<string, string> = { raiz: 'corte con X', 'corte-y': 'corte con Y', max: 'máximo', min: 'mínimo', interseccion: 'corte' };
+      const refreshKeys = () => {
+        if (!fns.length) return;
+        board.suspendUpdate();
+        if (keys.length) board.removeObject(keys);
+        keys = [];
+        const [bx0, , bx1] = board.getBoundingBox();
+        const on = fns.filter(({ id }) => !live.off.has(id));
+        const lo = Math.max(bx0, ...on.map(({ ob }) => (Number.isFinite(ob.__x0) ? ob.__x0 : -Infinity)));
+        const hi = Math.min(bx1, ...on.map(({ ob }) => (Number.isFinite(ob.__x1) ? ob.__x1 : Infinity)));
+        if (on.length && hi > lo) {
+          // Los puntos de la hoja (V, P…) mandan: no se tapan con un punto clave en el mismo sitio.
+          const own = Object.values(objs).filter((ob: Any) => ob?.elementClass === 1 && ob.visProp?.visible !== false);
+          const near = (x: number, y: number) => own.some((ob: Any) => Math.abs(ob.X() - x) * board.unitX < 8 && Math.abs(ob.Y() - y) * board.unitY < 8);
+          for (const p of keyPoints(on.map(({ ob }) => ob.__f), lo, hi).filter((p) => !near(p.x, p.y)).slice(0, 30)) {
+            const pt = board.create('point', [p.x, p.y], {
+              name: `${KIND[p.kind]} (${fmt(p.x)}, ${fmt(p.y)})`, withLabel: false, fixed: true, size: 3, strokeWidth: 1.5,
+              strokeColor: c.soft, fillColor: c.bg, highlightStrokeColor: c.fg, highlightFillColor: c.soft, showInfobox: false,
+              label: { strokeColor: c.fg, fontSize: 13, display: 'internal', offset: [8, 10], cssClass: 'geo-tick', highlightCssClass: 'geo-tick' },
+            });
+            let pinned = false;
+            pt.on('over', () => pt.setAttribute({ withLabel: true }));
+            pt.on('out', () => { if (!pinned) pt.setAttribute({ withLabel: false }); });
+            pt.on('down', () => { pinned = !pinned; pt.setAttribute({ withLabel: pinned }); });
+            keys.push(pt);
+          }
+        }
+        board.unsuspendUpdate();
+      };
+      refreshKeys();
+      let keyTimer: ReturnType<typeof setTimeout> | null = null;
+      const laterKeys = () => { if (keyTimer) clearTimeout(keyTimer); keyTimer = setTimeout(() => { if (alive) refreshKeys(); }, 160); };
+
+      // Recorrer la curva con el ratón (como en Desmos): un punto sigue la función más cercana y dice (x, y).
+      if (fns.length) {
+        const trace = board.create('point', [0, 0], {
+          visible: false, fixed: true, size: 4, strokeWidth: 2, withLabel: true, name: '', showInfobox: false, highlight: false,
+          label: { fontSize: 13, display: 'internal', offset: [10, 12], cssClass: 'geo-tick', highlightCssClass: 'geo-tick' },
+        });
+        const hover = (e: PointerEvent) => {
+          if (e.buttons) return; // arrastrando: es mover la vista o un punto
+          const [x, y] = board.getUsrCoordsOfMouse(e);
+          let best: { y: number; ob: Any; d: number } | null = null;
+          for (const { id, ob } of fns) {
+            if (live.off.has(id) || (Number.isFinite(ob.__x0) && (x < ob.__x0 || x > ob.__x1))) continue;
+            const fy = ob.__f(x);
+            const d = Math.abs(fy - y) * board.unitY;
+            if (Number.isFinite(fy) && d < 14 && (!best || d < best.d)) best = { y: fy, ob, d };
+          }
+          if (!best) { if (trace.visProp.visible) { trace.setAttribute({ visible: false }); board.update(); } return; }
+          const col = best.ob.visProp.strokecolor;
+          trace.setAttribute({ visible: true, strokeColor: col, fillColor: c.bg, name: `(${fmt(x)}, ${fmt(best.y)})`, label: { strokeColor: col } });
+          trace.setPosition(JXG.COORDS_BY_USER, [x, best.y]);
+          board.update();
+        };
+        const leave = () => { if (trace.visProp.visible) { trace.setAttribute({ visible: false }); board.update(); } };
+        node.addEventListener('pointermove', hover);
+        node.addEventListener('pointerleave', leave);
+      }
       const start = board.getBoundingBox() as Box;
       board.on('boundingbox', () => {
+        laterKeys();
         const now = board.getBoundingBox() as Box;
         const w0 = start[2] - start[0];
         onView?.(now.some((v, i) => Math.abs(v - start[i]) > w0 * 0.01));
       });
       api?.({
-        update: () => board?.update(),
+        update: () => { board?.update(); laterKeys(); },
+        show: (id, on) => { const ob = objs[id]; if (ob) { ob.setAttribute({ visible: on }); if (ob.label) ob.label.setAttribute({ visible: on }); } refreshKeys(); },
         zoom: (inward) => (inward ? board.zoomIn() : board.zoomOut()),
         fit: () => { board.setBoundingBox(start, false); onView?.(false); },
       });
@@ -292,6 +381,32 @@ function Sliders({ g, upto, live, onChange }: { g: Geometry; upto: number; live:
   );
 }
 
+/** Lista de funciones como la de Desmos: color, nombre y fórmula bonita. Tocar una la esconde o la vuelve a enseñar. */
+function Legend({ g, upto, live, light, onToggle }: { g: Geometry; upto: number; live: Live; light: boolean; onToggle: (id: string, on: boolean) => void }) {
+  const [, force] = useState(0);
+  const el = useRef<HTMLDivElement>(null);
+  const all = g.commands.filter((k) => k.fn === 'funcion');
+  const fns = all.filter((k) => k.step < upto && !k.hidden);
+  if (!fns.length) return null;
+  const pal = colorsOf(el.current ?? document.body, light).pal;
+  return (
+    <div className="geo-legend" ref={el}>
+      {fns.map((k) => {
+        const i = all.indexOf(k);
+        const on = !live.off.has(k.id);
+        const name = k.label && /\(x\)$/.test(k.label) ? k.label : k.label ? `${k.label}(x)` : /^[a-z]$/i.test(k.id) ? `${k.id}(x)` : 'y';
+        return (
+          <button key={k.id} type="button" className={`geo-fn${on ? '' : ' off'}`} aria-pressed={on} title={on ? 'Esconder' : 'Enseñar'}
+            onClick={() => { if (on) live.off.add(k.id); else live.off.delete(k.id); force((n) => n + 1); onToggle(k.id, !on); }}>
+            <span className="geo-fn-dot" style={{ background: on ? k.color ?? pal[i % pal.length] : 'transparent', borderColor: k.color ?? pal[i % pal.length] }} />
+            <span className="geo-fn-text">{name} = {prettyFormula(String((k.args[0] as { value: string }).value))}</span>
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
 /**
  * Un bloque ```geometria: la figura la dibuja la app con JSXGraph a partir de las órdenes
  * (study/geometry.ts). Con «---» hay pasos ◀ ▶. Como en GeoGebra: los puntos libres se arrastran y todo lo que
@@ -310,7 +425,7 @@ export function GeometryFigure({ code }: { code: string }) {
   const live = useMemo<Live>(() => {
     const vals = new Map<string, number>();
     if ('g' in parsed && parsed.g) for (const k of parsed.g.commands) if (k.fn === 'deslizador') vals.set(k.id, sliderOf(k).value);
-    return { moved: new Map(), vals, draggable: true, onMove: () => setDirty(true) };
+    return { moved: new Map(), vals, off: new Set(), draggable: true, onMove: () => setDirty(true) };
   }, [parsed]);
   if (!('g' in parsed) || !parsed.g) {
     return (
@@ -351,6 +466,7 @@ export function GeometryFigure({ code }: { code: string }) {
       </div>
       <Sliders g={g} upto={shown} live={live} onChange={() => { setDirty(true); boards.forEach((b) => b.update()); }} />
       <GeoBoard g={g} step={shown} live={live} version={version} onView={setViewMoved} api={reg('small')} />
+      <Legend g={g} upto={shown} live={live} light={g.light} onToggle={(id, on) => boards.forEach((b) => b.show(id, on))} />
       {(interactive || hasSliders) && (
         <figcaption className="muted small geo-hint">
           {interactive ? 'Arrastra los puntos: lo demás se recalcula.' : 'Mueve los deslizadores y mira qué cambia.'}

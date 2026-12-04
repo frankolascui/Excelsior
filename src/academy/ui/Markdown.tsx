@@ -11,6 +11,7 @@ import { blockMath } from '../study/logic';
 import { headingsOf } from '../study/format';
 import { CALLOUTS, remarkCallouts, remarkHighlight, remarkStarHeadings, type CalloutKind } from '../study/callouts';
 import { CHECKS_LANG, type CheckItem } from '../study/checks';
+import { rehypeFigureColumns } from '../study/columns';
 import { Checks } from './Checks';
 import { Icon, type IconName } from './Icon';
 import { Mermaid } from './Mermaid';
@@ -71,7 +72,7 @@ const COMPONENTS: Components = {
 };
 
 const REMARK = [remarkGfm, remarkCallouts, remarkHighlight, remarkStarHeadings, remarkBreaks, remarkMath];
-const REHYPE = [rehypeSlug, rehypeKatex];
+const REHYPE = [rehypeSlug, rehypeKatex, rehypeFigureColumns];
 
 /**
  * Dibuja un resumen escrito en Markdown:
@@ -79,6 +80,7 @@ const REHYPE = [rehypeSlug, rehypeKatex];
  * - remark-breaks: un salto de línea se respeta (los apuntes pegados no se juntan en un bloque).
  * - remark-math + KaTeX: fórmulas con $...$ o $$...$$.
  * - rehype-slug: cada título lleva un identificador para poder saltar a él desde el índice.
+ * - Propio (study/columns.ts): los apartados con dibujos se parten en texto | dibujos, para verlos al lado.
  * - Propios (study/callouts.ts): recuadros con tipo `> [!EXAMEN]`, subrayado `==así==` y apartados con ★.
  * - Bloques ```: sin lenguaje o «esquema» → esquema; «mermaid» → diagrama; con lenguaje → código.
  * - `checks`: las preguntas de «Compruébalo» que la hoja dejó como huecos ```compruebalo N.

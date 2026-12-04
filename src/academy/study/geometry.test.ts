@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { compileFormula, GeoError, parseGeometry, sliderOf } from './geometry';
+import { compileFormula, GeoError, keyPoints, parseGeometry, prettyFormula, sliderOf } from './geometry';
 
 describe('parseGeometry', () => {
   const MEDIATRIZ = `claro
@@ -70,5 +70,24 @@ m = mediatriz(A, B) color=rojo nombre="Mediatriz"`;
     expect(() => parseGeometry('f = funcion("a*x")')).toThrow(/«a» no es/);
     expect(() => parseGeometry('deslizador(0, 1)')).toThrow(/necesita nombre/);
     expect(() => parseGeometry('f = funcion("x")\nP = sobre(f, "1")')).toThrow(/sobre va con/);
+  });
+
+  it('encuentra los puntos clave como Desmos: raíces, corte con y, máximos, mínimos y cortes entre curvas', () => {
+    const f = (x: number) => x * x / 2 - 2;
+    const pts = keyPoints([f], -4, 4);
+    expect(pts.filter((p) => p.kind === 'raiz').map((p) => p.x).sort((a, b) => a - b)).toEqual([-2, 2]);
+    expect(pts.find((p) => p.kind === 'min')).toMatchObject({ x: 0, y: -2 });
+    expect(pts.filter((p) => p.kind === 'corte-y')).toHaveLength(0); // coincide con el mínimo
+    const cut = keyPoints([f, (x) => x], -4, 4).filter((p) => p.kind === 'interseccion').map((p) => p.x).sort((a, b) => a - b);
+    expect(cut[0]).toBeCloseTo(1 - Math.sqrt(5), 5);
+    expect(cut[1]).toBeCloseTo(1 + Math.sqrt(5), 5);
+    expect(keyPoints([(x) => 1 / x], -3, 3).filter((p) => p.kind === 'raiz')).toHaveLength(0); // la asíntota no es raíz
+    expect(keyPoints([Math.sin], -4, 4).filter((p) => p.kind === 'max')[0].x).toBeCloseTo(Math.PI / 2, 5);
+  });
+
+  it('escribe las fórmulas bonitas', () => {
+    expect(prettyFormula('x^2/2 - 2')).toBe('x²/2 − 2');
+    expect(prettyFormula('-x^3+2*x')).toBe('−x³ + 2·x');
+    expect(prettyFormula('sqrt(x) * pi')).toBe('√(x)·π');
   });
 });

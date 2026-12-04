@@ -284,6 +284,30 @@ await page.waitForTimeout(300);
 check(await page.locator('.geo-board.claro svg text:has-text("AB = 6")').count() === 1, '«Restaurar» vuelve a los datos de la hoja');
 await page.locator('.geo-figure').first().screenshot({ path: `${out}/apuntes-10-pasos.png` });
 await page.locator('.geo-figure').nth(1).screenshot({ path: `${out}/apuntes-10b-funciones.png` });
+// Al estilo Desmos: lista de funciones, puntos clave grises y recorrer la curva con el ratón
+const fx = page.locator('.geo-figure').nth(1);
+check(await fx.locator('.geo-fn').count() === 2 && /f\(x\) = x²\/2 − 2/.test(await fx.locator('.geo-fn').first().innerText()), 'lista de funciones con la fórmula bonita');
+const keyCount = () => fx.locator('svg ellipse:visible').count();
+const k0 = await keyCount();
+check(k0 >= 8, `puntos clave de las curvas (${k0})`);
+await fx.locator('.geo-fn').nth(1).click();
+await page.waitForTimeout(250);
+check(await fx.locator('.geo-fn').nth(1).getAttribute('aria-pressed') === 'false' && await keyCount() < k0, 'tocar una función la esconde (y sus puntos clave)');
+await fx.locator('.geo-fn').nth(1).click();
+await page.waitForTimeout(250);
+const fb = await fx.locator('.geo-board').boundingBox();
+for (let i = 0; i <= 40; i++) await page.mouse.move(fb.x + fb.width * (0.15 + i * 0.0175), fb.y + fb.height * 0.5);
+await fx.locator('.geo-board').scrollIntoViewIfNeeded();
+const onCurve = await fx.locator('svg path').evaluateAll((ps) => {
+  const p = ps.filter((q) => /3b82f6/i.test(q.getAttribute('stroke') ?? ''))[0] ?? ps.sort((a, b) => b.getTotalLength() - a.getTotalLength())[0];
+  const pt = p.getPointAtLength(p.getTotalLength() * 0.9);
+  const m = p.getScreenCTM();
+  return { x: pt.x * m.a + m.e, y: pt.y * m.d + m.f };
+});
+await page.mouse.move(onCurve.x - 3, onCurve.y + 2, { steps: 3 });
+await page.waitForTimeout(150);
+await fx.screenshot({ path: `${out}/apuntes-10f-recorrer.png` });
+check(await fx.locator('svg text:visible').filter({ hasText: /^\(-?[\d,]+, -?[\d,]+\)$/ }).count() === 1, 'pasar el ratón por la curva enseña (x, y)');
 // Deslizador, punto sobre la curva y tangente con su pendiente (estilo GeoGebra)
 const der = page.locator('.geo-figure').nth(2);
 await der.scrollIntoViewIfNeeded();
