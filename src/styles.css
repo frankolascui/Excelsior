@@ -2018,3 +2018,8 @@ svg .node-icon { color: var(--fg); }
 .fold.open > .fold-btn { border-color: var(--bd-accent); }
 .pick-btn.impact-tag { border-color: color-mix(in srgb, currentColor 55%, transparent); }
 .pick-btn.set { border-color: var(--bd-accent); background: var(--bg-accent); }
+
+/* Fondos con degradado en elementos con borde transparente: el degradado cubre también el borde.
+   Sin esto se repite dentro del borde y se ve un cuadrado dentro del círculo (botones de tema) o un marco en los botones primarios. */
+:is(.primary, .danger-solid, .swatch, .theme-swatch .swatch, .acad .swatch) { background-origin: border-box; background-clip: border-box; }
+.theme-swatch .swatch { border: 0; }
