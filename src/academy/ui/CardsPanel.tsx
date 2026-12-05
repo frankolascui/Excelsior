@@ -34,6 +34,8 @@ export function CardsPanel({ subjectId, topicId, onTopicsChanged, access = 'owne
   const [back, setBack] = useState('');
   const [editing, setEditing] = useState<string | null>(null);
   const [importing, setImporting] = useState(false);
+  const [q, setQ] = useState('');
+  const [filter, setFilter] = useState<'todas' | 'tocan' | 'nuevas' | 'apartadas' | 'dificiles'>('todas');
   const [drafts, setDrafts] = useState<Draft[]>(() => loadDrafts(topicId));
   useEffect(() => { setDrafts(loadDrafts(topicId)); }, [topicId]);
   const keepDrafts = (next: Draft[]) => { saveDrafts(topicId, next); setDrafts(next); };
@@ -79,6 +81,16 @@ export function CardsPanel({ subjectId, topicId, onTopicsChanged, access = 'owne
   const dueNow = active.filter((c) => c.state !== 0 && new Date(c.due) <= now).length;
   const fresh = active.filter((c) => c.state === 0).length;
   const apartadas = cards.length - active.length;
+  const fold = (t: string) => t.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+  const needle = fold(q.trim());
+  const shown = cards.filter((c) => {
+    if (needle && !fold(`${c.front} ${c.back}`).includes(needle)) return false;
+    if (filter === 'tocan') return !c.suspended && c.state !== 0 && new Date(c.due) <= now;
+    if (filter === 'nuevas') return !c.suspended && c.state === 0;
+    if (filter === 'apartadas') return c.suspended;
+    if (filter === 'dificiles') return isLeech(c);
+    return true;
+  });
   const clozeCount = isCloze(front) ? clozeCards(front).length : 0;
 
   return (
@@ -127,9 +139,23 @@ export function CardsPanel({ subjectId, topicId, onTopicsChanged, access = 'owne
         </div>
       </form>}
 
+      {cards.length > 5 && (
+        <div className="card-search">
+          <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Buscar en las tarjetas…" aria-label="Buscar en las tarjetas" />
+          {own && (
+            <div className="segmented" role="radiogroup" aria-label="Filtrar tarjetas">
+              {([['todas', 'Todas'], ['tocan', 'Tocan'], ['nuevas', 'Nuevas'], ['dificiles', 'Difíciles'], ['apartadas', 'Apartadas']] as const).map(([k, l]) => (
+                <button key={k} type="button" role="radio" aria-checked={filter === k} onClick={() => setFilter(k)}>{l}</button>
+              ))}
+            </div>
+          )}
+          {(needle || filter !== 'todas') && <span className="muted small">{shown.length} de {cards.length}</span>}
+        </div>
+      )}
       <ul className="cards">
+        {cards.length > 0 && shown.length === 0 && <li className="empty-state">Ninguna tarjeta coincide.</li>}
         {cards.length === 0 && <li className="empty-state">{editable ? 'Sin tarjetas todavía. Escribe una arriba o pulsa Importar.' : 'Sin tarjetas todavía.'}</li>}
-        {cards.map((c) =>
+        {shown.map((c) =>
           editing === c.id ? (
             <CardEditor key={c.id} card={c} onCancel={() => setEditing(null)} onSave={(f, b) => {
               setEditing(null);

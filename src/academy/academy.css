@@ -1143,3 +1143,8 @@ html.wb-open .acad .reader { max-width: 860px; }
 .acad .lamina-answer input { flex: 1 1 200px; background: var(--surface); border: 1px solid var(--line); color: var(--fg); border-radius: 10px; padding: 7px 10px; font: inherit; }
 .acad .lamina-res.ok { color: #16a34a; }
 .acad .lamina-res.no { color: #dc2626; }
+
+/* Buscador de tarjetas y edición durante el repaso */
+.acad .card-search { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.acad .card-search input[type='search'] { flex: 1 1 220px; background: var(--surface); border: 1px solid var(--line); color: var(--fg); border-radius: 10px; padding: 7px 10px; font: inherit; }
+.acad .fc-edit { display: grid; gap: 8px; text-align: left; }
