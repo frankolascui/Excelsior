@@ -378,7 +378,7 @@ function GeoBoard({ g, step, big, live, version, onView, api }: {
   }, [box, step, g, version]);
 
   if (failed) return <p className="muted small">Dibujo con error: {failed}</p>;
-  const ratio = box ? Math.min(1.1, Math.max(0.35, (box[1] - box[3]) / (box[2] - box[0]))) : 0.6;
+  const ratio = box ? Math.min(0.6, Math.max(0.35, (box[1] - box[3]) / (box[2] - box[0]))) : 0.6;
   return <div ref={el} className={`geo-board${g.light ? ' claro' : ''}${big ? ' big' : ''}`} style={{ aspectRatio: `${1 / ratio}` }} />;
 }
 

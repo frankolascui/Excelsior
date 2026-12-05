@@ -1180,3 +1180,23 @@ html.wb-open .acad .reader { max-width: 860px; }
 .acad .geo-pt { display: inline-flex; align-items: center; gap: 2px; }
 .acad .geo-pt .geo-cell { width: 3.6em; height: 24px; border: 1px solid var(--line); border-radius: 6px; }
 .acad .geo-slider-num { width: 5.2em; background: var(--surface); border: 1px solid var(--line); color: var(--fg); border-radius: 6px; padding: 2px 4px; font: inherit; font-size: 13px; text-align: center; }
+
+/* Menos altura: figuras, controles y láminas */
+.acad .geo-figure { gap: 6px; }
+.acad .geo-figure .figure-tools { justify-content: flex-start; gap: 6px; }
+.acad .geo-sliders { gap: 2px 14px; }
+.acad .geo-slider { font-size: 14px; }
+.acad .geo-legend { justify-content: flex-start; gap: 4px; }
+.acad .geo-hint { margin: 0; font-size: 12px; }
+.acad .lamina { gap: 6px; }
+.acad .lamina-stage { display: block; width: fit-content; max-width: 100%; margin-inline: auto; }
+.acad .lamina-stage img { width: auto; max-width: 100%; max-height: min(64vh, 560px); }
+.acad .lamina-list { margin-top: 6px; gap: 4px; }
+.acad .lamina-list button { font-size: 13px; padding: 2px 8px 2px 3px; }
+.acad .lamina-pick, .acad .lamina-quiz { margin-top: 6px; }
+.acad .md .geo-figure .figure-tools { justify-content: flex-start; }
+.acad .md .geo-figure { justify-items: stretch; }
+.acad .md .geo-legend { justify-content: flex-start; }
+.acad .md .lamina-list { display: flex; flex-wrap: wrap; gap: 4px; padding: 0; margin: 6px 0 0; list-style: none; }
+.acad .md .lamina-list li { margin: 0; padding: 0; }
+.acad .md .lamina .figure-tools { justify-content: space-between; }
