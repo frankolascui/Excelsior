@@ -310,3 +310,17 @@
   border: 1px solid transparent;
   box-shadow: inset 0 1px 0 #fff, 0 12px 30px color-mix(in srgb, var(--c3) 13%, transparent);
 }
+
+/* ---------- Academy en claro: textos que estaban en blanco fijo (negritas, marcador, chips, recuadros) ---------- */
+:root[data-mode='light'] .acad .md strong { color: var(--fg); }
+:root[data-mode='light'] .acad .md mark { background: #fde68a; color: #422006; }
+:root[data-mode='light'] .acad :is(.chip[aria-pressed='true'], .stats-filter .chip[aria-checked='true'], .check-item.is-yes .check-n, .check-item.is-no .check-n) { color: var(--fg); }
+:root[data-mode='light'] .acad .md .callout-title { color: color-mix(in srgb, var(--cc) 78%, #000); }
+:root[data-mode='light'] .acad .md blockquote { background: color-mix(in srgb, var(--cc) 9%, #fff); }
+:root[data-mode='light'] .acad .callout-modelo, :root[data-mode='light'] .acad .md blockquote.callout-modelo { --cc: #2563eb; }
+:root[data-mode='light'] .acad .callout-ojo, :root[data-mode='light'] .acad .md blockquote.callout-ojo { --cc: #c2410c; }
+:root[data-mode='light'] .acad .callout-correccion, :root[data-mode='light'] .acad .md blockquote.callout-correccion { --cc: #dc2626; }
+:root[data-mode='light'] .acad .callout-curriculo, :root[data-mode='light'] .acad .md blockquote.callout-curriculo { --cc: #6b7280; }
+:root[data-mode='light'] .acad .md .img-missing { color: #9a3412; }
+:root[data-mode='light'] .acad .steps li::before { color: var(--fg); }
+:root[data-mode='light'] .acad .md :is(em, h4) { color: color-mix(in srgb, var(--c2) 72%, #000); }
