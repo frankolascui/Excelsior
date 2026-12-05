@@ -100,6 +100,7 @@ function LaminaView({ l }: { l: LaminaData }) {
         </div>
       </div>
       {made && <p className="muted small" aria-live="polite">{made}</p>}
+      <div className={`lamina-body${mode === 'ver' ? ' with-list' : ''}`}>
       <div className="lamina-stage">
         {url ? <img src={url} alt={l.title ?? 'Lámina'} /> : <span className="img-loading" />}
         {url && shownPins.map((p) => (
@@ -111,7 +112,7 @@ function LaminaView({ l }: { l: LaminaData }) {
         ))}
       </div>
       {mode === 'ver' && (
-        <>
+        <div className="lamina-side">
           {picked && <p className="lamina-pick"><strong>{picked.n}. {picked.label}</strong>{picked.note ? ` — ${picked.note}` : ''}</p>}
           <ol className="lamina-list">
             {l.pins.map((p) => (
@@ -119,8 +120,9 @@ function LaminaView({ l }: { l: LaminaData }) {
                 <span className="lamina-n">{p.n}</span> {p.label}</button></li>
             ))}
           </ol>
-        </>
+        </div>
       )}
+      </div>
       {mode === 'practicar' && (
         <div className="lamina-quiz">
           {done ? (

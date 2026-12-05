@@ -1200,3 +1200,14 @@ html.wb-open .acad .reader { max-width: 860px; }
 .acad .md .lamina-list { display: flex; flex-wrap: wrap; gap: 4px; padding: 0; margin: 6px 0 0; list-style: none; }
 .acad .md .lamina-list li { margin: 0; padding: 0; }
 .acad .md .lamina .figure-tools { justify-content: space-between; }
+
+/* Lámina en «Estudiar»: la imagen y, al lado, la lista de nombres (en pantallas anchas) */
+.acad .lamina-stage img { max-height: min(52vh, 440px); }
+@media (min-width: 900px) {
+  .acad .md .lamina-body.with-list { display: grid; grid-template-columns: minmax(0, 1fr) 210px; gap: 12px; align-items: start; }
+  .acad .md .lamina-body.with-list .lamina-stage { margin-inline: 0; }
+  .acad .md .lamina-body.with-list .lamina-side { max-height: min(52vh, 440px); overflow: auto; display: grid; gap: 6px; align-content: start; }
+  .acad .md .lamina-body.with-list .lamina-list { flex-direction: column; flex-wrap: nowrap; margin: 0; }
+  .acad .md .lamina-body.with-list .lamina-list button { width: 100%; text-align: left; border-radius: 10px; }
+  .acad .md .lamina-body.with-list .lamina-pick { margin: 0; padding: 6px 8px; border-radius: 10px; background: color-mix(in srgb, var(--spine) 14%, transparent); }
+}
