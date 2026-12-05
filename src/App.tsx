@@ -183,6 +183,29 @@ export default function App() {
     window.scrollTo({ top: 0 });
   }
 
+  const tabRef = useRef(tab);
+  tabRef.current = tab;
+  // Ctrl + ↓ / ↑ pasa a la sección siguiente o anterior de la barra lateral (las bloqueadas se saltan).
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (!e.ctrlKey || e.metaKey || e.altKey || e.shiftKey || (e.key !== 'ArrowDown' && e.key !== 'ArrowUp')) return;
+      const el = e.target as HTMLElement | null;
+      // en un campo de una línea no hace nada útil, así que también vale; en textos largos y listas, no
+      if (el && (el.isContentEditable || /^(TEXTAREA|SELECT)$/.test(el.tagName))) return;
+      const open = TABS.filter((t) => isUnlocked(state, t.id)).map((t) => t.id);
+      if (open.length < 2) return;
+      e.preventDefault();
+      const i = open.indexOf(alias(tabRef.current));
+      const step = e.key === 'ArrowDown' ? 1 : -1;
+      const next = open[i < 0 ? 0 : (i + step + open.length) % open.length];
+      tabRef.current = next;
+      (document.activeElement as HTMLElement | null)?.blur?.();
+      go(next);
+    };
+    addEventListener('keydown', onKey);
+    return () => removeEventListener('keydown', onKey);
+  });
+
   function focusQuest(q: Quest | null) {
     // La misión de un simulacro abre el simulacro en Academy.
     if (q?.academy) { location.hash = `#academy/a/${q.academy.subjectId}/simulacros${q.academy.plan ? '' : `/${q.academy.simId}`}`; return; }
@@ -219,7 +242,7 @@ export default function App() {
     return (
       <button
         key={t.id} className={`nav-item${extra}${tab === t.id ? ' on' : ''}${open ? '' : ' locked'}`} aria-current={tab === t.id ? 'page' : undefined}
-        onClick={() => { go(t.id); setSheet(null); }} title={open ? (folded ? t.label : undefined) : `Se desbloquea en el nivel ${unlockLevel(t.id)}`}
+        onClick={() => { go(t.id); setSheet(null); }} title={open ? `${t.label} · Ctrl + ↑ / ↓ para cambiar de sección` : `Se desbloquea en el nivel ${unlockLevel(t.id)}`}
       >
         <span className="nav-glyph" aria-hidden="true"><Icon name={open ? t.glyph : 'lock'} /></span>
         <span className="nav-label">{t.label}</span>

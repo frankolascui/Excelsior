@@ -1950,10 +1950,10 @@ svg .node-icon { color: var(--fg); }
   .nav-brand { font-size: 24px; padding: 0; }
   .nav-fold { width: 34px; height: 34px; border-radius: 9px; }
   .nav-fold .ico { font-size: 18px; }
-  .nav-item { padding: 10px 12px; gap: 13px; border-radius: 10px; font-size: 15.5px; }
+  .nav-item { padding: 10px 12px; gap: 13px; border-radius: 10px; font-size: 17px; }
   .nav-item:hover { background: color-mix(in srgb, var(--fg) 6%, transparent); }
   .nav-item.on { background: color-mix(in srgb, var(--fg) 9%, transparent); color: var(--fg); }
-  .nav-glyph { width: 20px; font-size: 19px; display: inline-grid; place-items: center; flex: none; }
+  .nav-glyph { width: 22px; font-size: 20px; display: inline-grid; place-items: center; flex: none; }
   .nav-label { white-space: nowrap; overflow: hidden; transition: opacity 0.15s ease; }
   .nav-foot { gap: 4px; padding: 8px 0 0; }
   .nav-me {

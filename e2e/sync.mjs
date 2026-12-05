@@ -13,6 +13,7 @@ const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers
 // "Servidor": una fila de `saves` compartida y un registro de peticiones.
 let remote = null;
 const log = [];
+let slow = 0; // ms de retraso al escribir (para que dos pestañas se crucen)
 // Realtime falso: reenvía cada broadcast a los demás sockets del mismo canal (si `live`).
 const hub = { live: true, sockets: new Set(), sent: 0 };
 async function fake(ctx) {
@@ -28,6 +29,7 @@ async function fake(ctx) {
     if (u.pathname === '/rest/v1/saves') {
       const body = r.postDataJSON();
       const row = Array.isArray(body) ? body[0] : body;
+      if (slow) await new Promise((res) => setTimeout(res, slow));
       if (r.method() === 'PATCH') {
         if (!remote || remote.updated_at !== u.searchParams.get('updated_at')?.replace(/^eq\./, '')) return json(200, []);
         remote = { ...remote, ...row };
@@ -147,6 +149,22 @@ await addQuest(tab2, 'M6 pestaña 2');
 check(await until(() => remoteHas('M5 pestaña 1') && remoteHas('M6 pestaña 2')), 'la nube tiene lo de las dos pestañas');
 check(await until(async () => (await quests(phone)).includes('M6 pestaña 2')), 'y el móvil también');
 check(!(await tab2.isVisible('text=Tienes dos partidas')) && !(await pc.isVisible('text=Tienes dos partidas')), 'sin conflictos entre pestañas');
+
+// Dos pestañas que guardan casi a la vez con una red lenta: antes acababa en «Tienes dos partidas».
+slow = 1500;
+for (let i = 0; i < 3; i++) {
+  if (await tab2.isVisible('text=Tienes dos partidas') || await pc.isVisible('text=Tienes dos partidas')) break;
+  await addQuest(pc, `R${i} pestaña 1`);
+  await pc.waitForTimeout(2300); // la pestaña 1 empieza a subir
+  if (await tab2.isVisible('text=Tienes dos partidas') || await pc.isVisible('text=Tienes dos partidas')) break;
+  await addQuest(tab2, `R${i} pestaña 2`);
+  await tab2.evaluate(() => window.dispatchEvent(new Event('focus')));
+  await pc.evaluate(() => window.dispatchEvent(new Event('focus')));
+  await tab2.waitForTimeout(400);
+}
+check(await until(() => [0, 1, 2].every((i) => remoteHas(`R${i} pestaña 1`) && remoteHas(`R${i} pestaña 2`)), 15000), 'con la red lenta, la nube acaba con lo de las dos pestañas');
+check(!(await tab2.isVisible('text=Tienes dos partidas')) && !(await pc.isVisible('text=Tienes dos partidas')), 'y sin preguntar «Tienes dos partidas»');
+slow = 0;
 
 check(errors.length === 0, `sin errores de la app ${errors.join(' | ')}`);
 console.log('peticiones:', log.reduce((m, l) => ((m[l] = (m[l] ?? 0) + 1), m), {}));

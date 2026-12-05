@@ -209,6 +209,19 @@ for (const [name, vp] of [['pc', { width: 1280, height: 800 }], ['movil', { widt
   check(await page.isVisible('.social-side'), `${name}: la barra de amigos se ve (en el móvil, al abrir #amigos)`);
   await shot(page, `${name}-social`);
   if (name === 'pc') {
+    const fs = await page.evaluate(() => parseFloat(getComputedStyle(document.querySelector('.nav-item .nav-label')).fontSize));
+    check(fs >= 17, `las secciones de la barra lateral se leen grandes (${fs}px)`);
+    await page.evaluate(() => { location.hash = '#hoy'; document.activeElement?.blur(); });
+    await page.waitForTimeout(150);
+    await page.keyboard.press('Control+ArrowDown');
+    await page.waitForTimeout(150);
+    check(await page.evaluate(() => location.hash) === '#misiones', 'Ctrl + ↓ pasa a la sección siguiente');
+    await page.keyboard.press('Control+ArrowUp');
+    await page.keyboard.press('Control+ArrowUp');
+    await page.waitForTimeout(150);
+    { const h = await page.evaluate(() => location.hash); check(h === '#personaje', `Ctrl + ↑ va a la anterior (y da la vuelta: ${h})`); }
+    await page.evaluate(() => { location.hash = '#amigos'; });
+    await page.waitForSelector('.social-screen');
     await page.click('.nav-fold');
     await page.waitForTimeout(350);
     { const r = await page.evaluate(() => document.querySelector('.nav').getBoundingClientRect().right);
