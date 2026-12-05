@@ -246,7 +246,7 @@ export function PageView({ subjectId, topicId, pageId, edit: wantEdit }: Props) 
               ? <StudyModes pageId={page.id} markdown={reading.markdown} checks={reading.blocks} />
               : <p className="muted">{editable ? 'Hoja en blanco. Pulsa Editar para escribir o pegar tus apuntes.' : 'Hoja en blanco.'}</p>}
           </article>
-          {board && <WriteBoard storageKey={`excelsior:pizarra:hoja:${page.id}`} title={page.title} onClose={() => setBoard(false)} />}
+          {board && <WriteBoard key={page.id} storageKey={`excelsior:pizarra:hoja:${page.id}`} title={page.title} onClose={() => setBoard(false)} />}
         </div>
       )}
       {error && <p className="error">{error}</p>}

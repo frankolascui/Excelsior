@@ -42,6 +42,11 @@ const PATHS = {
   text: 'M5 6V4h14v2M12 4v16M9 20h6',
   target: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z',
   redo: 'M15 14l5-5-5-5M20 9H9a5 5 0 0 0 0 10h3',
+  cursor: 'M5 3l14 7-6 2-2 6z',
+  line: 'M5 19L19 5',
+  arrow: 'M5 19L19 5M10 5h9v9',
+  square: 'M4 6h16v12H4z',
+  circle: 'M12 20a8 8 0 1 0 0-16 8 8 0 0 0 0 16z',
 } as const;
 
 export type IconName = keyof typeof PATHS;

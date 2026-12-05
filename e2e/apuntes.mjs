@@ -42,7 +42,7 @@ const db = {
   study_subjects: [{ id: 's1', user_id: ME, name: 'Matemáticas', color: '#a855f7', position: 0, level: 'equilibrado' }],
   study_topics: [{ id: 't1', subject_id: 's1', title: 'Derivadas', position: 0, exam_date: null }],
   study_cards: [card('c1', 't1', '¿Derivada de $x^2$?', '$2x$'), card('c2', 't1', '¿Derivada de $\\sin x$?', '$\\cos x$'), card('c3', 't1', 'Regla de la cadena', "$(f\\circ g)' = f'(g)\\,g'$", 0)],
-  study_reviews: [], study_exam_dates: [], study_settings: [], study_pages: PAGES, study_exams: [], study_exercises: [], study_materials: [], nights: [], settings: [],
+  study_reviews: [], study_exam_dates: [], study_settings: [], study_pages: PAGES, study_exams: [], study_exercises: [], study_materials: [], study_boards: [], nights: [], settings: [],
 };
 
 function filter(rows, params) {
@@ -114,6 +114,23 @@ async function fake(ctx) {
       const row = Array.isArray(b) ? b[0] : b;
       db.saves = { ...db.saves, ...row };
       return json(200, [{ updated_at: db.saves.updated_at }]);
+    }
+    if (table === 'study_boards') { // pizarras: PATCH condicional por updated_at y 409 si ya existe
+      const rows = db.study_boards;
+      if (r.method() === 'GET') return out(filter(rows, u.searchParams));
+      if (r.method() === 'POST') {
+        const b = r.postDataJSON();
+        if (rows.some((x) => x.key === b.key)) return json(409, { code: '23505', message: 'duplicate key' });
+        const row = { user_id: ME, created_at: iso(Date.now()), ...b };
+        rows.push(row);
+        return json(201, one ? row : [row]);
+      }
+      if (r.method() === 'PATCH') {
+        const hit = filter(rows, u.searchParams);
+        hit.forEach((x) => Object.assign(x, r.postDataJSON()));
+        return json(200, one ? hit[0] : hit);
+      }
+      return route.fulfill({ status: 204, headers: cors });
     }
     const rows = db[table];
     if (!rows) return r.method() === 'GET' ? out([]) : (table.startsWith('rpc/') ? json(200, []) : json(201, []));
@@ -468,6 +485,8 @@ check(Object.keys(exRow().marks).length === 0 && exRow().attempts.length === 1 &
 check(await page.isVisible('text=Vueltas anteriores (1)'), 'con su historial');
 
 // ---------- Pizarra libre en los apuntes ----------
+// Pizarra de antes de la nube (sin cuenta dueña) en otra hoja: debe subirse sola.
+await page.evaluate(() => localStorage.setItem('excelsior:pizarra:hoja:p2', JSON.stringify({ strokes: [{ c: 'tinta', w: 4, p: [[10, 10, 0.5], [90, 40, 0.5]] }], texts: [], light: false })));
 await openSheet(page, 'p1');
 await page.click('.paper-actions button:has-text("Pizarra")');
 await page.waitForSelector('.wb-host canvas');
@@ -485,6 +504,29 @@ await page.mouse.move(hc.x + 300, hc.y + 300); await page.mouse.down(); await pa
 await page.waitForTimeout(500);
 const sheetBoard = await page.evaluate(() => JSON.parse(localStorage.getItem('excelsior:pizarra:hoja:p1')));
 check(sheetBoard.strokes.length === 1 && sheetBoard.view.z === 1.25 && sheetBoard.view.x < 0, 'el trazo, el zoom y el desplazamiento se guardan en este dispositivo');
+// Formas: rectángulo, flecha y círculo; seleccionar y mover; PNG; nube.
+const drawShape = async (label, x0, y0, x1, y1) => {
+  await page.click(`.wb-host button[aria-label="${label}"]`);
+  await page.mouse.move(hc.x + x0, hc.y + y0); await page.mouse.down(); await page.mouse.move(hc.x + x1, hc.y + y1, { steps: 6 }); await page.mouse.up();
+};
+await drawShape('Rectángulo (R)', 80, 300, 240, 400);
+await drawShape('Flecha (A)', 260, 350, 400, 300);
+await drawShape('Círculo o elipse (O)', 420, 280, 520, 380);
+await page.waitForTimeout(500);
+const withShapes = await page.evaluate(() => JSON.parse(localStorage.getItem('excelsior:pizarra:hoja:p1')));
+check(withShapes.shapes?.map((f) => f.k).join() === 'rect,arrow,ellipse', 'rectángulo, flecha y círculo se dibujan y se guardan');
+await page.click('.wb-host button[aria-label="Seleccionar y mover (V)"]');
+await page.mouse.move(hc.x + 160, hc.y + 300); await page.mouse.down(); await page.mouse.move(hc.x + 160, hc.y + 340, { steps: 5 }); await page.mouse.up();
+await page.waitForTimeout(500);
+const moved = (await page.evaluate(() => JSON.parse(localStorage.getItem('excelsior:pizarra:hoja:p1')))).shapes[0];
+check(Math.abs(moved.a[1] - withShapes.shapes[0].a[1] - 40 / 1.25) < 2, 'seleccionar y arrastrar mueve el rectángulo');
+const [png] = await Promise.all([page.waitForEvent('download'), page.click('.wb-host button[aria-label="Descargar imagen PNG"]')]);
+check(!!png, 'descarga la pizarra en PNG'); // con file:// Chromium no respeta el nombre del archivo
+for (let i = 0; i < 40 && db.study_boards.find((x) => x.key === 'hoja:p1')?.data.shapes?.length !== 3; i++) await page.waitForTimeout(200);
+const cloudP1 = db.study_boards.find((x) => x.key === 'hoja:p1');
+check(await page.locator('.wb-status').innerText() === 'En la nube', 'la pizarra dice «En la nube»');
+check(cloudP1?.data.strokes.length === 1 && cloudP1.data.shapes.length === 3, 'la pizarra sube a la nube (1 trazo y 3 formas)');
+check(db.study_boards.find((x) => x.key === 'hoja:p2')?.data.strokes.length === 1, 'la pizarra antigua de este dispositivo se sube sola');
 await page.screenshot({ path: `${out}/apuntes-19-pizarra-apuntes.png` });
 await page.click('.wb-host button[aria-label="Cerrar pizarra"]');
 check(await page.locator('.wb-host').count() === 0 && !(await page.evaluate(() => document.documentElement.classList.contains('wb-open'))), 'al cerrarla la hoja recupera el ancho');
@@ -584,6 +626,16 @@ await m.click('.ex-bar button:has-text("Pizarra")');
 const mcv = await m.locator('.write-board canvas').boundingBox();
 check(mcv.width >= 380 && mcv.height > 600, `en el móvil la pizarra ocupa la pantalla (${Math.round(mcv.width)}×${Math.round(mcv.height)})`);
 await m.screenshot({ path: `${out}/apuntes-18-movil-pizarra.png` });
+await m.click('.write-board button[aria-label="Cerrar pizarra"]');
+// Otro dispositivo: la pizarra de la hoja p1 llega desde la nube.
+await openSheet(m, 'p1');
+await m.click('.paper-actions button:has-text("Pizarra")');
+await m.waitForFunction(() => { const b = JSON.parse(localStorage.getItem('excelsior:pizarra:hoja:p1') || 'null'); return b?.shapes?.length === 3; }, null, { timeout: 8000 }).catch(() => {});
+const mobileP1 = await m.evaluate(() => JSON.parse(localStorage.getItem('excelsior:pizarra:hoja:p1') || 'null'));
+check(mobileP1?.shapes?.length === 3 && mobileP1.strokes.length === 1, 'en el móvil se ve lo dibujado en el PC');
+await m.click('.wb-host button[aria-label="Centrar lo escrito"]');
+await m.waitForTimeout(300);
+await m.screenshot({ path: `${out}/apuntes-20-movil-pizarra-nube.png` });
 
 check(errors.length === 0, `sin errores en la consola${errors.length ? ': ' + errors.join(' | ') : ''}`);
 await browser.close();
