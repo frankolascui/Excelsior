@@ -219,3 +219,48 @@
 :root[data-mode='light'] .kingdom-back.stuck > :first-child { background: var(--surface); color: var(--fg); }
 :root[data-mode='light'] .acad .crumbs:has(> .back-btn), :root[data-mode='light'] .acad .back-btn { color: var(--fg); }
 :root[data-mode='light'] .acad .crumbs a, :root[data-mode='light'] .acad .crumbs .link { color: var(--fg); text-decoration-color: color-mix(in srgb, var(--fg) 45%, transparent); }
+
+/* ---------- Colores pálidos → versiones profundas en modo claro (rachas, avisos, dorados, rojos suaves) ---------- */
+:root[data-mode='light'] {
+  --c-amber: #9a5b00; --c-orange: #b43f0a; --c-rose: #be123c; --c-gold: #8a6100;
+}
+:root[data-mode='light'] .streak-chip { color: var(--c-orange); background: color-mix(in srgb, #ff8a3d 16%, #fff); border-color: color-mix(in srgb, #ea580c 45%, transparent); }
+:root[data-mode='light'] .streak-chip b, :root[data-mode='light'] .today-tile.streak-tile .today-val { color: var(--c-orange); }
+:root[data-mode='light'] .streak-chip.lit .ico, :root[data-mode='light'] .today-tile.streak-tile .today-ico { color: #ea580c; filter: none; }
+:root[data-mode='light'] .streak-chip.none { color: var(--muted); background: none; }
+:root[data-mode='light'] .streak-chip.hot { background: linear-gradient(90deg, color-mix(in srgb, #ff8a3d 22%, #fff), color-mix(in srgb, #ff3d6e 16%, #fff)); }
+:root[data-mode='light'] .today-tile.streak-tile.lit { background: linear-gradient(135deg, color-mix(in srgb, #ff8a3d 14%, #fff), #fff 70%); border-color: color-mix(in srgb, #ea580c 45%, var(--line)); }
+:root[data-mode='light'] .kingdom-monument, :root[data-mode='light'] .chip-btn.monument-chip .ico { color: var(--c-gold); }
+:root[data-mode='light'] :is(.title-tag, .hero-title-tag, .title-opt.on) { color: var(--c-gold); }
+:root[data-mode='light'] .title-opt.on { border-color: var(--c-gold); }
+:root[data-mode='light'] .cheer-btn .ico, :root[data-mode='light'] .cheer-count { color: #d6264a; }
+:root[data-mode='light'] .cal-day.has-key .cal-num { color: var(--c-orange); }
+:root[data-mode='light'] .stars .star.on { color: #d97706; text-shadow: none; }
+:root[data-mode='light'] .arena .trophy-shelf summary .icon, :root[data-mode='light'] .arena .reward-cat.cat-grandes { color: var(--c-amber); }
+:root[data-mode='light'] .arena :is(.boss-meta .urgent, .tpl-state, .reward-missing, .log-amount, .trait.ability .icon) { color: var(--c-rose); }
+:root[data-mode='light'] .arena :is(.trait.weakness .icon, .crit-hint .icon, .log-row.crit .log-amount, .log-tag.crit) { color: var(--c-amber); }
+:root[data-mode='light'] .arena .log-tag.weak { color: var(--c-orange); }
+:root[data-mode='light'] .fight-hero-name { color: var(--fg); }
+:root[data-mode='light'] :is(.night-live .warn b, .night-error, .diary-chip.warn, .diary-table .no, .diary .no, .ghost.danger) { color: var(--c-rose); }
+:root[data-mode='light'] .diary-chip.bad { color: var(--c-amber); }
+:root[data-mode='light'] .acad :is(.g-mid, .warn-note > .icon) { color: var(--c-amber); }
+:root[data-mode='light'] .acad .check-actions button[aria-pressed='true']:nth-child(2) { color: #b91c1c; border-color: #dc2626; }
+:root[data-mode='light'] .acad .doc-btn mark, :root[data-mode='light'] mark { background: #fde68a; color: #422006; }
+
+/* ---------- Paneles más épicos en claro: borde degradado, relieve y sombra con el color del tema ---------- */
+:root[data-mode='light'] .panel:not(.quiet, .chronicle, .levelup, .treasury, .kingdom, .reminders-folded),
+:root[data-mode='light'] .acad :is(.panel, .card):not(.quiet) {
+  background:
+    linear-gradient(180deg, #ffffff 0%, color-mix(in srgb, var(--c2) 5%, #ffffff) 100%) padding-box,
+    linear-gradient(135deg, color-mix(in srgb, var(--c1) 55%, #ffffff), color-mix(in srgb, var(--c3) 50%, #ffffff)) border-box;
+  border: 1px solid transparent;
+  box-shadow: inset 0 1px 0 #fff, 0 1px 2px rgba(40, 20, 80, 0.06), 0 12px 30px color-mix(in srgb, var(--c3) 13%, transparent);
+}
+:root[data-mode='light'] .panel-head h3, :root[data-mode='light'] .acad .panel h3 { color: color-mix(in srgb, var(--c3) 55%, #17141f); }
+:root[data-mode='light'] :is(.item, .page-row) { box-shadow: 0 1px 0 rgba(40, 20, 80, 0.05); }
+:root[data-mode='light'] .today-tile { background: linear-gradient(180deg, #fff, color-mix(in srgb, var(--c2) 5%, #fff)); box-shadow: 0 6px 18px color-mix(in srgb, var(--c3) 10%, transparent); }
+:root[data-mode='light'] .today-tile.streak-tile .today-lbl .muted { color: var(--c-orange); }
+/* Enlaces y textos de acento rosa: más profundos para que se lean sobre blanco */
+:root[data-mode='light'] .link:not(.danger-text) { color: color-mix(in srgb, var(--c2) 78%, #000); }
+:root[data-mode='light'] .eyebrow { color: color-mix(in srgb, var(--c2) 70%, #000); }
+:root[data-mode='light'] :is(.attr-level, .hero-title, .levelbar-title, .rate-result .mono, .rate-foot .mono, .focus-stats .mid .mono, .streak) { color: color-mix(in srgb, var(--c2) 78%, #000); }
