@@ -91,3 +91,17 @@ m = mediatriz(A, B) color=rojo nombre="Mediatriz"`;
     expect(prettyFormula('sqrt(x) * pi')).toBe('√(x)·π');
   });
 });
+
+import { dataOf as _dataOf, rowsOf as _rowsOf } from './geometry';
+describe('tabla (estilo Desmos)', () => {
+  it('lee tablas de datos y de función', () => {
+    const g = parseGeometry('f = funcion("x^2")\nT = tabla(f, -2, 2, 1)\nD = tabla("1,2,3", "2,4,9")');
+    expect(_rowsOf(g.commands[1])).toEqual([-2, -1, 0, 1, 2]);
+    expect(_dataOf('1, 2, 3', '2,4,9')).toEqual({ xs: [1, 2, 3], ys: [2, 4, 9] });
+  });
+  it('avisa si faltan datos o la función no existe', () => {
+    expect(() => parseGeometry('D = tabla("1,2", "3")')).toThrow(/mismas x/);
+    expect(() => parseGeometry('A = punto(0,0)\nT = tabla(A, 0, 1)')).toThrow(/funcion/);
+    expect(() => parseGeometry('f = funcion("x")\nT = tabla(f, 0, 1000, 1)')).toThrow(/40 filas/);
+  });
+});

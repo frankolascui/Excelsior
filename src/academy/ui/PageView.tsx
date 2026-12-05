@@ -21,6 +21,7 @@ import { WriteBoard } from './WriteBoard';
 const md = () => import('./Markdown');
 const Markdown = lazy(() => md().then((m) => ({ default: m.Markdown })));
 const Toc = lazy(() => md().then((m) => ({ default: m.Toc })));
+const TocSide = lazy(() => md().then((m) => ({ default: m.TocSide })));
 
 /**
  * Lo que se dibuja de una hoja: las preguntas de «Compruébalo» con su solución unida
@@ -316,10 +317,13 @@ function StudyModes({ pageId, markdown, checks }: { pageId: string; markdown: st
         {!starred && <span className="muted small">Esta hoja no marca nada con ★</span>}
       </div>
       {shown === 'leer' && (
-        <>
-          <Suspense fallback={null}><Toc text={markdown} /></Suspense>
-          <Suspense fallback={<p className="muted">Cargando…</p>}><Markdown text={markdown} checks={checks} /></Suspense>
-        </>
+        <div className="read-grid">
+          <Suspense fallback={null}><TocSide text={markdown} /></Suspense>
+          <div className="read-main">
+            <Suspense fallback={null}><Toc text={markdown} /></Suspense>
+            <Suspense fallback={<p className="muted">Cargando…</p>}><Markdown text={markdown} checks={checks} /></Suspense>
+          </div>
+        </div>
       )}
       {shown === 'estrella' && (
         <>

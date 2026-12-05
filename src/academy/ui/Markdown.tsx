@@ -1,4 +1,4 @@
-import { createContext, memo, useContext } from 'react';
+import { createContext, memo, useContext, useEffect, useState } from 'react';
 import ReactMarkdown, { type Components } from 'react-markdown';
 import remarkBreaks from 'remark-breaks';
 import remarkGfm from 'remark-gfm';
@@ -95,6 +95,48 @@ export const Markdown = memo(function Markdown({ text, checks }: { text: string;
   );
   return checks ? <ChecksCtx.Provider value={checks}>{md}</ChecksCtx.Provider> : md;
 });
+
+/** Índice fijo al lado de la hoja (pantallas anchas): siempre visible, marca el apartado que estás leyendo. */
+export function TocSide({ text }: { text: string }) {
+  const hs = headingsOf(text);
+  const [cur, setCur] = useState<string | null>(null);
+  const key = hs.map((h) => h.slug).join('|');
+  useEffect(() => {
+    const els = hs.map((h) => document.getElementById(h.slug)).filter((e): e is HTMLElement => !!e);
+    if (!els.length || typeof IntersectionObserver === 'undefined') return;
+    const seen = new Map<string, boolean>();
+    const io = new IntersectionObserver((es) => {
+      for (const e of es) seen.set(e.target.id, e.isIntersecting);
+      // El apartado actual es el último título que ya pasó por la parte alta de la pantalla.
+      const above = els.filter((el) => el.getBoundingClientRect().top < window.innerHeight * 0.35);
+      setCur((above[above.length - 1] ?? els[0]).id);
+    }, { rootMargin: '0px 0px -60% 0px', threshold: [0, 1] });
+    els.forEach((e) => io.observe(e));
+    const onScroll = () => {
+      const above = els.filter((el) => el.getBoundingClientRect().top < window.innerHeight * 0.35);
+      setCur((above[above.length - 1] ?? els[0]).id);
+    };
+    window.addEventListener('scroll', onScroll, { passive: true });
+    onScroll();
+    return () => { io.disconnect(); window.removeEventListener('scroll', onScroll); };
+  }, [key]);
+  if (hs.length < 2) return null;
+  return (
+    <aside className="toc-side" aria-label="Índice de la hoja">
+      <p className="toc-side-title">Índice</p>
+      <ol>
+        {hs.map((h) => (
+          <li key={h.slug} className={h.level === 3 ? 'sub' : undefined}>
+            <a href={`#${h.slug}`} aria-current={cur === h.slug ? 'location' : undefined}
+              onClick={(e) => { e.preventDefault(); document.getElementById(h.slug)?.scrollIntoView({ behavior: 'smooth', block: 'start' }); }}>
+              {h.text}
+            </a>
+          </li>
+        ))}
+      </ol>
+    </aside>
+  );
+}
 
 /** Índice de la hoja: plegado por defecto para que no ocupe sitio. Solo aparece si hay al menos dos apartados. */
 export function Toc({ text }: { text: string }) {

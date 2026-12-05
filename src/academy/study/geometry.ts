@@ -53,7 +53,7 @@ export const GEO_FNS = {
   circulo: [2, 2], arco: [3, 3], semicircunferencia: [2, 2], poligono: [3, 20],
   medio: [2, 2], mediatriz: [2, 2], perpendicular: [2, 2], paralela: [2, 2], bisectriz: [3, 3],
   interseccion: [2, 3], angulo: [3, 3], tangente: [2, 2], circunscrita: [3, 3], inscrita: [3, 3],
-  texto: [3, 3], funcion: [1, 3], deslizador: [2, 4], sobre: [2, 3],
+  texto: [3, 3], funcion: [1, 3], deslizador: [2, 4], sobre: [2, 3], tabla: [2, 4],
 } as const satisfies Record<string, readonly [number, number]>;
 export type GeoFn = keyof typeof GEO_FNS;
 
@@ -235,6 +235,23 @@ export function parseGeometry(code: string): Geometry {
     if (fn === 'sobre' && (args[0].kind !== 'ref' || args.slice(1).some((a) => a.kind !== 'num'))) {
       throw new GeoError(line, 'sobre va con un objeto y una x: P = sobre(f, 1)');
     }
+    if (fn === 'tabla') {
+      if (args[0].kind === 'str') {
+        // Tabla de datos: T = tabla("-2,-1,0,1,2", "4,1,0,1,4"). Cada fila es un punto que se arrastra.
+        if (args.length !== 2 || args[1].kind !== 'str') throw new GeoError(line, 'tabla de datos: T = tabla("1,2,3", "2,4,9")  (las x y luego las y)');
+        const { xs, ys } = dataOf(args[0].value, args[1].value, line);
+        if (xs.length > 30) throw new GeoError(line, 'la tabla admite hasta 30 filas');
+        void ys;
+      } else {
+        // Tabla de una función: T = tabla(f, -3, 3, 1). Las filas son puntos de la curva.
+        const f = commands.find((c) => c.id === (args[0] as { name: string }).name);
+        if (args[0].kind !== 'ref' || f?.fn !== 'funcion') throw new GeoError(line, 'tabla de una función: T = tabla(f, -3, 3, 1), con f = funcion("x^2")');
+        if (args.length < 3 || args.slice(1).some((a) => a.kind !== 'num')) throw new GeoError(line, 'tabla(f, desde, hasta, paso): lleva números');
+        const [, a, b, st] = args.map((x) => (x.kind === 'num' ? x.value : NaN));
+        const step = Number.isFinite(st) ? st : 1;
+        if (!(step > 0) || (Math.abs(b - a) / step) > 40) throw new GeoError(line, 'el paso debe ser positivo y dar como mucho 40 filas');
+      }
+    }
     const cmd: GeoCommand = { id, fn, args, step, line };
     // Opciones detrás: color=rojo  discontinua  grosor=3  nombre="Mediatriz"  oculto
     const opts = m[4].match(/[a-zA-Záéíóú]+(?:=(?:"[^"]*"|\S+))?/g) ?? [];
@@ -264,6 +281,25 @@ export function parseGeometry(code: string): Geometry {
   });
   if (!commands.length) throw new GeoError(1, 'el dibujo está vacío');
   return { commands, steps: Math.max(...commands.map((c) => c.step)) + 1, light, axes, grid };
+}
+
+/** Lee las dos listas de una tabla de datos: «1, 2, 3» y «2, 4, 9». */
+export function dataOf(xsText: string, ysText: string, line = 0): { xs: number[]; ys: number[] } {
+  const list = (t: string) => t.split(/[,;]/).map((v) => v.trim()).filter((v) => v !== '').map((v) => Number(v.replace(',', '.')));
+  const xs = list(xsText);
+  const ys = list(ysText);
+  if (!xs.length || xs.length !== ys.length) throw new GeoError(line, `la tabla necesita las mismas x que y (hay ${xs.length} x y ${ys.length} y)`);
+  if ([...xs, ...ys].some((v) => !Number.isFinite(v))) throw new GeoError(line, 'la tabla solo lleva números');
+  return { xs, ys };
+}
+
+/** Las x de una tabla de función: desde, hasta, paso. */
+export function rowsOf(k: GeoCommand): number[] {
+  const [, a, b, st] = k.args.map((x) => (x.kind === 'num' ? x.value : NaN));
+  const step = Number.isFinite(st) ? st : 1;
+  const n = Math.floor(Math.abs(b - a) / step + 1e-9);
+  const dir = b >= a ? 1 : -1;
+  return Array.from({ length: n + 1 }, (_, i) => Math.round((a + dir * i * step) * 1e9) / 1e9);
 }
 
 /** Puntos clave de una o varias funciones, como los que marca Desmos: cortes con los ejes, máximos, mínimos y cortes entre curvas. */

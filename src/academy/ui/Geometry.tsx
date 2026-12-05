@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { compileFormula, keyPoints, parseGeometry, prettyFormula, sliderOf, type GeoArg, type GeoCommand, type Geometry } from '../study/geometry';
+import { compileFormula, dataOf, rowsOf, keyPoints, parseGeometry, prettyFormula, sliderOf, type GeoArg, type GeoCommand, type Geometry } from '../study/geometry';
 import { Icon } from './Icon';
 import { ZoomLayer } from './Zoom';
 
@@ -58,6 +58,7 @@ function build(board: Any, g: Geometry, upto: number, c: ReturnType<typeof color
   let nf = 0;
   for (const raw of g.commands) {
     if (raw.step >= upto) break;
+    if (raw.fn === 'tabla') { buildTable(board, raw, o, c, live); continue; }
     if (raw.fn === 'deslizador') continue; // se mueve con la barra de encima del dibujo
     const cmd = raw.fn === 'funcion' ? { ...raw, color: raw.color ?? c.pal[nf++ % c.pal.length], hidden: raw.hidden || live.off.has(raw.id) } : raw;
     let args = cmd.args.map(val);
@@ -72,6 +73,27 @@ function build(board: Any, g: Geometry, upto: number, c: ReturnType<typeof color
     if (ob && !cmd.hidden) measure(board, cmd, ob, c);
   }
   return o;
+}
+
+/** Tabla estilo Desmos: cada fila es un punto del dibujo. De datos = se arrastra; de función = sigue la curva. */
+export const tablePointKey = (id: string, i: number) => `${id}#${i}`;
+function buildTable(board: Any, k: GeoCommand, o: Record<string, Any>, c: ReturnType<typeof colorsOf>, live: Live) {
+  const look = { fixed: true, withLabel: false, size: 4, strokeWidth: 1.5, strokeColor: k.color ?? c.accent, fillColor: k.color ?? c.accent, highlight: false, showInfobox: false };
+  if (k.args[0].kind === 'str') {
+    const { xs, ys } = dataOf(k.args[0].value, (k.args[1] as { value: string }).value);
+    xs.forEach((x, i) => {
+      const key = tablePointKey(k.id, i);
+      const [px, py] = live.moved.get(key) ?? [x, ys[i]];
+      const p = board.create('point', [px, py], look);
+      p.setAttribute({ fixed: !live.draggable, highlight: live.draggable });
+      if (live.draggable) p.on('drag', () => { live.moved.set(key, [p.X(), p.Y()]); live.onMove?.(); });
+      o[key] = p;
+    });
+  } else {
+    const f = o[(k.args[0] as { name: string }).name]?.__f as ((x: number) => number) | undefined;
+    if (!f) return;
+    rowsOf(k).forEach((x, i) => { o[tablePointKey(k.id, i)] = board.create('point', [x, () => f(x)], look); });
+  }
 }
 
 /** Medidas que se recalculan solas al mover los puntos (estilo GeoGebra). */
@@ -206,7 +228,7 @@ function boxOf(objs: Any[], g: Geometry): Box {
 }
 
 /** Lo que la figura puede pedirle a su tablero: acercar, alejar, encuadrar y redibujar al mover un deslizador. */
-interface BoardApi { update: () => void; zoom: (inward: boolean) => void; fit: () => void; show: (id: string, on: boolean) => void }
+interface BoardApi { setPoint: (key: string, x: number, y: number) => void; update: () => void; zoom: (inward: boolean) => void; fit: () => void; show: (id: string, on: boolean) => void }
 
 /** El tablero: dibuja los pasos que tocan dentro de `el`. */
 function GeoBoard({ g, step, big, live, version, onView, api }: {
@@ -341,6 +363,7 @@ function GeoBoard({ g, step, big, live, version, onView, api }: {
         onView?.(now.some((v, i) => Math.abs(v - start[i]) > w0 * 0.01));
       });
       api?.({
+        setPoint: (key, x, y) => { const ob = objs[key]; if (ob) { ob.setPosition(JXG.COORDS_BY_USER, [x, y]); board.update(); } },
         update: () => { board?.update(); laterKeys(); },
         show: (id, on) => { const ob = objs[id]; if (ob) { ob.setAttribute({ visible: on }); if (ob.label) ob.label.setAttribute({ visible: on }); } refreshKeys(); },
         zoom: (inward) => (inward ? board.zoomIn() : board.zoomOut()),
@@ -407,6 +430,61 @@ function Legend({ g, upto, live, light, onToggle }: { g: Geometry; upto: number;
   );
 }
 
+/** Tablas de valores al estilo Desmos, unidas al dibujo: arrastra un punto y cambia la fila; escribe en una celda y se mueve el punto. */
+function ValueTables({ g, upto, live, boards, onEdit }: { g: Geometry; upto: number; live: Live; boards: Map<string, BoardApi>; onEdit: () => void }) {
+  const tabs = g.commands.filter((k) => k.fn === 'tabla' && k.step < upto && !k.hidden);
+  if (!tabs.length) return null;
+  const vars = new Set(g.commands.filter((k) => k.fn === 'deslizador').map((k) => k.id));
+  return (
+    <div className="geo-tables">
+      {tabs.map((k) => {
+        if (k.args[0].kind === 'str') {
+          const { xs, ys } = dataOf(k.args[0].value, (k.args[1] as { value: string }).value);
+          const rows = xs.map((x, i) => live.moved.get(tablePointKey(k.id, i)) ?? [x, ys[i]]);
+          const edit = (i: number, col: 0 | 1, text: string) => {
+            const v = Number(text.replace(',', '.'));
+            if (text.trim() === '' || !Number.isFinite(v)) return;
+            const cur = live.moved.get(tablePointKey(k.id, i)) ?? [xs[i], ys[i]];
+            const next: [number, number] = col === 0 ? [v, cur[1]] : [cur[0], v];
+            live.moved.set(tablePointKey(k.id, i), next);
+            boards.forEach((b) => b.setPoint(tablePointKey(k.id, i), next[0], next[1]));
+            onEdit();
+          };
+          return (
+            <table key={k.id} className="geo-table" aria-label={k.label ?? 'Tabla de valores'}>
+              <thead><tr><th>x</th><th>y</th></tr></thead>
+              <tbody>
+                {rows.map((r, i) => (
+                  <tr key={i}>
+                    {[0, 1].map((col) => (
+                      <td key={col}><input className="geo-cell" inputMode="decimal" aria-label={`${col ? 'y' : 'x'}, fila ${i + 1}`}
+                        defaultValue={fmt(r[col]).replace(/\./g, '')} key={`${i}-${col}-${r[col].toFixed(4)}`}
+                        onBlur={(e) => edit(i, col as 0 | 1, e.target.value.replace(/\s/g, ''))}
+                        onKeyDown={(e) => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); }} /></td>
+                    ))}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          );
+        }
+        const fk = g.commands.find((c) => c.id === (k.args[0] as { name: string }).name);
+        if (!fk) return null;
+        const src = String((fk.args[0] as { value: string }).value);
+        let f: (x: number) => number;
+        try { const raw = compileFormula(src, vars); f = (x) => raw(x, (n) => live.vals.get(n) ?? NaN); } catch { return null; }
+        const name = fk.label && /\(x\)$/.test(fk.label) ? fk.label : /^[a-z]$/i.test(fk.id) ? `${fk.id}(x)` : 'y';
+        return (
+          <table key={k.id} className="geo-table" aria-label={`Tabla de ${name}`}>
+            <thead><tr><th>x</th><th>{name}</th></tr></thead>
+            <tbody>{rowsOf(k).map((x) => <tr key={x}><td>{fmt(x)}</td><td>{fmt(f(x))}</td></tr>)}</tbody>
+          </table>
+        );
+      })}
+    </div>
+  );
+}
+
 /**
  * Un bloque ```geometria: la figura la dibuja la app con JSXGraph a partir de las órdenes
  * (study/geometry.ts). Con «---» hay pasos ◀ ▶. Como en GeoGebra: los puntos libres se arrastran y todo lo que
@@ -421,11 +499,12 @@ export function GeometryFigure({ code }: { code: string }) {
   const [dirty, setDirty] = useState(false);
   const [viewMoved, setViewMoved] = useState(false);
   const [version, setVersion] = useState(0);
+  const [, setRev] = useState(0);
   const boards = useRef(new Map<string, BoardApi>()).current;
   const live = useMemo<Live>(() => {
     const vals = new Map<string, number>();
     if ('g' in parsed && parsed.g) for (const k of parsed.g.commands) if (k.fn === 'deslizador') vals.set(k.id, sliderOf(k).value);
-    return { moved: new Map(), vals, off: new Set(), draggable: true, onMove: () => setDirty(true) };
+    return { moved: new Map(), vals, off: new Set(), draggable: true, onMove: () => { setDirty(true); setRev((n) => n + 1); } };
   }, [parsed]);
   if (!('g' in parsed) || !parsed.g) {
     return (
@@ -440,11 +519,11 @@ export function GeometryFigure({ code }: { code: string }) {
   const restore = () => {
     live.moved.clear();
     for (const k of g.commands) if (k.fn === 'deslizador') live.vals.set(k.id, sliderOf(k).value);
-    setDirty(false); setViewMoved(false); setVersion((v) => v + 1);
+    setDirty(false); setViewMoved(false); setVersion((v) => v + 1); setRev((n) => n + 1);
   };
   const reg = (name: string) => (a: BoardApi | null) => { if (a) boards.set(name, a); else boards.delete(name); };
   const small = () => boards.get('small');
-  const interactive = g.commands.some((k) => (k.fn === 'punto' && !k.fixed && k.args.every((a) => a.kind === 'num')) || k.fn === 'sobre');
+  const interactive = g.commands.some((k) => (k.fn === 'punto' && !k.fixed && k.args.every((a) => a.kind === 'num')) || k.fn === 'sobre' || (k.fn === 'tabla' && k.args[0].kind === 'str'));
   const hasSliders = g.commands.some((k) => k.fn === 'deslizador');
   return (
     <figure className="svg-figure geo-figure">
@@ -464,8 +543,9 @@ export function GeometryFigure({ code }: { code: string }) {
         {dirty && <button type="button" className="ghost small" aria-label="Restaurar" title="Restaurar los datos de la hoja" onClick={restore}><Icon name="undo" size={14} /> Restaurar</button>}
         <button type="button" className="ghost small" aria-label="Ampliar" onClick={() => setZoom(true)}><Icon name="eye" size={14} /> Ampliar</button>
       </div>
-      <Sliders g={g} upto={shown} live={live} onChange={() => { setDirty(true); boards.forEach((b) => b.update()); }} />
+      <Sliders g={g} upto={shown} live={live} onChange={() => { setDirty(true); setRev((n) => n + 1); boards.forEach((b) => b.update()); }} />
       <GeoBoard g={g} step={shown} live={live} version={version} onView={setViewMoved} api={reg('small')} />
+      <ValueTables g={g} upto={shown} live={live} boards={boards} onEdit={() => { setDirty(true); setRev((n) => n + 1); }} />
       <Legend g={g} upto={shown} live={live} light={g.light} onToggle={(id, on) => boards.forEach((b) => b.show(id, on))} />
       {(interactive || hasSliders) && (
         <figcaption className="muted small geo-hint">
@@ -475,7 +555,7 @@ export function GeometryFigure({ code }: { code: string }) {
       {zoom && (
         <ZoomLayer still label="Dibujo ampliado" onClose={() => { setZoom(false); setVersion((v) => v + 1); }}>
           <div className="geo-zoom">
-            <Sliders g={g} upto={shown} live={live} onChange={() => { setDirty(true); boards.forEach((b) => b.update()); }} />
+            <Sliders g={g} upto={shown} live={live} onChange={() => { setDirty(true); setRev((n) => n + 1); boards.forEach((b) => b.update()); }} />
             <GeoBoard g={g} step={shown} big live={live} version={version} api={reg('big')} />
           </div>
         </ZoomLayer>
