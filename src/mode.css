@@ -210,3 +210,12 @@
 :root[data-mode='light'], :root[data-mode='light'] .acad { --line-strong: color-mix(in srgb, var(--fg) 20%, var(--line)); }
 :root[data-mode='light'] :is(.secondary, .ghost) { background: var(--surface); box-shadow: 0 1px 0 rgba(40, 20, 80, 0.05); }
 :root[data-mode='light'] .pick-btn:not(.impact-tag):not(:hover) { background: var(--surface); }
+
+/* «Volver» pegado arriba al bajar: fondo y texto del modo (antes quedaba negro con texto oscuro) */
+:root[data-mode='light'] .acad .crumbs.stuck > .back-btn {
+  background: color-mix(in srgb, var(--surface) 96%, transparent); color: var(--fg);
+  box-shadow: 0 6px 22px rgba(40, 20, 80, 0.18), 0 0 0 1px color-mix(in srgb, var(--spine, var(--c2)) 40%, transparent);
+}
+:root[data-mode='light'] .kingdom-back.stuck > :first-child { background: var(--surface); color: var(--fg); }
+:root[data-mode='light'] .acad .crumbs:has(> .back-btn), :root[data-mode='light'] .acad .back-btn { color: var(--fg); }
+:root[data-mode='light'] .acad .crumbs a, :root[data-mode='light'] .acad .crumbs .link { color: var(--fg); text-decoration-color: color-mix(in srgb, var(--fg) 45%, transparent); }
