@@ -1,5 +1,6 @@
 // Piezas de interfaz reutilizables: ventana (Modal), menú «⋯» (Menu) y zona para soltar archivos (DropZone).
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from 'react';
+import { createPortal } from 'react-dom';
 import { sfx } from '../sfx';
 import { Icon, type IconName } from './Icon';
 
@@ -27,42 +28,72 @@ export function Modal({ title, onClose, children, footer }: { title: string; onC
 export interface MenuItem { icon: IconName; label: string; onSelect: () => unknown; danger?: boolean; disabled?: boolean }
 
 /** Botón «⋯» que despliega las acciones de una fila. Así cada fila tiene un botón en vez de cuatro. */
+/**
+ * Dónde poner una lista desplegable junto a su botón. Va con position: fixed (en un portal), así ningún panel la recorta.
+ * Se abre hacia abajo si cabe; si no, hacia donde haya más sitio, con scroll si aun así no cabe entera.
+ */
+export function floatingPlace(anchor: HTMLElement, need: number, align: 'left' | 'right' = 'right'): CSSProperties {
+  const r = anchor.getBoundingClientRect();
+  const bar = document.querySelector('.nav');
+  const navTop = bar && getComputedStyle(bar).top === 'auto' ? bar.getBoundingClientRect().top : innerHeight;
+  const gap = 6;
+  const below = Math.min(innerHeight, navTop) - 8 - r.bottom - gap;
+  const above = r.top - 8 - gap;
+  const down = below >= need || below >= above;
+  const s: CSSProperties = {
+    position: 'fixed', zIndex: 95, overflowY: 'auto',
+    maxHeight: Math.max(120, down ? below : above),
+    top: down ? r.bottom + gap : 'auto', bottom: down ? 'auto' : innerHeight - r.top + gap,
+  };
+  if (align === 'left') { s.left = Math.max(8, r.left); s.right = 'auto'; }
+  else { s.right = Math.max(8, innerWidth - r.right); s.left = 'auto'; }
+  return s;
+}
+
+/**
+ * Lista desplegable flotante: se pinta en un portal (no la corta ningún panel con overflow),
+ * se coloca junto al botón y se cierra al pulsar fuera, con Esc, al hacer scroll fuera de ella o al cambiar el tamaño.
+ */
+export function FloatingList({ anchor, need, align, onClose, className, children }: {
+  anchor: RefObject<HTMLElement | null>; need: number; align?: 'left' | 'right'; onClose: () => void; className?: string; children: ReactNode;
+}) {
+  const list = useRef<HTMLUListElement>(null);
+  const [style, setStyle] = useState<CSSProperties>({ position: 'fixed', visibility: 'hidden' });
+  useLayoutEffect(() => { if (anchor.current) setStyle(floatingPlace(anchor.current, need, align)); }, [anchor, need, align]);
+  useEffect(() => {
+    const inside = (t: EventTarget | null) => t instanceof Node && (!!list.current?.contains(t) || !!anchor.current?.contains(t));
+    const onDown = (e: MouseEvent) => { if (!inside(e.target)) onClose(); };
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
+    const onScroll = (e: Event) => { if (!(e.target instanceof Node && list.current?.contains(e.target))) onClose(); };
+    addEventListener('mousedown', onDown);
+    addEventListener('keydown', onKey);
+    addEventListener('scroll', onScroll, true);
+    addEventListener('resize', onClose);
+    return () => {
+      removeEventListener('mousedown', onDown); removeEventListener('keydown', onKey);
+      removeEventListener('scroll', onScroll, true); removeEventListener('resize', onClose);
+    };
+  }, [anchor, onClose]);
+  return createPortal(
+    <div className="acad acad-pop">
+      <ul ref={list} className={className ? `menu-list ${className}` : 'menu-list'} role="menu" style={style}>{children}</ul>
+    </div>,
+    document.body,
+  );
+}
+
 export function Menu({ items, label = 'Más opciones' }: { items: MenuItem[]; label?: string }) {
   const [open, setOpen] = useState(false);
-  const [up, setUp] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
-  /** Si abajo no cabe (final de la lista, un panel que recorta o el menú del móvil), el menú se abre hacia arriba. */
-  function fitsBelow(): boolean {
-    const el = ref.current;
-    if (!el) return true;
-    const r = el.getBoundingClientRect();
-    const need = items.length * 40 + 24;
-    const bar = document.querySelector('.nav');
-    const navTop = bar && getComputedStyle(bar).top === 'auto' ? bar.getBoundingClientRect().top : innerHeight;
-    let limit = Math.min(innerHeight, navTop);
-    for (let p = el.parentElement; p && p !== document.body; p = p.parentElement) {
-      const o = getComputedStyle(p);
-      if (/(hidden|auto|scroll|clip)/.test(o.overflowY + o.overflow)) { limit = Math.min(limit, p.getBoundingClientRect().bottom); break; }
-    }
-    return r.bottom + need <= limit || r.top - need < 0;
-  }
-  useEffect(() => {
-    if (!open) return;
-    const close = (e: MouseEvent | KeyboardEvent) => {
-      if (e instanceof KeyboardEvent ? e.key === 'Escape' : !ref.current?.contains(e.target as Node)) setOpen(false);
-    };
-    addEventListener('mousedown', close);
-    addEventListener('keydown', close);
-    return () => { removeEventListener('mousedown', close); removeEventListener('keydown', close); };
-  }, [open]);
+  const close = useRef(() => setOpen(false)).current;
   return (
     <div className="menu" ref={ref}>
       <button type="button" className="icon-btn" aria-label={label} title={label} aria-expanded={open}
-        onClick={(e) => { e.preventDefault(); e.stopPropagation(); if (!open) setUp(!fitsBelow()); setOpen(!open); sfx.tick(); }}>
+        onClick={(e) => { e.preventDefault(); e.stopPropagation(); setOpen(!open); sfx.tick(); }}>
         <Icon name="more" />
       </button>
       {open && (
-        <ul className={up ? 'menu-list up' : 'menu-list'} role="menu">
+        <FloatingList anchor={ref} need={items.length * 42 + 14} onClose={close}>
           {items.map((it) => (
             <li key={it.label}>
               <button type="button" role="menuitem" className={it.danger ? 'danger' : undefined} disabled={it.disabled}
@@ -71,7 +102,7 @@ export function Menu({ items, label = 'Más opciones' }: { items: MenuItem[]; la
               </button>
             </li>
           ))}
-        </ul>
+        </FloatingList>
       )}
     </div>
   );

@@ -15,7 +15,7 @@ import type { Page, Subject } from '../study/types';
 import { sfx } from '../sfx';
 import { Icon } from './Icon';
 import { askConfirm } from './Dialog';
-import { Menu } from './Kit';
+import { FloatingList, Menu } from './Kit';
 import { WriteBoard } from './WriteBoard';
 
 // Las fórmulas (KaTeX) pesan mucho: se cargan solo al abrir una hoja.
@@ -261,22 +261,29 @@ export function PageView({ subjectId, topicId, pageId, edit: wantEdit }: Props) 
 
 /** «Recuadro ▾»: la lista de los seis tipos; al elegir uno se mete en el cursor. */
 function CalloutPicker({ onPick }: { onPick: (k: CalloutKind) => void }) {
-  const ref = useRef<HTMLDetailsElement>(null);
+  const ref = useRef<HTMLButtonElement>(null);
+  const [open, setOpen] = useState(false);
+  const close = useRef(() => setOpen(false)).current;
+  const kinds = Object.keys(CALLOUTS) as CalloutKind[];
   return (
-    <details className="callout-picker" ref={ref}>
-      <summary className="secondary">Recuadro ▾</summary>
-      <ul className="menu-list" role="menu">
-        {(Object.keys(CALLOUTS) as CalloutKind[]).map((k) => (
-          <li key={k}>
-            <button type="button" role="menuitem" title={CALLOUTS[k].hint}
-              onMouseDown={(e) => e.preventDefault() /* el editor no pierde lo que tenías elegido */}
-              onClick={() => { ref.current?.removeAttribute('open'); onPick(k); }}>
-              <span className={`callout-dot callout-${k}`} /> {CALLOUTS[k].title}
-            </button>
-          </li>
-        ))}
-      </ul>
-    </details>
+    <div className="callout-picker">
+      <button type="button" ref={ref} className="secondary" aria-expanded={open}
+        onMouseDown={(e) => e.preventDefault() /* el editor no pierde lo que tenías elegido */}
+        onClick={() => setOpen(!open)}>Recuadro ▾</button>
+      {open && (
+        <FloatingList anchor={ref} need={kinds.length * 42 + 14} align="left" onClose={close} className="callout-list">
+          {kinds.map((k) => (
+            <li key={k}>
+              <button type="button" role="menuitem" title={CALLOUTS[k].hint}
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={() => { setOpen(false); onPick(k); }}>
+                <span className={`callout-dot callout-${k}`} /> {CALLOUTS[k].title}
+              </button>
+            </li>
+          ))}
+        </FloatingList>
+      )}
+    </div>
   );
 }
 

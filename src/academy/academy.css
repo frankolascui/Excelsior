@@ -298,7 +298,9 @@
 .acad .callout-picker { position: relative; }
 .acad .callout-picker > summary { list-style: none; cursor: pointer; }
 .acad .callout-picker > summary::-webkit-details-marker { display: none; }
-.acad .callout-picker .menu-list { left: 0; right: auto; min-width: 260px; }
+.acad .callout-list { min-width: 260px; }
+/* Listas flotantes (FloatingList): van en un portal con position: fixed, por encima de todo. */
+.acad.acad-pop { min-height: 0; background: none; }
 .acad .callout-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--cc, var(--spine)); flex: none; }
 .acad .callout-dot.callout-imagina { --cc: var(--spine); }
 .acad .md .table-wrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 12px; }
@@ -936,7 +938,6 @@ html.wb-open .acad .paper { padding-inline: 22px; }
   .acad .tab-move .icon { transform: rotate(-90deg); }
   .acad .tab:has(.tab-move) a { padding-right: 54px; }
 }
-.acad .menu-list.up { top: auto; bottom: calc(100% + 6px); }
 
 /* Móvil: la hoja aprovecha el ancho y las tablas no parten palabras letra a letra. */
 @media (max-width: 760px) {
