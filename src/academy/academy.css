@@ -1165,3 +1165,15 @@ html.wb-open .acad .reader { max-width: 860px; }
 .acad .voy-bar i.l-verde { background: #16a34a; } .acad .voy-bar i.l-amarillo { background: #d97706; } .acad .voy-bar i.l-rojo { background: #dc2626; }
 .acad .voy-pct { text-align: right; font-variant-numeric: tabular-nums; font-size: 13px; }
 .acad .voy-changes ul { margin: 4px 0 0; padding-left: 18px; display: grid; gap: 4px; font-size: 14px; }
+
+/* Tablas en horizontal (x arriba, y debajo) y valores escritos */
+.acad .geo-tables { gap: 8px; }
+.acad .geo-table-wrap { max-width: 100%; overflow-x: auto; }
+.acad .geo-table.h { min-width: 0; font-size: 13px; }
+.acad .geo-table.h th { padding: 2px 8px; white-space: nowrap; text-align: center; }
+.acad .geo-table.h td { padding: 1px 4px; min-width: 3.2em; }
+.acad .geo-table.h .geo-cell { width: 3.6em; height: 22px; }
+.acad .geo-pts { display: flex; flex-wrap: wrap; gap: 6px 14px; width: 100%; font-size: 14px; }
+.acad .geo-pt { display: inline-flex; align-items: center; gap: 2px; }
+.acad .geo-pt .geo-cell { width: 3.6em; height: 24px; border: 1px solid var(--line); border-radius: 6px; }
+.acad .geo-slider-num { width: 5.2em; background: var(--surface); border: 1px solid var(--line); color: var(--fg); border-radius: 6px; padding: 2px 4px; font: inherit; font-size: 13px; text-align: center; }

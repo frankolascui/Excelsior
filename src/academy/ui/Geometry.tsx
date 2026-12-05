@@ -45,7 +45,7 @@ interface Live {
   onMove?: () => void;
 }
 
-const fmt = (n: number) => (Number.isFinite(n) ? n.toLocaleString('es-ES', { maximumFractionDigits: 2 }) : '—');
+const fmt = (n: number) => (Number.isFinite(n) ? (Math.abs(n) < 0.005 ? 0 : n).toLocaleString('es-ES', { maximumFractionDigits: 2 }) : '—');
 /** Pendiente de f en x (derivada numérica centrada). */
 const slope = (f: (x: number) => number, x: number) => { const h = 1e-4; return (f(x + h) - f(x - h)) / (2 * h); };
 
@@ -396,7 +396,8 @@ function Sliders({ g, upto, live, onChange }: { g: Geometry; upto: number; live:
             <span className="geo-slider-name">{s.label}</span>
             <input type="range" min={s.min} max={s.max} step={s.step} value={v} aria-label={`Deslizador ${s.label}`}
               onChange={(e) => { live.vals.set(s.id, Number(e.target.value)); force((n) => n + 1); onChange(); }} />
-            <output className="geo-slider-val">{fmt(v)}</output>
+            <input className="geo-slider-num" type="number" step={s.step} min={s.min} max={s.max} value={Number.isFinite(v) ? Math.round(v * 1000) / 1000 : ''} aria-label={`Valor de ${s.label}`}
+              onChange={(e) => { const n = Number(e.target.value); if (e.target.value !== '' && Number.isFinite(n)) { live.vals.set(s.id, Math.min(s.max, Math.max(s.min, n))); force((k) => k + 1); onChange(); } }} />
           </label>
         );
       })}
@@ -433,17 +434,36 @@ function Legend({ g, upto, live, light, onToggle }: { g: Geometry; upto: number;
 /** Tablas de valores al estilo Desmos, unidas al dibujo: arrastra un punto y cambia la fila; escribe en una celda y se mueve el punto. */
 function ValueTables({ g, upto, live, boards, onEdit }: { g: Geometry; upto: number; live: Live; boards: Map<string, BoardApi>; onEdit: () => void }) {
   const tabs = g.commands.filter((k) => k.fn === 'tabla' && k.step < upto && !k.hidden);
-  if (!tabs.length) return null;
+  const pts = g.commands.filter((k) => k.fn === 'punto' && k.coords && !k.fixed && k.step < upto && k.args.every((a) => a.kind === 'num'));
+  if (!tabs.length && !pts.length) return null;
   const vars = new Set(g.commands.filter((k) => k.fn === 'deslizador').map((k) => k.id));
+  /** Celda que se escribe: Enter o salir de la celda la aplica. */
+  const Cell = ({ value, label, onSet }: { value: number; label: string; onSet: (v: number) => void }) => (
+    <input className="geo-cell" inputMode="decimal" aria-label={label} defaultValue={fmt(value).replace(/\./g, '')} key={value.toFixed(4)}
+      onBlur={(e) => { const v = Number(e.target.value.replace(/\s/g, '').replace(',', '.')); if (e.target.value.trim() !== '' && Number.isFinite(v)) onSet(v); }}
+      onKeyDown={(e) => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); }} />
+  );
   return (
     <div className="geo-tables">
+      {pts.length > 0 && (
+        <div className="geo-pts">
+          {pts.map((k) => {
+            const cur = live.moved.get(k.id) ?? [(k.args[0] as { value: number }).value, (k.args[1] as { value: number }).value];
+            const set = (x: number, y: number) => { live.moved.set(k.id, [x, y]); boards.forEach((b) => b.setPoint(k.id, x, y)); onEdit(); };
+            return (
+              <span key={k.id} className="geo-pt"><b>{k.label ?? k.id}</b> (
+                <Cell value={cur[0]} label={`x de ${k.id}`} onSet={(v) => set(v, cur[1])} />,
+                <Cell value={cur[1]} label={`y de ${k.id}`} onSet={(v) => set(cur[0], v)} />)</span>
+            );
+          })}
+        </div>
+      )}
       {tabs.map((k) => {
+        // Las tablas van en horizontal (x arriba, y debajo): ocupan 2 filas aunque tengan 30 puntos.
         if (k.args[0].kind === 'str') {
           const { xs, ys } = dataOf(k.args[0].value, (k.args[1] as { value: string }).value);
           const rows = xs.map((x, i) => live.moved.get(tablePointKey(k.id, i)) ?? [x, ys[i]]);
-          const edit = (i: number, col: 0 | 1, text: string) => {
-            const v = Number(text.replace(',', '.'));
-            if (text.trim() === '' || !Number.isFinite(v)) return;
+          const edit = (i: number, col: 0 | 1, v: number) => {
             const cur = live.moved.get(tablePointKey(k.id, i)) ?? [xs[i], ys[i]];
             const next: [number, number] = col === 0 ? [v, cur[1]] : [cur[0], v];
             live.moved.set(tablePointKey(k.id, i), next);
@@ -451,21 +471,18 @@ function ValueTables({ g, upto, live, boards, onEdit }: { g: Geometry; upto: num
             onEdit();
           };
           return (
-            <table key={k.id} className="geo-table" aria-label={k.label ?? 'Tabla de valores'}>
-              <thead><tr><th>x</th><th>y</th></tr></thead>
-              <tbody>
-                {rows.map((r, i) => (
-                  <tr key={i}>
-                    {[0, 1].map((col) => (
-                      <td key={col}><input className="geo-cell" inputMode="decimal" aria-label={`${col ? 'y' : 'x'}, fila ${i + 1}`}
-                        defaultValue={fmt(r[col]).replace(/\./g, '')} key={`${i}-${col}-${r[col].toFixed(4)}`}
-                        onBlur={(e) => edit(i, col as 0 | 1, e.target.value.replace(/\s/g, ''))}
-                        onKeyDown={(e) => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); }} /></td>
-                    ))}
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+            <div key={k.id} className="geo-table-wrap">
+              <table className="geo-table h" aria-label={k.label ?? 'Tabla de valores'}>
+                <tbody>
+                  {([0, 1] as const).map((col) => (
+                    <tr key={col}>
+                      <th scope="row">{col ? 'y' : 'x'}</th>
+                      {rows.map((r, i) => <td key={i}><Cell value={r[col]} label={`${col ? 'y' : 'x'}, punto ${i + 1}`} onSet={(v) => edit(i, col, v)} /></td>)}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           );
         }
         const fk = g.commands.find((c) => c.id === (k.args[0] as { name: string }).name);
@@ -474,11 +491,16 @@ function ValueTables({ g, upto, live, boards, onEdit }: { g: Geometry; upto: num
         let f: (x: number) => number;
         try { const raw = compileFormula(src, vars); f = (x) => raw(x, (n) => live.vals.get(n) ?? NaN); } catch { return null; }
         const name = fk.label && /\(x\)$/.test(fk.label) ? fk.label : /^[a-z]$/i.test(fk.id) ? `${fk.id}(x)` : 'y';
+        const xs = rowsOf(k);
         return (
-          <table key={k.id} className="geo-table" aria-label={`Tabla de ${name}`}>
-            <thead><tr><th>x</th><th>{name}</th></tr></thead>
-            <tbody>{rowsOf(k).map((x) => <tr key={x}><td>{fmt(x)}</td><td>{fmt(f(x))}</td></tr>)}</tbody>
-          </table>
+          <div key={k.id} className="geo-table-wrap">
+            <table className="geo-table h" aria-label={`Tabla de ${name}`}>
+              <tbody>
+                <tr><th scope="row">x</th>{xs.map((x) => <td key={x}>{fmt(x)}</td>)}</tr>
+                <tr><th scope="row">{name}</th>{xs.map((x) => <td key={x}>{fmt(f(x))}</td>)}</tr>
+              </tbody>
+            </table>
+          </div>
         );
       })}
     </div>
