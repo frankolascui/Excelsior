@@ -298,7 +298,9 @@
 .acad .callout-picker { position: relative; }
 .acad .callout-picker > summary { list-style: none; cursor: pointer; }
 .acad .callout-picker > summary::-webkit-details-marker { display: none; }
-.acad .callout-picker .menu-list { left: 0; right: auto; min-width: 260px; }
+.acad .callout-list { min-width: 260px; }
+/* Listas flotantes (FloatingList): van en un portal con position: fixed, por encima de todo. */
+.acad.acad-pop { min-height: 0; background: none; }
 .acad .callout-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--cc, var(--spine)); flex: none; }
 .acad .callout-dot.callout-imagina { --cc: var(--spine); }
 .acad .md .table-wrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 12px; }
@@ -852,3 +854,365 @@
 .acad .sketch-board text.halo, .acad-zoom .sketch-board text.halo { paint-order: stroke; stroke: var(--sk-bg); stroke-width: 6px; stroke-linejoin: round; }
 .acad-zoom .sketch-board { width: min(94vw, 1200px); max-height: 86vh; }
 .acad-zoom .sketch-board svg { max-height: calc(86vh - 20px); }
+
+/* ---------- Ejercicios (pestaña junto a Tarjetas) ---------- */
+.acad .ex-score { display: inline-flex; gap: 10px; align-items: center; font-variant-numeric: tabular-nums; }
+.acad .ex-score .ex-ok { color: #22c55e; display: inline-flex; align-items: center; gap: 3px; }
+.acad .ex-score .ex-fail { color: #ef4444; display: inline-flex; align-items: center; gap: 3px; }
+.acad .ex-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.acad .ex-head h3 { margin: 0; }
+.acad .ex-bar { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; padding: 8px 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); position: sticky; top: 0; z-index: 2; }
+.acad .ex-bar-actions { display: inline-flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.acad .ghost.on { border-color: var(--spine); color: var(--fg); }
+.acad .ex-list { display: grid; gap: 10px; }
+.acad .ex-q { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 12px; align-items: start; padding: 12px 14px; border: 1px solid var(--line); border-left: 4px solid var(--line); border-radius: 12px; background: var(--surface); }
+.acad .ex-q.is-ok { border-left-color: #22c55e; }
+.acad .ex-q.is-fail { border-left-color: #ef4444; }
+.acad .ex-n { min-width: 28px; height: 28px; padding: 0 6px; border-radius: 999px; display: grid; place-items: center; font-weight: 700; font-size: 13px; background: color-mix(in srgb, var(--spine) 25%, transparent); }
+.acad .ex-body { min-width: 0; }
+.acad .ex-body .md > :first-child { margin-top: 0; }
+.acad .ex-body .md > :last-child { margin-bottom: 0; }
+.acad .ex-sol { margin-top: 8px; padding: 8px 12px; border-radius: 10px; border: 1px dashed var(--line); }
+.acad .ex-sol-btn { margin-top: 6px; }
+.acad .ex-marks { display: flex; flex-direction: column; gap: 6px; }
+.acad .ex-mark { display: inline-flex; align-items: center; gap: 5px; padding: 5px 10px; border-radius: 999px; border: 1px solid var(--line); background: transparent; color: var(--muted, inherit); cursor: pointer; font: inherit; font-size: 13px; }
+.acad .ex-mark.ok[aria-pressed='true'] { background: #22c55e; border-color: #22c55e; color: #06210f; }
+.acad .ex-mark.fail[aria-pressed='true'] { background: #ef4444; border-color: #ef4444; color: #fff; }
+.acad .ex-mark.ok:hover { border-color: #22c55e; }
+.acad .ex-mark.fail:hover { border-color: #ef4444; }
+.acad .ex-history ul { list-style: none; padding: 0; margin: 6px 0 0; display: grid; gap: 4px; font-size: 14px; }
+.acad .ex-text { width: 100%; font-family: 'IBM Plex Mono', monospace; font-size: 13px; }
+@media (max-width: 560px) {
+  .acad .ex-q { grid-template-columns: auto minmax(0, 1fr); }
+  .acad .ex-marks { grid-column: 1 / -1; flex-direction: row; justify-content: flex-end; }
+}
+
+/* Pizarra libre (ui/WriteBoard.tsx): panel fijo a la derecha; el resto de la página deja sitio. Móvil: pantalla completa. */
+.acad.wb-host { position: fixed; top: 0; right: 0; bottom: 0; width: clamp(380px, 42vw, 860px); min-height: 0; z-index: 70; background: none; }
+@media (min-width: 1000px) { html.wb-open body { padding-right: clamp(380px, 42vw, 860px); } }
+html.wb-open .acad .paper-actions { position: static; justify-self: start; order: -1; }
+html.wb-open .acad .paper { padding-inline: 22px; }
+@media (max-width: 999px) { .acad.wb-host { left: 0; width: auto; } }
+.acad .write-board {
+  --wb-bg: #141a17; height: 100%; display: flex; flex-direction: column; background: var(--wb-bg);
+  border-left: 1px solid var(--line); box-shadow: -18px 0 40px rgba(0, 0, 0, 0.45);
+}
+.acad .write-board.claro { --wb-bg: #fbfaf5; }
+.acad .wb-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; padding: 8px 10px; background: var(--surface); border-bottom: 1px solid var(--line); }
+.acad .wb-title { width: 100%; display: flex; align-items: baseline; gap: 10px; font-weight: 700; font-size: 14px; color: var(--muted); min-width: 0; }
+.acad .wb-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.acad .wb-status { margin-left: auto; flex: none; font-weight: 500; font-size: 12px; color: var(--muted); }
+.acad .wb-status.st-offline, .acad .wb-status.st-big { color: #f59e0b; }
+.acad .wb-group { display: inline-flex; align-items: center; gap: 3px; }
+.acad .wb-btn { min-width: 32px; height: 32px; padding: 0 7px; border-radius: 9px; border: 1px solid transparent; background: transparent; color: var(--fg); display: inline-grid; place-items: center; cursor: pointer; font: inherit; font-size: 14px; }
+.acad .wb-btn:hover:not(:disabled) { background: var(--surface-2); }
+.acad .wb-btn:disabled { opacity: 0.35; cursor: default; }
+.acad .wb-btn[aria-checked='true'] { background: color-mix(in srgb, var(--spine, #a855f7) 30%, transparent); border-color: var(--spine, #a855f7); }
+.acad .wb-pct { min-width: 58px; font-variant-numeric: tabular-nums; color: var(--muted); }
+.acad .wb-ink { width: 22px; height: 22px; border-radius: 50%; border: 2px solid var(--line); background: var(--ink); cursor: pointer; padding: 0; }
+.acad .wb-ink[aria-checked='true'] { outline: 2px solid var(--spine, #a855f7); outline-offset: 2px; }
+.acad .wb-width { width: 28px; height: 28px; border-radius: 8px; border: 1px solid transparent; background: transparent; display: grid; place-items: center; cursor: pointer; padding: 0; }
+.acad .wb-width span { display: block; border-radius: 50%; background: var(--fg); }
+.acad .wb-width[aria-checked='true'] { border-color: var(--spine, #a855f7); }
+.acad .wb-end { margin-left: auto; display: inline-flex; align-items: center; gap: 3px; }
+.acad .wb-paper { flex: 1; position: relative; min-height: 0; overflow: hidden; }
+.acad .wb-paper canvas { position: absolute; inset: 0; touch-action: none; display: block; cursor: crosshair; }
+.acad .wb-paper.tool-hand canvas, .acad .wb-paper[data-space] canvas { cursor: grab; }
+.acad .wb-paper.tool-eraser canvas { cursor: cell; }
+.acad .wb-paper.tool-text canvas { cursor: text; }
+.acad .wb-empty { position: absolute; left: 50%; top: 40%; transform: translate(-50%, -50%); max-width: 320px; text-align: center; pointer-events: none; }
+.acad .write-board.claro .wb-empty { color: #6b7280; }
+.acad .wb-note { margin: 0; padding: 4px 10px; }
+/* Subir y bajar cada tema desde la lista (sin abrir el menú «⋯»). */
+.acad .tab { position: relative; }
+.acad .tab-move { position: absolute; right: 6px; top: 50%; transform: translateY(-50%); display: flex; flex-direction: column; gap: 1px; opacity: 0; transition: opacity 0.15s; }
+.acad .tab:hover .tab-move, .acad .tab.active .tab-move, .acad .tab-move:focus-within { opacity: 1; }
+.acad .tab-move button { display: grid; place-items: center; width: 22px; height: 16px; padding: 0; border: 0; border-radius: 5px; background: none; color: var(--muted); }
+.acad .tab-move button:hover:not(:disabled) { color: var(--fg); background: color-mix(in srgb, var(--spine) 25%, transparent); }
+.acad .tab-move button:disabled { opacity: 0.2; }
+.acad .tab:has(.tab-move) a { padding-right: 34px; }
+@media (hover: none) { .acad .tab-move { opacity: 1; } }
+@media (max-width: 760px) {
+  /* en el móvil los temas van en fila: las flechas apuntan a los lados */
+  .acad .tab-move { flex-direction: row; right: 4px; }
+  .acad .tab-move .icon { transform: rotate(-90deg); }
+  .acad .tab:has(.tab-move) a { padding-right: 54px; }
+}
+
+/* Móvil: la hoja aprovecha el ancho y las tablas no parten palabras letra a letra. */
+@media (max-width: 760px) {
+  .acad .paper { padding: 18px 12px 24px; border-radius: 14px; }
+  .acad .md { font-size: 16.5px; line-height: 1.6; }
+  .acad .md h2 { font-size: 21px; padding-left: 10px; }
+  .acad .md blockquote { padding: 10px 12px 10px 38px; }
+  .acad .md .callout-icon { left: 11px; top: 11px; }
+  .acad .md td, .acad .md th { padding: 7px 9px; }
+  .acad .md td { overflow-wrap: normal; word-break: normal; hyphens: auto; min-width: 7.5em; }
+  .acad .md table { font-size: 14.5px; }
+  .acad .md pre.esquema { padding: 10px 12px; }
+  .acad .md pre.esquema code { font-size: 12.5px; }
+  .acad .md .checks { padding: 10px; }
+  .acad .check-item { grid-template-columns: 24px 1fr; gap: 8px; }
+  .acad .check-n { width: 24px; height: 24px; font-size: 12px; }
+}
+
+/* El «Volver» acompaña al bajar: la miga de pan se queda pegada arriba como una píldora */
+.acad .crumbs:has(> .back-btn) {
+  position: sticky; top: 8px; z-index: 15; width: fit-content; max-width: 100%;
+  padding: 4px 12px 4px 4px; border-radius: 99px;
+  background: color-mix(in srgb, #07070b 82%, transparent); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.35);
+}
+.acad .review .crumbs:has(> .back-btn) { width: 100%; padding-right: 8px; border-radius: 16px; }
+.acad .crumbs:has(> .back-btn) { flex-wrap: nowrap; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; background: color-mix(in srgb, #07070b 93%, transparent); }
+.acad .crumbs:has(> .back-btn) > .back-btn { flex: none; }
+.acad .crumbs:has(> .back-btn) > :not(.back-btn) { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+@media (max-width: 760px) {
+  /* en el móvil solo cabe el botón y el último paso de la ruta */
+  .acad .crumbs:has(> .back-btn) > :not(.back-btn):not(:last-child) { display: none; }
+}
+
+/* Corrección (3 dic): pegada arriba solo se ve «Volver»; la ruta «Estantería › …» se vuelve invisible y deja pasar los clics */
+.acad .crumbs:has(> .back-btn) {
+  padding: 0; border-radius: 0; background: none; box-shadow: none; backdrop-filter: none; -webkit-backdrop-filter: none;
+  width: auto; overflow: visible; flex-wrap: nowrap;
+}
+.acad .review .crumbs:has(> .back-btn) { padding: 0; }
+.acad .crumbs.stuck { pointer-events: none; }
+.acad .crumbs.stuck > :not(.back-btn) { visibility: hidden; }
+.acad .crumbs.stuck > .back-btn {
+  pointer-events: auto; background: color-mix(in srgb, #15151f 96%, transparent);
+  box-shadow: 0 6px 22px rgba(0, 0, 0, 0.5), 0 0 0 1px color-mix(in srgb, var(--spine, var(--c2)) 40%, transparent);
+}
+
+/* Hojas más anchas, con UN solo margen: texto, dibujos, tablas e imágenes ocupan la misma columna
+   (más ancha que antes). Varias imágenes seguidas van en fila. */
+
+
+/* Con la barra lateral escondida hay más sitio para las estanterías y listas de Academy. */
+@media (min-width: 1300px) {
+  .screen.screen-wide:has(.acad), .screen .acad, .acad .page { max-width: 1360px; }
+}
+/* La hoja: una sola columna centrada de unos 75 caracteres por línea; todo (texto, recuadros, dibujos) con el mismo margen. */
+.acad .reader { max-width: 900px; }
+@media (min-width: 1100px) { html:not(.wb-open) .acad .reader { max-width: 1120px; } }
+.acad .paper .md, .acad .paper-head, .acad .paper .toc, .acad .study-modes, .acad .mode-note, .acad .cold { max-width: none; }
+
+.acad .paper .md > p:has(> .md-figure + br + .md-figure, > .md-figure + .md-figure) {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; align-items: start;
+}
+.acad .paper .md > p:has(> .md-figure + br + .md-figure, > .md-figure + .md-figure) > br { display: none; }
+.acad .geo-hint { text-align: center; }
+html.wb-open .acad .reader { max-width: 860px; }
+
+/* ---------- Material del tema ---------- */
+.acad .row-end { margin-left: auto; display: inline-flex; gap: 6px; }
+.acad .mat-pdf { width: min(86vw, 1000px); height: 75vh; border: 0; border-radius: 10px; background: #fff; display: block; }
+.acad-zoom .mat-img { max-width: 92vw; max-height: 86vh; border-radius: 10px; display: block; }
+.acad .dialog.modal:has(.mat-pdf) { max-width: none; width: auto; }
+
+/* Editor tipo Docs: una hoja blanca centrada, como un folio. */
+.acad .doc { display: grid; gap: 10px; }
+.acad .doc-title { font-family: var(--display); font-size: 26px; background: transparent; border: 0; border-bottom: 1px solid var(--line); color: var(--fg); padding: 6px 2px; width: 100%; }
+.acad .doc-title:focus { outline: none; border-bottom-color: var(--spine); }
+.acad .doc-tools { position: sticky; top: 0; z-index: 3; display: flex; flex-wrap: wrap; align-items: center; gap: 3px; padding: 6px 8px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); }
+.acad .doc-btn { min-width: 32px; height: 32px; padding: 0 8px; border-radius: 8px; border: 1px solid transparent; background: transparent; color: var(--fg); cursor: pointer; font: inherit; font-size: 14px; display: inline-grid; place-items: center; }
+.acad .doc-btn:hover { background: var(--surface-2); }
+.acad .doc-btn[aria-pressed='true'] { background: color-mix(in srgb, var(--spine) 30%, transparent); border-color: var(--spine); }
+.acad .doc-btn mark { background: #fde047; color: #111; padding: 0 3px; border-radius: 3px; }
+.acad .doc-sep { width: 1px; height: 20px; background: var(--line); margin: 0 4px; }
+.acad .doc-state { margin-left: auto; font-size: 13px; color: var(--muted); }
+.acad .doc-state.error { color: #ef4444; }
+.acad .doc-page .doc-body { min-height: 60vh; padding: clamp(18px, 4vw, 48px); border-radius: 14px; background: #fdfcf8; color: #1f2937; max-width: none; font-size: 17px; }
+.acad .doc-page .doc-body:focus { outline: 2px solid color-mix(in srgb, var(--spine) 60%, transparent); outline-offset: 2px; }
+.acad .doc-page .doc-body h1, .acad .doc-page .doc-body h2, .acad .doc-page .doc-body h3 { color: #111827; }
+.acad .doc-page .doc-body mark { background: #fde047; color: inherit; }
+.acad .doc-page .doc-body blockquote { border-left: 3px solid #a855f7; margin: 0; padding-left: 14px; color: #4b5563; }
+.acad .doc-page .doc-body a { color: #6d28d9; }
+.acad .doc-page .doc-body p.is-editor-empty:first-child::before { content: 'Escribe aquí tus apuntes…'; color: #9ca3af; float: left; height: 0; pointer-events: none; }
+.acad .doc-page .doc-body { line-height: 1.6; display: block; }
+.acad .doc-page .doc-body > * + * { margin-top: 0.6em; }
+.acad .doc-page .doc-body h1 { font-family: var(--display); font-size: 30px; margin-top: 0.4em; }
+.acad .doc-page .doc-body h2 { font-family: var(--display); font-size: 24px; margin-top: 1em; }
+.acad .doc-page .doc-body h3 { font-size: 19px; margin-top: 0.8em; }
+.acad .doc-page .doc-body strong { color: #111827; font-weight: 700; }
+.acad .doc-page .doc-body ul, .acad .doc-page .doc-body ol { padding-left: 1.4em; }
+.acad .doc-page .doc-body p { margin: 0; }
+.acad .doc-page .doc-body code { background: #eef0f4; padding: 1px 5px; border-radius: 5px; }
+
+/* Dibujos centrados debajo de su párrafo, a un tamaño moderado (Nicolas, 2026-12-04: nada de huecos a los lados). */
+.acad .paper .md :is(.diagram, .svg-figure, .md-figure) { max-width: 560px; margin-inline: auto; width: 100%; }
+
+/* Geometría interactiva: deslizadores encima del dibujo (también en el ampliado). */
+.acad .geo-sliders, .acad-zoom .geo-sliders { display: grid; gap: 4px 16px; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); padding: 2px 4px; }
+.acad .geo-slider, .acad-zoom .geo-slider { display: grid; grid-template-columns: auto 1fr 3.5em; align-items: center; gap: 10px; font-size: 15px; color: var(--fg, #e6e6ef); }
+.acad .geo-slider-name, .acad-zoom .geo-slider-name { font-weight: 700; font-style: italic; color: var(--spine, #a855f7); }
+.acad .geo-slider input[type='range'], .acad-zoom .geo-slider input[type='range'] { width: 100%; accent-color: var(--spine, #a855f7); }
+.acad .geo-slider-val, .acad-zoom .geo-slider-val { font-variant-numeric: tabular-nums; text-align: right; color: var(--muted, #9a9ab0); }
+.acad-zoom .geo-zoom { display: grid; gap: 10px; width: min(94vw, 1200px); }
+.acad-zoom .geo-zoom .geo-board { width: 100%; max-height: 78vh; }
+.acad .figure-tools .icon-only { padding-inline: 8px; }
+
+/* Gráficas al estilo Desmos: números de los ejes con halo del color del fondo, lista de funciones. */
+.acad .geo-board .geo-tick, .acad-zoom .geo-board .geo-tick { paint-order: stroke; stroke: var(--surface, #111118); stroke-width: 4px; stroke-linejoin: round; }
+.acad .geo-board.claro .geo-tick, .acad-zoom .geo-board.claro .geo-tick { stroke: #ffffff; }
+.acad .geo-legend { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; }
+.acad .geo-fn { display: inline-flex; align-items: center; gap: 8px; padding: 4px 10px; border-radius: 999px; border: 1px solid var(--line); background: var(--surface); color: var(--fg); font: inherit; font-size: 15px; cursor: pointer; }
+.acad .geo-fn:hover { border-color: color-mix(in srgb, var(--spine) 60%, var(--line)); }
+.acad .geo-fn.off .geo-fn-text { opacity: 0.45; text-decoration: line-through; }
+.acad .geo-fn-dot { width: 12px; height: 12px; border-radius: 50%; border: 2px solid; flex: none; }
+.acad .geo-fn-text { font-family: 'Alegreya Sans', system-ui, sans-serif; font-style: italic; }
+
+/* Apartados con dibujos (study/columns.ts): en pantallas anchas, el texto a la izquierda y sus dibujos al lado,
+   que acompañan al bajar (sticky). En el móvil o con la pizarra abierta, los dibujos van al final del apartado. */
+.acad .md .md-sec, .acad .md .md-sec-text, .acad .md .md-sec-figs { display: grid; gap: 12px; min-width: 0; }
+.acad .md .md-sec-figs { gap: 16px; }
+.acad .md .md-sec-figs :is(.diagram, .svg-figure, .md-figure) { max-width: 100%; }
+@media (min-width: 1100px) {
+  html:not(.wb-open) .acad .md .md-sec { grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 12px 32px; align-items: start; }
+  html:not(.wb-open) .acad .md .md-sec > :is(h1, h2, h3) { grid-column: 1 / -1; }
+  html:not(.wb-open) .acad .md .md-sec-figs { position: sticky; top: 72px; }
+}
+.acad .md .md-sec-figs .diagram-svg svg { max-width: 100% !important; height: auto; }
+
+/* Material tipo Docs: tablas, imágenes, tareas, alineación, ventanitas de color e índice */
+.acad .doc-ink { font-weight: 800; border-bottom: 3px solid #dc2626; line-height: 1; padding: 0 2px; }
+.acad .doc-pop { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); }
+.acad .doc-swatch { width: 26px; height: 26px; border-radius: 50%; border: 2px solid var(--line-strong, var(--line)); cursor: pointer; padding: 0; }
+.acad .doc-swatch:hover { transform: scale(1.12); }
+.acad .doc-toc { flex-direction: column; align-items: stretch; gap: 2px; max-height: 240px; overflow: auto; }
+.acad .doc-toc-item { text-align: left; background: transparent; border: 0; color: var(--fg); padding: 5px 8px; border-radius: 8px; cursor: pointer; font: inherit; font-size: 14px; }
+.acad .doc-toc-item:hover { background: var(--surface-2); }
+.acad .doc-count { font-size: 12px; text-align: right; margin: 0; }
+.acad .doc-page .doc-body table { border-collapse: collapse; width: 100%; table-layout: fixed; margin: 0.8em 0; overflow: hidden; }
+.acad .doc-page .doc-body th, .acad .doc-page .doc-body td { border: 1px solid #cbd5e1; padding: 6px 9px; vertical-align: top; min-width: 60px; position: relative; }
+.acad .doc-page .doc-body th { background: #eef0f6; font-weight: 700; text-align: left; }
+.acad .doc-page .doc-body td > p, .acad .doc-page .doc-body th > p { margin: 0; }
+.acad .doc-page .doc-body .selectedCell::after { content: ''; position: absolute; inset: 0; background: rgba(124, 58, 237, 0.18); pointer-events: none; }
+.acad .doc-page .doc-body img { max-width: 100%; height: auto; border-radius: 8px; display: block; margin: 0.6em auto; }
+.acad .doc-page .doc-body img.ProseMirror-selectednode { outline: 3px solid var(--spine); }
+.acad .doc-page .doc-body ul[data-type='taskList'] { list-style: none; padding-left: 0.3em; }
+.acad .doc-page .doc-body ul[data-type='taskList'] li { display: flex; gap: 8px; align-items: flex-start; }
+.acad .doc-page .doc-body ul[data-type='taskList'] li > label { margin-top: 0.3em; user-select: none; }
+.acad .doc-page .doc-body ul[data-type='taskList'] li > div { flex: 1; }
+.acad .doc-page .doc-body ul[data-type='taskList'] li[data-checked='true'] > div { text-decoration: line-through; opacity: 0.6; }
+.acad .doc-page .doc-body hr { border: 0; border-top: 2px solid #cbd5e1; margin: 1.2em 0; }
+.acad .doc-page .doc-body .tableWrapper { overflow-x: auto; }
+@media (max-width: 640px) {
+  .acad .doc-tools { overflow-x: auto; flex-wrap: nowrap; }
+  .acad .doc-btn { flex: 0 0 auto; }
+  .acad .doc-page .doc-body th, .acad .doc-page .doc-body td { min-width: 80px; }
+  .acad .doc-page .doc-body table { table-layout: auto; }
+}
+
+/* Índice en el margen izquierdo, FUERA de la hoja (como en Docs): fijo, con el apartado actual marcado. En pantallas estrechas sale el plegable de arriba. */
+.acad .toc-slot, .acad .toc-side { display: none; }
+@media (min-width: 1200px) {
+  html:not(.wb-open) .acad .reader:has(.toc-side) { display: grid; grid-template-columns: 210px minmax(0, 1fr); gap: 20px; align-items: start; max-width: 1360px; }
+  html:not(.wb-open) .acad .toc-slot { display: block; position: sticky; top: 84px; align-self: start; }
+  html:not(.wb-open) .acad .reader:has(.toc-side) .paper .toc { display: none; }
+  html:not(.wb-open) .acad .toc-side { display: block; max-height: calc(100vh - 110px); overflow: auto; padding: 4px 6px 4px 2px; }
+  .acad .toc-side-title { margin: 0 0 6px; font-size: 12px; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+  .acad .toc-side ol { list-style: none; margin: 0; padding: 0; border-left: 2px solid var(--line); }
+  .acad .toc-side li a { display: block; text-decoration: none; color: var(--muted); padding: 4px 10px; margin-left: -2px; border-left: 2px solid transparent; font-size: 14px; line-height: 1.3; }
+  .acad .toc-side li.sub a { padding-left: 22px; font-size: 13px; }
+  .acad .toc-side li a:hover { color: var(--fg); }
+  .acad .toc-side li a[aria-current='location'] { color: var(--fg); font-weight: 700; border-left-color: var(--spine); }
+}
+
+/* Tablas de valores unidas al gráfico (estilo Desmos) */
+.acad .geo-tables { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 10px; }
+.acad .geo-table { border-collapse: collapse; font-size: 14px; min-width: 150px; }
+.acad .geo-table th, .acad .geo-table td { border: 1px solid var(--line); padding: 3px 8px; text-align: center; font-variant-numeric: tabular-nums; }
+.acad .geo-table th { background: var(--surface-2); font-weight: 700; }
+.acad .geo-table td:has(.geo-cell) { padding: 0; }
+.acad .geo-cell { width: 5.5em; height: 26px; box-sizing: border-box; line-height: 1; background: transparent; border: 0; color: var(--fg); text-align: center; font: inherit; padding: 2px; }
+.acad .geo-cell:focus { outline: 2px solid var(--spine); border-radius: 4px; }
+
+/* Láminas con chinchetas */
+.acad .lamina-title { font-size: 15px; margin-right: auto; padding-right: 12px; }
+.acad .lamina-stage { position: relative; display: block; width: 100%; line-height: 0; border-radius: 10px; overflow: hidden; background: var(--surface-2); }
+.acad .lamina-stage img { width: 100%; height: auto; display: block; }
+.acad .lamina-pin { position: absolute; transform: translate(-50%, -50%); width: 26px; height: 26px; border-radius: 50%; border: 2px solid #fff; background: var(--spine); color: #fff; font: 700 13px/1 var(--body, inherit); display: grid; place-items: center; cursor: pointer; box-shadow: 0 1px 6px rgba(0, 0, 0, 0.55); padding: 0; }
+.acad .lamina-pin:hover, .acad .lamina-pin.on { background: #f59e0b; transform: translate(-50%, -50%) scale(1.18); }
+.acad .lamina-pin.ask { background: #f59e0b; cursor: default; animation: lamina-pulse 1.2s infinite; }
+@keyframes lamina-pulse { 0%, 100% { box-shadow: 0 0 0 0 rgba(245, 158, 11, 0.7); } 50% { box-shadow: 0 0 0 10px rgba(245, 158, 11, 0); } }
+@media (prefers-reduced-motion: reduce) { .acad .lamina-pin.ask { animation: none; } }
+.acad .lamina-list { list-style: none; margin: 10px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
+.acad .lamina-list button { background: var(--surface); border: 1px solid var(--line); color: var(--fg); border-radius: 999px; padding: 3px 10px 3px 4px; font: inherit; font-size: 14px; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; }
+.acad .lamina-list button.on { border-color: var(--spine); background: color-mix(in srgb, var(--spine) 18%, transparent); }
+.acad .lamina-n { width: 20px; height: 20px; border-radius: 50%; background: var(--spine); color: #fff; font-size: 12px; font-weight: 700; display: grid; place-items: center; }
+.acad .lamina-pick, .acad .lamina-quiz { margin: 10px 0 0; line-height: 1.4; }
+.acad .lamina-answer { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.acad .lamina-answer input { flex: 1 1 200px; background: var(--surface); border: 1px solid var(--line); color: var(--fg); border-radius: 10px; padding: 7px 10px; font: inherit; }
+.acad .lamina-res.ok { color: #16a34a; }
+.acad .lamina-res.no { color: #dc2626; }
+
+/* Buscador de tarjetas y edición durante el repaso */
+.acad .card-search { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.acad .card-search input[type='search'] { flex: 1 1 220px; background: var(--surface); border: 1px solid var(--line); color: var(--fg); border-radius: 10px; padding: 7px 10px; font: inherit; }
+.acad .fc-edit { display: grid; gap: 8px; text-align: left; }
+
+/* ¿Voy bien? */
+.acad .voy-bien { border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; margin: 8px 0; display: grid; gap: 8px; background: var(--surface); }
+.acad .voy-head { display: flex; gap: 10px; align-items: center; }
+.acad .voy-head > div { display: grid; gap: 2px; }
+.acad .voy-dot { width: 18px; height: 18px; border-radius: 50%; flex: none; background: #9ca3af; box-shadow: 0 0 0 4px color-mix(in srgb, #9ca3af 25%, transparent); }
+.acad .l-verde .voy-dot { background: #16a34a; box-shadow: 0 0 0 4px color-mix(in srgb, #16a34a 25%, transparent); }
+.acad .l-amarillo .voy-dot { background: #d97706; box-shadow: 0 0 0 4px color-mix(in srgb, #d97706 25%, transparent); }
+.acad .l-rojo .voy-dot { background: #dc2626; box-shadow: 0 0 0 4px color-mix(in srgb, #dc2626 25%, transparent); }
+.acad .voy-topics { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.acad .voy-topics li { display: grid; grid-template-columns: 70px 1fr 44px; gap: 8px; align-items: center; }
+.acad .voy-why { grid-column: 2 / -1; margin-top: -4px; }
+.acad .voy-bar { height: 8px; border-radius: 99px; background: var(--surface-2); overflow: hidden; display: block; }
+.acad .voy-bar i { display: block; height: 100%; border-radius: 99px; background: #9ca3af; }
+.acad .voy-bar i.l-verde { background: #16a34a; } .acad .voy-bar i.l-amarillo { background: #d97706; } .acad .voy-bar i.l-rojo { background: #dc2626; }
+.acad .voy-pct { text-align: right; font-variant-numeric: tabular-nums; font-size: 13px; }
+.acad .voy-changes ul { margin: 4px 0 0; padding-left: 18px; display: grid; gap: 4px; font-size: 14px; }
+
+/* Tablas en horizontal (x arriba, y debajo) y valores escritos */
+.acad .geo-tables { gap: 8px; }
+.acad .geo-table-wrap { max-width: 100%; overflow-x: auto; }
+.acad .geo-table.h { min-width: 0; font-size: 13px; }
+.acad .geo-table.h th { padding: 2px 8px; white-space: nowrap; text-align: center; }
+.acad .geo-table.h td { padding: 1px 4px; min-width: 3.2em; }
+.acad .geo-table.h .geo-cell { width: 3.6em; height: 22px; }
+.acad .geo-pts { display: flex; flex-wrap: wrap; gap: 6px 14px; width: 100%; font-size: 14px; }
+.acad .geo-pt { display: inline-flex; align-items: center; gap: 2px; }
+.acad .geo-pt .geo-cell { width: 3.6em; height: 24px; border: 1px solid var(--line); border-radius: 6px; }
+.acad .geo-slider-num { width: 5.2em; background: var(--surface); border: 1px solid var(--line); color: var(--fg); border-radius: 6px; padding: 2px 4px; font: inherit; font-size: 13px; text-align: center; }
+
+/* Menos altura: figuras, controles y láminas */
+.acad .geo-figure { gap: 6px; }
+.acad .geo-figure .figure-tools { justify-content: flex-start; gap: 6px; }
+.acad .geo-sliders { gap: 2px 14px; }
+.acad .geo-slider { font-size: 14px; }
+.acad .geo-legend { justify-content: flex-start; gap: 4px; }
+.acad .geo-hint { margin: 0; font-size: 12px; }
+.acad .lamina { gap: 6px; }
+.acad .lamina-stage { display: block; width: fit-content; max-width: 100%; margin-inline: auto; }
+.acad .lamina-stage img { width: auto; max-width: 100%; max-height: min(64vh, 560px); }
+.acad .lamina-list { margin-top: 6px; gap: 4px; }
+.acad .lamina-list button { font-size: 13px; padding: 2px 8px 2px 3px; }
+.acad .lamina-pick, .acad .lamina-quiz { margin-top: 6px; }
+.acad .md .geo-figure .figure-tools { justify-content: flex-start; }
+.acad .md .geo-figure { justify-items: stretch; }
+.acad .md .geo-legend { justify-content: flex-start; }
+.acad .md .lamina-list { display: flex; flex-wrap: wrap; gap: 4px; padding: 0; margin: 6px 0 0; list-style: none; }
+.acad .md .lamina-list li { margin: 0; padding: 0; }
+.acad .md .lamina .figure-tools { justify-content: space-between; }
+
+/* Lámina en «Estudiar»: la imagen y, al lado, la lista de nombres (en pantallas anchas) */
+.acad .lamina-stage img { max-height: min(52vh, 440px); }
+@media (min-width: 900px) {
+  .acad .md .lamina-body.with-list { display: grid; grid-template-columns: minmax(0, 1fr) 210px; gap: 12px; align-items: start; }
+  .acad .md .lamina-body.with-list .lamina-stage { margin-inline: 0; }
+  .acad .md .lamina-body.with-list .lamina-side { max-height: min(52vh, 440px); overflow: auto; display: grid; gap: 6px; align-content: start; }
+  .acad .md .lamina-body.with-list .lamina-list { flex-direction: column; flex-wrap: nowrap; margin: 0; }
+  .acad .md .lamina-body.with-list .lamina-list button { width: 100%; text-align: left; border-radius: 10px; }
+  .acad .md .lamina-body.with-list .lamina-pick { margin: 0; padding: 6px 8px; border-radius: 10px; background: color-mix(in srgb, var(--spine) 14%, transparent); }
+}
+
+/* Tarjeta de lámina en el repaso: imagen pequeña con todas las partes numeradas */
+.flashcard .lamina-stage.small img, .acad .lamina-stage.small img { max-height: 240px; }
+.lamina-pin.static { animation: none !important; pointer-events: none; width: 22px; height: 22px; font-size: 12px; }

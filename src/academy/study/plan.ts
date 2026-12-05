@@ -59,8 +59,10 @@ export function finalReview(cards: readonly CardRow[], examDate: string, now: Da
   const at = new Date(y, m - 1, d, 9); // a las 9 de la mañana del día del examen
   const target = Math.max(LEVELS[level].retention, EXAM_DAY_TARGET);
   const s = schedulerFor(level);
+  const today0 = new Date(now.getFullYear(), now.getMonth(), now.getDate());
   return cards
-    .filter((c) => c.state !== 0 && new Date(c.due) > now)
+    // Lo que ya repasaste hoy no vuelve hoy: si no, puntuabas «2 días» y la tarjeta salía otra vez al reabrir el repaso.
+    .filter((c) => c.state !== 0 && new Date(c.due) > now && !(c.last_review && new Date(c.last_review) >= today0))
     .map((c) => ({ c, r: s.get_retrievability(toCard(c), at, false) }))
     .filter((x) => x.r < target)
     .sort((a, b) => a.r - b.r)
@@ -105,6 +107,9 @@ export interface PlanInput {
   secPerCard: number;
   /** Simulacros de la asignatura con temas del examen, del más antiguo al más nuevo. */
   sims: PlanSim[];
+  /** Adaptación a ti (study/progress.ts): multiplica las nuevas al día y pone primero los temas flojos. */
+  newFactor?: number;
+  weak?: ReadonlySet<string>;
 }
 
 export interface Plan {
@@ -138,7 +143,9 @@ export function buildPlan(p: PlanInput): Plan {
   const lastNewDay = 2; // a partir de D-2, nada nuevo
   const newDays = Math.max(0, daysLeft - lastNewDay);
   const newLeft = [...p.newByTopic.values()].reduce((a, b) => a + b, 0);
-  const per = Math.max(p.levelPerDay, pacedNewPerDay(newLeft, newDays));
+  const per = Math.max(Math.ceil(p.levelPerDay * (p.newFactor ?? 1)), pacedNewPerDay(newLeft, newDays));
+  const weak = p.weak ?? new Set<string>();
+  const byWeak = <T extends { id: string }>(l: readonly T[]) => [...l].sort((a, b) => Number(weak.has(b.id)) - Number(weak.has(a.id)));
   const left = new Map(topics.map((t) => [t.id, p.newByTopic.get(t.id) ?? 0]));
   const name = new Map(topics.map((t, i) => [t.id, t.title || `Tema ${i + 1}`]));
 
@@ -185,7 +192,7 @@ export function buildPlan(p: PlanInput): Plan {
     // Nuevas, por temas en orden, hasta D-3.
     if (rest > lastNewDay) {
       let room = per;
-      for (const t of topics) {
+      for (const t of byWeak(topics)) {
         const n = Math.min(room, left.get(t.id) ?? 0);
         if (n <= 0) continue;
         left.set(t.id, (left.get(t.id) ?? 0) - n);
@@ -196,7 +203,7 @@ export function buildPlan(p: PlanInput): Plan {
     }
     // Tema del día, por turnos, los días sin simulacro (primero los que aún tienen nuevas).
     if (k < 0 && topics.length > 0 && rest > 1) {
-      const order = [...topics].sort((a, b) => Number((left.get(b.id) ?? 0) > 0) - Number((left.get(a.id) ?? 0) > 0));
+      const order = byWeak(topics).sort((a, b) => Number(weak.has(b.id)) - Number(weak.has(a.id)) || Number((left.get(b.id) ?? 0) > 0) - Number((left.get(a.id) ?? 0) > 0));
       const t = order[topicTurn % order.length];
       topicTurn++;
       items.push({ kind: 'tema', text: `${name.get(t.id)}: esquema sin mirar (3 min) y repasa solo sus tarjetas`, topicId: t.id, minutes: 3 });

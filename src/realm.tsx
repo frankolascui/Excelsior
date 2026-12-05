@@ -101,8 +101,8 @@ export function RealmMap({ state, onSelect, realmId }: { state: GameState; onSel
         <svg width={W} height={H} role="img" aria-label={`Mapa con ${nodes.length} ${inside ? 'ciudades' : 'reinos'}. ${nodes.map((n) => `${n.k.name}: ${Math.round(n.p.progress * 100)} %`).join(', ')}`}>
           <defs>
             <radialGradient id="realm-bg" cx="50%" cy="50%" r="70%">
-              <stop offset="0%" style={{ stopColor: 'color-mix(in srgb, var(--c3) 22%, #050505)' }} />
-              <stop offset="100%" stopColor="#040404" />
+              <stop className="rb-1" offset="0%" style={{ stopColor: 'color-mix(in srgb, var(--c3) 22%, #050505)' }} />
+              <stop className="rb-2" offset="100%" stopColor="#040404" />
             </radialGradient>
             <radialGradient id="realm-halo">
               <stop offset="0%" style={{ stopColor: 'var(--c1)' }} stopOpacity="0.45" />
@@ -110,7 +110,7 @@ export function RealmMap({ state, onSelect, realmId }: { state: GameState; onSel
             </radialGradient>
             <radialGradient id="realm-vig" cx="50%" cy="50%" r="72%">
               <stop offset="65%" stopColor="#000" stopOpacity="0" />
-              <stop offset="100%" stopColor="#000" stopOpacity="0.55" />
+              <stop className="rv-end" offset="100%" stopColor="#000" stopOpacity="0.55" />
             </radialGradient>
             <linearGradient id="realm-road" x1="0" x2="1">
               <stop offset="0%" stopColor="var(--c2)" />

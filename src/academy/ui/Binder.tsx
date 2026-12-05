@@ -3,7 +3,7 @@ import {
   createPage, createTopic, getPage, replacePageContent, uploadImage, updateSubject, deletePage, deleteTopic, getSubject, listPages, listTopics,
   savePositions, updateTopic, type PageSummary,
 } from '../study/api';
-import { byPosition, nextPosition, routeToHash, swapWithNeighbour, titleFromMarkdown } from '../study/logic';
+import { byPosition, defaultSheetTitle, nextPosition, routeToHash, swapWithNeighbour, titleFromMarkdown } from '../study/logic';
 import type { Subject, Topic } from '../study/types';
 import { tidyText, titleKey } from '../study/format';
 import { localImages, safeName } from '../study/svg';
@@ -12,6 +12,8 @@ import { sfx } from '../sfx';
 import { askConfirm, askText } from './Dialog';
 import { CardsPanel } from './CardsPanel';
 import { ExamsPanel } from './Exams';
+import { ExercisesPanel } from './Exercises';
+import { MaterialPanel } from './Material';
 import { ExamDatesPanel } from './ExamDates';
 import { Icon } from './Icon';
 import { DropZone, Menu, Modal } from './Kit';
@@ -83,7 +85,7 @@ export function Binder({ subjectId, topicId, section }: { subjectId: string; top
           <span className="grow">{access === 'editor'
             ? 'Compartida contigo: apuntes y tarjetas. Puedes cambiarlos; para repasarla a tu ritmo, cópiala.'
             : 'Compartida contigo: apuntes y tarjetas para leer. Para repasarlas, cópiala a tu estantería.'}</span>
-          <button className="secondary small" onClick={() => copyToShelf(subject, setError)}><Icon name="copy" size={16} /> Copiar a mi estantería</button>
+          <button className="secondary small" onClick={() => copyToShelf(subject, setError)}><Icon name="copy" size={16} /> Copiar la asignatura a mi estantería</button>
         </div>
       )}
 
@@ -97,6 +99,14 @@ export function Binder({ subjectId, topicId, section }: { subjectId: string; top
                     <span className="tab-num">{i + 1}</span>
                     <span className="tab-title">{t.title}</span>
                   </a>
+                  {own && sorted.length > 1 && (
+                    <span className="tab-move">
+                      <button type="button" disabled={i === 0} aria-label={`Subir «${t.title}»`} title="Subir tema"
+                        onClick={() => act(() => savePositions('study_topics', swapWithNeighbour(topics, t.id, -1)))}><Icon name="up" size={14} /></button>
+                      <button type="button" disabled={i === sorted.length - 1} aria-label={`Bajar «${t.title}»`} title="Bajar tema"
+                        onClick={() => act(() => savePositions('study_topics', swapWithNeighbour(topics, t.id, 1)))}><Icon name="down" size={14} /></button>
+                    </span>
+                  )}
                 </li>
               );
             })}
@@ -122,6 +132,7 @@ export function Binder({ subjectId, topicId, section }: { subjectId: string; top
               key={current.id}
               subjectId={subjectId}
               topic={current}
+              subject={subject}
               access={access}
               onMove={(dir) => act(() => savePositions('study_topics', swapWithNeighbour(topics, current.id, dir)))}
               onTopicsChanged={reloadTopics}
@@ -151,6 +162,7 @@ export function Binder({ subjectId, topicId, section }: { subjectId: string; top
 interface PanelProps {
   subjectId: string;
   topic: Topic;
+  subject: Subject | null;
   access: Access;
   onMove: (dir: -1 | 1) => void;
   onRename: () => void;
@@ -159,11 +171,14 @@ interface PanelProps {
 }
 
 /** Las hojas de un tema, con las acciones del tema arriba. */
-function TopicPanel({ subjectId, topic, access, onMove, onRename, onDelete, onTopicsChanged }: PanelProps) {
+function TopicPanel({ subjectId, topic, subject, access, onMove, onRename, onDelete, onTopicsChanged }: PanelProps) {
   const [pages, setPages] = useState<PageSummary[] | null>(null);
   // Pestaña elegida (hojas o tarjetas); se recuerda en este navegador.
-  const [mode, setMode] = useState<'hojas' | 'tarjetas'>(() => { try { return sessionStorage.getItem('modo') === 'tarjetas' ? 'tarjetas' : 'hojas'; } catch { return 'hojas'; } });
-  const pick = (m: 'hojas' | 'tarjetas') => { setMode(m); sfx.page(); try { sessionStorage.setItem('modo', m); } catch { /* sin almacenamiento */ } };
+  type Mode = 'hojas' | 'tarjetas' | 'ejercicios' | 'material';
+  const [saved, setMode] = useState<Mode>(() => { try { const v = sessionStorage.getItem('modo'); return v === 'tarjetas' || v === 'ejercicios' || v === 'material' ? v : 'hojas'; } catch { return 'hojas'; } });
+  // Los ejercicios son solo tuyos: en asignaturas compartidas por un grupo no salen.
+  const mode: Mode = (saved === 'ejercicios' || saved === 'material') && access !== 'owner' ? 'hojas' : saved;
+  const pick = (m: Mode) => { setMode(m); sfx.page(); try { sessionStorage.setItem('modo', m); } catch { /* sin almacenamiento */ } };
   const [error, setError] = useState<string | null>(null);
   const [importing, setImporting] = useState(false);
   const reload = () => listPages(topic.id).then(setPages).catch((e) => setError(e.message));
@@ -179,7 +194,7 @@ function TopicPanel({ subjectId, topic, access, onMove, onRename, onDelete, onTo
   async function newPage() {
     if (!pages) return;
     try {
-      const p = await createPage({ topic_id: topic.id, title: 'Hoja nueva', content: '', position: nextPosition(pages) });
+      const p = await createPage({ topic_id: topic.id, title: defaultSheetTitle(topic.title, pages.length + 1, pages.map((x) => x.title)), content: '', position: nextPosition(pages) });
       sfx.place();
       open(p.id, true);
     } catch (err) { setError((err as Error).message); sfx.error(); }
@@ -250,10 +265,16 @@ function TopicPanel({ subjectId, topic, access, onMove, onRename, onDelete, onTo
       <div className="mode-tabs" role="tablist">
         <button role="tab" aria-selected={mode === 'hojas'} onClick={() => pick('hojas')}><Icon name="page" size={16} /> Hojas{pages ? ` (${pages.length})` : ''}</button>
         <button role="tab" aria-selected={mode === 'tarjetas'} onClick={() => pick('tarjetas')}><Icon name="cards" size={16} /> Tarjetas</button>
+        {access === 'owner' && <button role="tab" aria-selected={mode === 'ejercicios'} onClick={() => pick('ejercicios')}><Icon name="pen" size={16} /> Ejercicios</button>}
+        {access === 'owner' && <button role="tab" aria-selected={mode === 'material'} onClick={() => pick('material')}><Icon name="book" size={16} /> Material</button>}
       </div>
 
-      {mode === 'tarjetas' ? (
-        <CardsPanel subjectId={subjectId} topicId={topic.id} onTopicsChanged={onTopicsChanged} access={access} />
+      {mode === 'material' ? (
+        <MaterialPanel topicId={topic.id} topicTitle={topic.title} />
+      ) : mode === 'ejercicios' ? (
+        <ExercisesPanel topicId={topic.id} />
+      ) : mode === 'tarjetas' ? (
+        <CardsPanel subjectId={subjectId} topicId={topic.id} onTopicsChanged={onTopicsChanged} access={access} source={{ subject, topic }} />
       ) : !pages ? (
         <p className="muted">Cargando hojas…</p>
       ) : (

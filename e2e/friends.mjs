@@ -131,7 +131,7 @@ await page.click('text=Entrar como invitado');
 await page.fill('#hero-name', 'Nicolas');
 await page.click('text=Crear personaje');
 await page.click('.tour button:has-text("Saltar")');
-await page.click('.nav-item:has-text("Amigos")');
+await page.click('.nav-item:has-text("Social")');
 check(await page.isVisible('text=Necesitas registrarte para tener amigos'), 'invitado: Amigos pide registrarse');
 
 // Entra con su email desde ahí mismo.
@@ -139,11 +139,12 @@ await page.fill('#login-email', 'nico@test.com');
 await page.click('text=Enviarme un código');
 await page.fill('#login-code', '123456');
 await page.click('button:has-text("Entrar")');
-check(await page.waitForSelector('#myp-h', { timeout: 5000 }).then(() => true, () => false), 'con cuenta se ve Tu perfil');
+check(await page.waitForSelector('.my-profile', { timeout: 5000 }).then(() => true, () => false), 'con cuenta se ve Tu perfil');
 const tag = await page.waitForSelector('.tag-chip', { timeout: 5000 }).then((e) => e.innerText(), () => '');
 check(/^Nicolas#\d{4}/.test(tag), `se crea su tag (${tag.trim()})`);
 check(db.profiles.some((x) => x.user_id === ME && x.name === 'Nicolas' && x.level === 1), 'su perfil público se guarda en el servidor');
 check(db.profiles.find((x) => x.user_id === ME)?.stats?.week?.key === key(monday(0)), 'publica lo de esta semana para los rankings');
+await page.click('.fold-btn:has-text("Ranking de amigos")');
 check(await page.isVisible('section.leaderboard >> text=Añade amigos con su tag'), 'sin amigos, el ranking explica cómo empezar');
 
 // Foto y biografía.
@@ -162,18 +163,18 @@ check(await page.isVisible('#inc-h'), 've la solicitud recibida');
 check(await page.isVisible('.person:has-text("Leo")'), 'de Leo');
 
 // Recomendados: Ana.
-check(await page.isVisible('.rec-card:has-text("Ana")'), 'Ana aparece en recomendados');
+check(await page.isVisible('.rec-row:has-text("Ana")'), 'Ana aparece en recomendados');
 
 // Añadir por tag (minúsculas y con espacio).
 await page.fill('#friend-tag', 'ana #0001');
 await page.click('button:has-text("Buscar")');
-await page.waitForSelector('section:has(#add-h) .person:has-text("Ana")');
-await page.click('section:has(#add-h) button:has-text("Añadir")');
+await page.waitForSelector('section .add-friend-bare .person:has-text("Ana")');
+await page.click('section .add-friend-bare button:has-text("Añadir")');
 await page.waitForSelector('text=Solicitud enviada a Ana');
 check(db.friendships.some((f) => f.requester === ME && f.addressee === ANA && f.status === 'pending'), 'la solicitud a Ana llega al servidor');
 await page.waitForTimeout(400);
 check(await page.isVisible('text=Esperando respuesta'), 'Ana queda como «esperando respuesta»');
-check(!(await page.isVisible('.rec-card:has-text("Ana")')), 'y sale de recomendados');
+check(!(await page.isVisible('.rec-row:has-text("Ana")')), 'y sale de recomendados');
 
 // Tag inexistente y tag mal escrito.
 await page.fill('#friend-tag', 'Nadie#9999');
@@ -213,7 +214,7 @@ await page.click('.profile-card >> text=Eliminar amigo');
 await page.click('.profile-card >> text=Sí, eliminar a Leo');
 await page.waitForTimeout(400);
 check(!db.friendships.some((f) => f.requester === LEO), 'eliminar amigo borra la amistad');
-check(await page.isVisible('.rec-card:has-text("Leo")'), 'Leo vuelve a recomendados');
+check(await page.isVisible('.rec-row:has-text("Leo")'), 'Leo vuelve a recomendados');
 await page.screenshot({ path: 'e2e/12-friends.png', fullPage: true });
 
 // La foto también sale en Personaje.
@@ -221,7 +222,7 @@ await page.click('.nav-item:has-text("Personaje")');
 check(await page.locator('svg image').count() > 0, 'la foto de perfil se ve en Personaje');
 
 // Invitar con enlace: comparte la dirección con su tag.
-await page.click('.nav-item:has-text("Amigos")');
+await page.click('.nav-item:has-text("Social")');
 await page.evaluate(() => { window.__shared = null; navigator.share = async (d) => { window.__shared = d; }; });
 await page.click('button:has-text("Invitar a un amigo")');
 const shared = await page.evaluate(() => window.__shared);
@@ -252,6 +253,7 @@ check(await ip.isVisible('text=Solicitud de amistad enviada a Leo'), 'y se le av
 // Borrar la cuenta: pide escribir BORRAR, borra en el servidor y vuelve a la bienvenida.
 const keep = structuredClone({ saves: db.saves, profiles: db.profiles, friendships: db.friendships });
 await ip.click('button[aria-label="Ajustes"]');
+await ip.click('section:has(> .panel-head h3:text-is("Zona peligrosa")) .fold-toggle');
 await ip.click('button:has-text("Borrar mi cuenta")');
 check(await ip.isDisabled('.delete-box button.danger-solid'), 'sin escribir BORRAR no deja borrar');
 await ip.fill('#del-word', 'borrar');
@@ -272,8 +274,8 @@ await mp.click('text=Enviarme un código');
 await mp.fill('#login-code', '123456');
 await mp.click('button:has-text("Entrar")');
 await mp.waitForSelector('text=¿Qué hago ahora?', { timeout: 5000 });
-await mp.goto(url + '#amigos');
-await mp.waitForSelector('.tag-chip', { timeout: 5000 });
+await mp.evaluate(() => { location.hash = '#amigos'; });
+await mp.waitForSelector('.social-side #fr-h', { timeout: 5000 });
 await mp.waitForTimeout(500);
 check(await mp.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'móvil: Amigos sin scroll horizontal');
 await mp.screenshot({ path: 'e2e/13-friends-mobile.png', fullPage: true });

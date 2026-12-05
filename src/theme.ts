@@ -54,7 +54,9 @@ export function applyTheme(t: Theme) {
   root.setProperty('--c1', t.c1);
   root.setProperty('--c2', t.c2);
   root.setProperty('--c3', t.c3);
-  root.setProperty('--gold', `color-mix(in srgb, ${t.c1} 40%, #ffffff)`);
+  // El color de los textos de acento: más claro en oscuro, más profundo en claro (si no, se lee mal sobre blanco).
+  const light = document.documentElement.dataset.mode === 'light';
+  root.setProperty('--gold', light ? `color-mix(in srgb, ${t.c2} 72%, #000000)` : `color-mix(in srgb, ${t.c1} 40%, #ffffff)`);
   root.setProperty('--on-accent', inkFor(t.c2));
   // Botones principales: degradado de b1 (o c1) a c3, con el texto según el color del centro del botón.
   const b1 = t.b1 ?? t.c1;

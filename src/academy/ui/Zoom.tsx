@@ -10,7 +10,11 @@ const clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v));
  * se arrastra con el dedo o el ratón. Se cierra con Esc, con ✕ o tocando fuera. Sin librerías:
  * solo `transform` y eventos de puntero.
  */
-export function ZoomLayer({ children, label, onClose }: { children: React.ReactNode; label: string; onClose: () => void }) {
+export function ZoomLayer({ children, label, onClose, still }: {
+  children: React.ReactNode; label: string; onClose: () => void;
+  /** El contenido gestiona su propio zoom y arrastre (un tablero interactivo): la capa solo se abre y se cierra. */
+  still?: boolean;
+}) {
   const [t, setT] = useState<T>({ s: 1, x: 0, y: 0 });
   const pts = useRef(new Map<number, { x: number; y: number }>());
   const moved = useRef(false);
@@ -75,8 +79,12 @@ export function ZoomLayer({ children, label, onClose }: { children: React.ReactN
 
   return createPortal(
     <div className="acad-zoom" role="dialog" aria-modal="true" aria-label={label}
-      onWheel={(e) => zoomAt(e.clientX, e.clientY, Math.exp(-e.deltaY * 0.0015))}
-      onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={(e) => pts.current.delete(e.pointerId)}>
+      {...(still
+        ? { onClick: (e: React.MouseEvent) => { if (!(e.target as HTMLElement).closest('.zoom-content')) onClose(); } }
+        : {
+          onWheel: (e: React.WheelEvent) => zoomAt(e.clientX, e.clientY, Math.exp(-e.deltaY * 0.0015)),
+          onPointerDown: down, onPointerMove: move, onPointerUp: up, onPointerCancel: (e: React.PointerEvent) => pts.current.delete(e.pointerId),
+        })}>
       <div className="zoom-stage" style={{ transform: `translate(${t.x}px, ${t.y}px) scale(${t.s})` }}>
         <div className="zoom-content">{children}</div>
       </div>
@@ -84,7 +92,7 @@ export function ZoomLayer({ children, label, onClose }: { children: React.ReactN
         onPointerDown={(e) => e.stopPropagation()} onPointerUp={(e) => e.stopPropagation()} onClick={onClose}>
         <Icon name="close" size={22} />
       </button>
-      <p className="zoom-hint">Rueda o pellizco para acercar · doble toque · Esc para cerrar</p>
+      <p className="zoom-hint">{still ? 'Arrastra el fondo para moverte · Mayús + rueda o pellizco para acercar · Esc para cerrar' : 'Rueda o pellizco para acercar · doble toque · Esc para cerrar'}</p>
     </div>,
     document.body,
   );

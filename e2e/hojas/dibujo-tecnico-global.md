@@ -6,7 +6,7 @@
 claro
 A = punto(0, 0)
 B = punto(6, 0)
-s = segmento(A, B) grosor=2.5
+s = segmento(A, B) grosor=2.5 medida
 ---
 c1 = circulo(A, B) discontinua color=azul grosor=1.5
 ---
@@ -26,6 +26,17 @@ cuadricula
 f = funcion("x^2/2 - 2", -4, 4) color=azul nombre="f(x)"
 g = funcion("sin(x)", -4, 4) color=naranja
 V = punto(0, -2)
+```
+
+## 3. La derivada es la pendiente
+
+```geometria
+ejes
+cuadricula
+a = deslizador(-2, 2, 1, 0.1)
+f = funcion("a x^2 - 2", -4, 4) color=azul nombre="f(x)"
+P = sobre(f, 1) coordenadas
+t = tangente(f, P) color=rojo medida
 ```
 
 **Comprueba sin mirar:**

@@ -573,3 +573,15 @@ button.tg-session { font-family: inherit; justify-content: flex-start; align-ite
 .scope-opt.on { background: color-mix(in srgb, var(--c1) 14%, transparent); }
 .scope-opt input { accent-color: var(--c1); width: 16px; height: 16px; margin: 0; }
 .ev-repeat-tag { display: inline-flex; align-items: center; gap: 5px; font-size: 0.85rem; color: var(--muted); text-transform: none; letter-spacing: 0; font-family: var(--body, inherit); }
+
+/* Hoy en el móvil (2026-12-05): «Próximos eventos» en una sola línea que se desliza, y Hábitos justo debajo de la misión principal */
+@media (max-width: 900px) {
+  .panel.upcoming { flex-direction: row; align-items: center; gap: 8px; padding: 6px 10px; }
+  .upcoming .panel-head { flex: none; margin: 0; padding: 0; }
+  .upcoming .panel-head h3 { font-size: 12px; font-weight: 600; color: var(--muted); letter-spacing: 0.04em; text-transform: uppercase; white-space: nowrap; }
+  .upcoming .panel-head .count { display: none; }
+  .upcoming .ev-strip { flex: 1; min-width: 0; flex-wrap: nowrap; overflow-x: auto; gap: 6px; scrollbar-width: none; }
+  .upcoming .ev-strip::-webkit-scrollbar { display: none; }
+  .upcoming .ev-chip { flex: none; white-space: nowrap; padding: 3px 8px; font-size: 12.5px; border-radius: 8px; }
+  .columns > .today-habits { order: -1; }
+}

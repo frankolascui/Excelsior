@@ -1,4 +1,5 @@
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { getPage, getSubject, listTopics, replacePageContent, updatePage, uploadImage } from '../study/api';
 import { getUserId } from '../../cloud';
 import { safeName } from '../study/svg';
@@ -8,18 +9,20 @@ import { canEdit, subjectAccess, type Access } from '../study/groups';
 import { headingsOf, sectionsOf, smartFormat, starOnly, stripLeadingTitle } from '../study/format';
 import { splitChecks, withCheckSlots, type CheckItem } from '../study/checks';
 import { CALLOUTS, insertCallout, type CalloutKind } from '../study/callouts';
-import { routeToHash } from '../study/logic';
+import { defaultSheetTitle, routeToHash } from '../study/logic';
 import { pastedMarkdown } from '../study/paste';
 import type { Page, Subject } from '../study/types';
 import { sfx } from '../sfx';
 import { Icon } from './Icon';
 import { askConfirm } from './Dialog';
-import { Menu } from './Kit';
+import { FloatingList, Menu } from './Kit';
+import { WriteBoard } from './WriteBoard';
 
 // Las fórmulas (KaTeX) pesan mucho: se cargan solo al abrir una hoja.
 const md = () => import('./Markdown');
 const Markdown = lazy(() => md().then((m) => ({ default: m.Markdown })));
 const Toc = lazy(() => md().then((m) => ({ default: m.Toc })));
+const TocSide = lazy(() => md().then((m) => ({ default: m.TocSide })));
 
 /**
  * Lo que se dibuja de una hoja: las preguntas de «Compruébalo» con su solución unida
@@ -47,6 +50,8 @@ export function PageView({ subjectId, topicId, pageId, edit: wantEdit }: Props) 
   const [beforeFormat, setBeforeFormat] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [uploading, setUploading] = useState(false);
+  const [board, setBoard] = useState(false);
+  const [tocSlot, setTocSlot] = useState<HTMLElement | null>(null);
   const [error, setError] = useState<string | null>(null);
   const area = useRef<HTMLTextAreaElement>(null);
   const reading = useSheet(page?.content ?? '', page?.title ?? '');
@@ -75,7 +80,7 @@ export function PageView({ subjectId, topicId, pageId, edit: wantEdit }: Props) 
     if (!page || !dirty) return;
     setSaving(true);
     try {
-      const clean = title.trim() || 'Hoja sin título';
+      const clean = title.trim() || (topicName !== '…' ? defaultSheetTitle(topicName, (page.position ?? 0) + 1) : page.title);
       await updatePage(page.id, { title: clean, content });
       setPage({ ...page, title: clean, content });
       setTitle(clean);
@@ -227,23 +232,25 @@ export function PageView({ subjectId, topicId, pageId, edit: wantEdit }: Props) 
         </div>
       ) : (
         <div className="reader">
+          {/* El índice vive fuera de la hoja, en el margen, como en Docs. */}
+          <div className="toc-slot" ref={setTocSlot} />
           <article className="paper">
             <header className="paper-head">
               <p className="eyebrow">{topicName}</p>
               <h1 className="page-title">{page.title}</h1>
-              {editable && (
-                <div className="paper-actions">
-                  <button className="ghost small" onClick={() => go(true)}><Icon name="edit" size={16} /> Editar</button>
-                  {page.prev_content != null && <Menu label="Más opciones de la hoja" items={[
-                    { icon: 'undo', label: 'Volver a la versión anterior', onSelect: restorePrevious },
-                  ]} />}
-                </div>
-              )}
+              <div className="paper-actions">
+                <button className={`ghost small${board ? ' on' : ''}`} aria-pressed={board} onClick={() => { setBoard((v) => !v); sfx.open(); }}><Icon name="pen" size={16} /> Pizarra</button>
+                {editable && <button className="ghost small" onClick={() => go(true)}><Icon name="edit" size={16} /> Editar</button>}
+                {editable && page.prev_content != null && <Menu label="Más opciones de la hoja" items={[
+                  { icon: 'undo', label: 'Volver a la versión anterior', onSelect: restorePrevious },
+                ]} />}
+              </div>
             </header>
             {page.content.trim()
-              ? <StudyModes pageId={page.id} markdown={reading.markdown} checks={reading.blocks} />
+              ? <StudyModes pageId={page.id} markdown={reading.markdown} checks={reading.blocks} slot={tocSlot} />
               : <p className="muted">{editable ? 'Hoja en blanco. Pulsa Editar para escribir o pegar tus apuntes.' : 'Hoja en blanco.'}</p>}
           </article>
+          {board && <WriteBoard key={page.id} storageKey={`excelsior:pizarra:hoja:${page.id}`} title={page.title} onClose={() => setBoard(false)} />}
         </div>
       )}
       {error && <p className="error">{error}</p>}
@@ -254,22 +261,29 @@ export function PageView({ subjectId, topicId, pageId, edit: wantEdit }: Props) 
 
 /** «Recuadro ▾»: la lista de los seis tipos; al elegir uno se mete en el cursor. */
 function CalloutPicker({ onPick }: { onPick: (k: CalloutKind) => void }) {
-  const ref = useRef<HTMLDetailsElement>(null);
+  const ref = useRef<HTMLButtonElement>(null);
+  const [open, setOpen] = useState(false);
+  const close = useRef(() => setOpen(false)).current;
+  const kinds = Object.keys(CALLOUTS) as CalloutKind[];
   return (
-    <details className="callout-picker" ref={ref}>
-      <summary className="secondary">Recuadro ▾</summary>
-      <ul className="menu-list" role="menu">
-        {(Object.keys(CALLOUTS) as CalloutKind[]).map((k) => (
-          <li key={k}>
-            <button type="button" role="menuitem" title={CALLOUTS[k].hint}
-              onMouseDown={(e) => e.preventDefault() /* el editor no pierde lo que tenías elegido */}
-              onClick={() => { ref.current?.removeAttribute('open'); onPick(k); }}>
-              <span className={`callout-dot callout-${k}`} /> {CALLOUTS[k].title}
-            </button>
-          </li>
-        ))}
-      </ul>
-    </details>
+    <div className="callout-picker">
+      <button type="button" ref={ref} className="secondary" aria-expanded={open}
+        onMouseDown={(e) => e.preventDefault() /* el editor no pierde lo que tenías elegido */}
+        onClick={() => setOpen(!open)}>Recuadro ▾</button>
+      {open && (
+        <FloatingList anchor={ref} need={kinds.length * 42 + 14} align="left" onClose={close} className="callout-list">
+          {kinds.map((k) => (
+            <li key={k}>
+              <button type="button" role="menuitem" title={CALLOUTS[k].hint}
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={() => { setOpen(false); onPick(k); }}>
+                <span className={`callout-dot callout-${k}`} /> {CALLOUTS[k].title}
+              </button>
+            </li>
+          ))}
+        </FloatingList>
+      )}
+    </div>
   );
 }
 
@@ -292,7 +306,7 @@ function writeLocal(key: string, value: unknown) {
  * Tres formas de usar la hoja (se recuerda la elegida en cada hoja, en este navegador):
  * Leer (entera), Esquema en frío (solo títulos; recuerdas y abres) y Solo ★ (lo de examen).
  */
-function StudyModes({ pageId, markdown, checks }: { pageId: string; markdown: string; checks: CheckItem[][] }) {
+function StudyModes({ pageId, markdown, checks, slot }: { pageId: string; markdown: string; checks: CheckItem[][]; slot: HTMLElement | null }) {
   const starred = useMemo(() => starOnly(markdown), [markdown]);
   const [mode, setMode] = useState<Mode>(() => readLocal<Mode>(modeKey(pageId), 'leer'));
   const shown: Mode = mode === 'estrella' && !starred ? 'leer' : mode;
@@ -315,6 +329,7 @@ function StudyModes({ pageId, markdown, checks }: { pageId: string; markdown: st
       </div>
       {shown === 'leer' && (
         <>
+          {slot && createPortal(<Suspense fallback={null}><TocSide text={markdown} /></Suspense>, slot)}
           <Suspense fallback={null}><Toc text={markdown} /></Suspense>
           <Suspense fallback={<p className="muted">Cargando…</p>}><Markdown text={markdown} checks={checks} /></Suspense>
         </>

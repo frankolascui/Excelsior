@@ -11,6 +11,8 @@ import { sfx } from '../sfx';
 import { askConfirm } from './Dialog';
 import { Icon } from './Icon';
 import { ImportCards } from './ImportCards';
+import { CopyCards } from './Groups';
+import type { Subject, Topic } from '../study/types';
 import { Menu } from './Kit';
 import { addSharedCards, canEdit, deleteSharedCard, listSharedCards, saveSharedCard, type Access, type SharedCard } from '../study/groups';
 
@@ -22,7 +24,8 @@ const asRow = (c: SharedCard): CardRow => ({
 import { addDrafts, draftFlags, FLAG_HINT, FLAG_LABEL, loadDrafts, saveDrafts, type Draft } from '../study/drafts';
 
 /** Las flashcards de un tema: crear, editar, borrar, importar y lanzar el repaso. */
-export function CardsPanel({ subjectId, topicId, onTopicsChanged, access = 'owner' }: { subjectId: string; topicId: string; onTopicsChanged?: () => void; access?: Access }) {
+export function CardsPanel({ subjectId, topicId, onTopicsChanged, access = 'owner', source }: { subjectId: string; topicId: string; onTopicsChanged?: () => void; access?: Access; source?: { subject: Subject | null; topic: Topic } }) {
+  const [copying, setCopying] = useState(false);
   // En una asignatura compartida, la memoria de las tarjetas es del dueño: aquí no se repasa ni se aparta.
   const own = access === 'owner';
   const editable = canEdit(access);
@@ -31,6 +34,8 @@ export function CardsPanel({ subjectId, topicId, onTopicsChanged, access = 'owne
   const [back, setBack] = useState('');
   const [editing, setEditing] = useState<string | null>(null);
   const [importing, setImporting] = useState(false);
+  const [q, setQ] = useState('');
+  const [filter, setFilter] = useState<'todas' | 'tocan' | 'nuevas' | 'apartadas' | 'dificiles'>('todas');
   const [drafts, setDrafts] = useState<Draft[]>(() => loadDrafts(topicId));
   useEffect(() => { setDrafts(loadDrafts(topicId)); }, [topicId]);
   const keepDrafts = (next: Draft[]) => { saveDrafts(topicId, next); setDrafts(next); };
@@ -76,6 +81,16 @@ export function CardsPanel({ subjectId, topicId, onTopicsChanged, access = 'owne
   const dueNow = active.filter((c) => c.state !== 0 && new Date(c.due) <= now).length;
   const fresh = active.filter((c) => c.state === 0).length;
   const apartadas = cards.length - active.length;
+  const fold = (t: string) => t.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+  const needle = fold(q.trim());
+  const shown = cards.filter((c) => {
+    if (needle && !fold(`${c.front} ${c.back}`).includes(needle)) return false;
+    if (filter === 'tocan') return !c.suspended && c.state !== 0 && new Date(c.due) <= now;
+    if (filter === 'nuevas') return !c.suspended && c.state === 0;
+    if (filter === 'apartadas') return c.suspended;
+    if (filter === 'dificiles') return isLeech(c);
+    return true;
+  });
   const clozeCount = isCloze(front) ? clozeCards(front).length : 0;
 
   return (
@@ -85,6 +100,9 @@ export function CardsPanel({ subjectId, topicId, onTopicsChanged, access = 'owne
           <strong>{cards.length}</strong> tarjetas{own && <> · <span className="pill due">{dueNow} tocan</span> <span className="pill new">{fresh} nuevas</span></>}
           {own && apartadas > 0 && <> <span className="pill off">{apartadas} apartadas</span></>}
         </div>
+        {!own && cards.length > 0 && (
+          <button className="primary" onClick={() => { setCopying(true); sfx.open(); }} data-testid="copy-cards"><Icon name="copy" /> Copiar todas a mis tarjetas</button>
+        )}
         {own && <div className="row">
           <button className="ghost" onClick={() => { setImporting(true); sfx.open(); }}><Icon name="download" /> Importar</button>
           <a
@@ -101,6 +119,7 @@ export function CardsPanel({ subjectId, topicId, onTopicsChanged, access = 'owne
           ]} />}
         </div>}
       </div>
+      {copying && <CopyCards cards={cards} subjectName={source?.subject?.name ?? 'Compartida'} subjectColor={source?.subject?.color} topicTitle={source?.topic.title ?? 'Tema'} onClose={() => setCopying(false)} />}
       {importing && (
         <ImportCards subjectId={subjectId} topicId={topicId} existing={cards}
           onClose={() => setImporting(false)}
@@ -120,9 +139,23 @@ export function CardsPanel({ subjectId, topicId, onTopicsChanged, access = 'owne
         </div>
       </form>}
 
+      {cards.length > 5 && (
+        <div className="card-search">
+          <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Buscar en las tarjetas…" aria-label="Buscar en las tarjetas" />
+          {own && (
+            <div className="segmented" role="radiogroup" aria-label="Filtrar tarjetas">
+              {([['todas', 'Todas'], ['tocan', 'Tocan'], ['nuevas', 'Nuevas'], ['dificiles', 'Difíciles'], ['apartadas', 'Apartadas']] as const).map(([k, l]) => (
+                <button key={k} type="button" role="radio" aria-checked={filter === k} onClick={() => setFilter(k)}>{l}</button>
+              ))}
+            </div>
+          )}
+          {(needle || filter !== 'todas') && <span className="muted small">{shown.length} de {cards.length}</span>}
+        </div>
+      )}
       <ul className="cards">
+        {cards.length > 0 && shown.length === 0 && <li className="empty-state">Ninguna tarjeta coincide.</li>}
         {cards.length === 0 && <li className="empty-state">{editable ? 'Sin tarjetas todavía. Escribe una arriba o pulsa Importar.' : 'Sin tarjetas todavía.'}</li>}
-        {cards.map((c) =>
+        {shown.map((c) =>
           editing === c.id ? (
             <CardEditor key={c.id} card={c} onCancel={() => setEditing(null)} onSave={(f, b) => {
               setEditing(null);

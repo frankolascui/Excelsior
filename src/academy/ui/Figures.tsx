@@ -112,6 +112,23 @@ export function SvgFigure({ code }: { code: string }) {
   );
 }
 
+/** La dirección de una imagen de la hoja (o de internet). `missing` si no está subida. */
+export function useStudyImage(src: string | undefined): { url: string | null; missing: boolean; name: string | null } {
+  const ctx = useContext(PageImagesCtx);
+  const name = src ? imageName(src) : null;
+  const [url, setUrl] = useState<string | null>(name ? null : src ?? null);
+  const [missing, setMissing] = useState(false);
+  useEffect(() => {
+    if (!name) { setUrl(src ?? null); return; }
+    if (!ctx) { setMissing(true); return; }
+    let alive = true;
+    setMissing(false);
+    imageUrl(ctx.ownerId, ctx.pageId, name).then((u) => alive && setUrl(u)).catch(() => alive && setMissing(true));
+    return () => { alive = false; };
+  }, [src, name, ctx?.ownerId, ctx?.pageId]);
+  return { url, missing, name };
+}
+
 /**
  * Una imagen del Markdown. Las de internet (https://…) se ven tal cual; las de la hoja
  * (![Estómago](estomago.png)) se piden firmadas a Supabase Storage. Tocar abre el zoom.

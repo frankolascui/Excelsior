@@ -1,5 +1,5 @@
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
-import { countNew, deleteCard, hasCardExtras, listAllTopics, listExamDates, listReviewsSince, listSubjects, loadDue, loadNew, loadStarted, newTopicsToday, saveReview, undoReview } from '../study/api';
+import { countNew, deleteCard, hasCardExtras, listAllTopics, listExamDates, listReviewsSince, listSubjects, loadDue, loadNew, loadStarted, newTopicsToday, saveReview, undoReview, updateCard, lastRating } from '../study/api';
 import { ensureParams } from '../study/params';
 import { allocateNew, BUDGET_OPTIONS, dailyBudget, estimateMinutes } from '../study/budget';
 import { secondsPerCard } from '../study/stats';
@@ -136,6 +136,8 @@ export function Review({ subjectId, topicIds }: { subjectId?: string; topicIds?:
   const history = useRef<{ queue: CardRow[]; card: CardRow; reviewId: Promise<string | null> }[]>([]);
   const [canUndo, setCanUndo] = useState(false);
   const [leech, setLeech] = useState<CardRow | null>(null);
+  const [mastered, setMastered] = useState<CardRow | null>(null);
+  const [editing, setEditing] = useState<{ front: string; back: string } | null>(null);
   // Para el juego: lo que tardaste en cada respuesta. Se entrega una vez, al vaciar la cola o al salir.
   const durations = useRef<number[]>([]);
   const reported = useRef(false);
@@ -171,13 +173,18 @@ export function Review({ subjectId, topicIds }: { subjectId?: string; topicIds?:
     if (at >= 0) rest.splice(at, 0, { ...card, ...next });
     const ms = Math.min(Date.now() - shownAt.current, 600_000);
     durations.current.push(ms);
-    const reviewId = saveReview(card.id, next, {
-      rating: grade, state: card.state, scheduled_days: next.scheduled_days, duration_ms: ms,
+    // «Fácil» dos veces seguidas: la tarjeta está dominada y se aparta (no se borra: se recupera desde la lista de tarjetas).
+    const prev = grade === 4 && hasCardExtras() ? lastRating(card.id).catch(() => null) : Promise.resolve(null);
+    const reviewId = prev.then((p) => {
+      const upd = p === 4 ? { ...next, suspended: true } : next;
+      if (p === 4) setMastered(card);
+      return saveReview(card.id, upd, { rating: grade, state: card.state, scheduled_days: next.scheduled_days, duration_ms: ms });
     }).catch((e) => { if (!adminReadOnly()) setError(`No se ha podido guardar una respuesta: ${friendly(e.message)}`); return null; }); // en modo admin no se guarda a propósito
     history.current.push({ queue, card, reviewId });
     if (history.current.length > 30) history.current.shift();
     setCanUndo(true);
     setLeech(becameLeech ? card : null);
+    setMastered(null);
     SOUND[grade]();
     if (rest.length === 0) setTimeout(() => { sfx.reward(); reportRef.current(true); }, 250);
     setRatings((r) => [...r, grade]);
@@ -227,10 +234,26 @@ export function Review({ subjectId, topicIds }: { subjectId?: string; topicIds?:
     }
   }, [card]);
 
+  /** Corregir la tarjeta que está en pantalla sin salir del repaso: se guarda y sigue en la cola. */
+  const saveEdit = useCallback(async (front: string, back: string) => {
+    if (!card) return;
+    try {
+      await updateCard(card.id, { front, back });
+      const fix = (c: CardRow) => (c.id === card.id ? { ...c, front, back } : c);
+      history.current = history.current.map((h) => ({ ...h, card: fix(h.card), queue: h.queue.map(fix) }));
+      setQueue((q) => (q ?? []).map(fix));
+      setEditing(null);
+      sfx.saved();
+    } catch (e) {
+      setError(`No se ha podido guardar: ${friendly((e as Error).message)}`);
+    }
+  }, [card]);
+
   // Teclado: espacio o Enter muestra la respuesta; 1-4 la puntúa; Z o Ctrl+Z deshace.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.target instanceof HTMLElement && /INPUT|TEXTAREA/.test(e.target.tagName)) return;
+      if (editing) return;
       if (document.querySelector('.dialog-backdrop, [data-testid="sure-dialog"]')) return; // con una ventana abierta, las teclas son suyas
       if (pause) {
         if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); setPause(false); shownAt.current = Date.now(); sfx.open(); }
@@ -242,12 +265,13 @@ export function Review({ subjectId, topicIds }: { subjectId?: string; topicIds?:
         if (!revealed) reveal(); else rate(3 as Grade);
       }
       if (e.key === 'z' || e.key === 'Z') { e.preventDefault(); void undo(true); return; }
+      if ((e.key === 'e' || e.key === 'E') && card && !e.ctrlKey && !e.metaKey) { e.preventDefault(); setEditing({ front: card.front, back: card.back }); return; }
       const g = GRADES.find((x) => x.key === e.key);
       if (g && revealed) rate(g.grade);
     };
     addEventListener('keydown', onKey);
     return () => removeEventListener('keydown', onKey);
-  }, [reveal, rate, revealed, undo, pause]);
+  }, [reveal, rate, revealed, undo, pause, editing, card]);
 
   const back = subjectId
     ? routeToHash({ view: 'asignatura', subjectId, topicId: topicIds?.length === 1 ? topicIds[0] : undefined })
@@ -317,6 +341,7 @@ export function Review({ subjectId, topicIds }: { subjectId?: string; topicIds?:
       <nav className="crumbs">
         <a className="back-btn" href={back}><Icon name="left" size={16} /> Salir</a>
         <button className="ghost small undo-btn" onClick={() => void undo()} disabled={!canUndo} title="Deshacer la última respuesta"><Icon name="undo" size={16} /> Deshacer</button>
+        <button className="ghost small edit-card" onClick={() => card && setEditing({ front: card.front, back: card.back })} title="Corregir esta tarjeta (E)"><Icon name="edit" size={16} /> Editar</button>
         <button className="ghost small danger delete-card" onClick={() => void removeCard()} title="Borrar esta tarjeta para siempre"><Icon name="trash" size={16} /> Borrar tarjeta</button>
         <span className="batch-dots" aria-label={`Tanda: ${ratings.length % BATCH} de ${BATCH}`} title="Tanda de 8">
           {Array.from({ length: BATCH }, (_, i) => <i key={i} className={i < ratings.length % BATCH ? 'on' : undefined} />)}
@@ -329,6 +354,22 @@ export function Review({ subjectId, topicIds }: { subjectId?: string; topicIds?:
       </nav>
 
       {leech && <LeechNote card={leech} onClose={() => setLeech(null)} />}
+      {mastered && (
+        <div className="leech-note" role="status">
+          <p><strong>Dominada:</strong> puntuaste Fácil dos veces seguidas («{mastered.front.slice(0, 50)}{mastered.front.length > 50 ? '…' : ''}»). La he apartado. Si la quieres de vuelta: tema → tarjetas → Apartadas → Volver a repasar.</p>
+          <button className="icon-btn" onClick={() => setMastered(null)} aria-label="Cerrar"><Icon name="close" size={16} /></button>
+        </div>
+      )}
+      {editing ? (
+        <form className="flashcard card-form fc-edit" onSubmit={(e) => { e.preventDefault(); if (editing.front.trim()) void saveEdit(editing.front.trim(), editing.back.trim()); }}>
+          <textarea aria-label="Pregunta" value={editing.front} rows={3} autoFocus onChange={(e) => setEditing({ ...editing, front: e.target.value })} />
+          <textarea aria-label="Respuesta" value={editing.back} rows={4} onChange={(e) => setEditing({ ...editing, back: e.target.value })} />
+          <div className="row">
+            <button className="primary" disabled={!editing.front.trim()}><Icon name="check" /> Guardar</button>
+            <button type="button" className="ghost" onClick={() => setEditing(null)}>Cancelar</button>
+          </div>
+        </form>
+      ) : (
       <article className="flashcard" onClick={reveal}>
         {topic && <p className="eyebrow">{topic.title}{early.current.has(card.id) && <span className="pill learn early-pill">repaso final</span>}</p>}
         <ErrorBoundary key={card.id} label="esta tarjeta">
@@ -338,6 +379,7 @@ export function Review({ subjectId, topicIds }: { subjectId?: string; topicIds?:
         </Suspense>
         </ErrorBoundary>
       </article>
+      )}
 
       {!revealed ? (
         <div className="reveal-row">

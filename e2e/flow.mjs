@@ -78,8 +78,8 @@ check(!(await page.$('.tour')) && !(await page.$('.tour-target')), 'saltar cierr
 await page.reload();
 await page.waitForSelector('.nav');
 check(!(await seen('.tour')), 'el tutorial no vuelve a salir al recargar');
-await page.click('.nav-item:has-text("Gremios")');
-check(await seen('text=Se desbloquea en el nivel 5'), 'las secciones avanzadas están bloqueadas por nivel (Gremios, 5)');
+await page.click('.nav-item:has-text("Arena")');
+check(await seen('text=Se desbloquea en el nivel 5'), 'las secciones avanzadas están bloqueadas por nivel (Arena, 5)');
 await page.click('.nav-item:has-text("Reinos")');
 check(await seen('text=Se desbloquea en el nivel 3'), 'Reinos se abre en el nivel 3');
 await page.click('.nav-item:has-text("Hoy")');
@@ -420,6 +420,7 @@ await page.setViewportSize({ width: 1280, height: 860 });
 // 7a5. Tema y copia de seguridad, en la rueda de ajustes
 await page.click('button[aria-label="Ajustes"]');
 check(await seen('h1:has-text("Ajustes")'), 'la rueda abre Ajustes');
+await page.click('section:has(#news-hist-h) .fold-toggle'); // Novedades va plegado
 await page.click('.news-row:has-text("v2.0")');
 check(await seen('.news-detail:has-text("Amigos")') && await seen('.news-row:has-text("3 de noviembre de 2026")'), 'Ajustes tiene el historial de novedades (V2 del 3 de noviembre)');
 await page.click('.news-detail button:has-text("Ver el aviso")');
@@ -427,7 +428,8 @@ check(await seen('.news-dialog h2:has-text("La era social")'), 'el aviso de nove
 await page.screenshot({ path: `${out}/20-news.png` });
 await page.click('.news-dialog button.primary');
 await page.click('.app-version .version-btn');
-check(await seen('.news-center .news-index-item.on:has-text("v3.5")'), 'pulsar la versión abre el índice de novedades en la versión actual');
+const curVer = (await import('node:fs')).readFileSync('src/version.ts', 'utf8').match(/APP_VERSION = '([^']+)'/)[1];
+check(await seen(`.news-center .news-index-item.on:has-text("v${curVer}")`), 'pulsar la versión abre el índice de novedades en la versión actual');
 check(await page.locator('.news-index-group').count() === 3, 'el índice agrupa por versión entera (3.0, 2.0, 1.0)');
 await page.click('.news-index-subhead:has-text("Actualizaciones 1.x")');
 check(await page.locator('.news-index-item.sub').count() === 18, 'las actualizaciones 1.x salen en su subapartado');
@@ -518,7 +520,7 @@ await page.keyboard.press('Escape');
 await page.click('.cal-views [role=radio]:has-text("Mes")');
 
 // 7c. Modo admin: con contraseña, partida de pruebas con todo desbloqueado, sin tocar la real
-const realLevel = (await page.textContent('.nav-level')).match(/Nv \d+/)[0];
+const realLevel = (await page.textContent('.nav-me-sub')).match(/Nv \d+/)[0];
 await page.click('button[aria-label="Ajustes"]');
 await page.click('button:has-text("Avanzado")');
 await page.fill('#admin-pw', 'no-es-la-buena');
@@ -600,7 +602,7 @@ check(await seen('.goal:has-text("Ahorrar") >> text=400 / 1500'), 'la revisión 
 await page.click('button[aria-label="Ajustes"]');
 await page.click('.admin-panel button:has-text("Salir del modo admin")');
 await page.waitForSelector('.nav');
-check(!(await page.$('.admin-bar')) && (await page.textContent('.nav-level')).includes(realLevel), `al salir vuelve la partida real intacta (${realLevel})`);
+check(!(await page.$('.admin-bar')) && (await page.textContent('.nav-me-sub')).includes(realLevel), `al salir vuelve la partida real intacta (${realLevel})`);
 
 // 7f. Tu vida real: hábitos semanales, Deep Work por tipo, estado del día y eventos
 // Una partida antigua con medidas (peso, dinero) y horas de sueño sigue cargando; esas secciones ya no salen.

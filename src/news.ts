@@ -16,6 +16,29 @@ export interface NewsEntry {
 /** La más nueva primero. Al publicar una versión, añade su entrada arriba y sube APP_VERSION en version.ts. */
 export const NEWS: NewsEntry[] = [
   {
+    version: '3.9', date: '2026-12-05', title: 'Academy cerrada',
+    groups: [
+      { name: 'Toda la app', items: [
+        'Modo oscuro o claro en toda la app: Ajustes → Apariencia (Oscuro, Claro o como el sistema). Ya no hay paneles mezclados.',
+      ] },
+      { name: 'Apuntes y material', items: [
+        'Material tipo Docs: tablas, imágenes (pegar o arrastrar), alineación, colores, tareas, enlaces, índice y contador de palabras.',
+        'Índice fijo en el margen izquierdo de cada hoja, fuera del papel, que marca el apartado que lees.',
+        'Tablas de valores como Desmos: tabla de una función o de datos unida al gráfico. Arrastra un punto, escribe un número o mueve un deslizador y todo cambia.',
+        'Láminas con chinchetas: estudia los nombres sobre una imagen, practica y crea tarjetas. Una tarjeta junta todas las partes (hasta 10).',
+        'Figuras, tablas y láminas más compactas: ocupan menos alto y los controles van a la izquierda.',
+        'Pizarra en la nube con formas, para no perder lo que dibujas.',
+      ] },
+      { name: 'Tarjetas y examen', items: [
+        'Corrige una tarjeta sin salir del repaso (tecla E) y busca o filtra en la lista de tarjetas.',
+        'Tarjetas nuevas: vuelven a los 10 minutos y luego al día siguiente, sin saltos tan grandes.',
+        '«Fácil» dos veces seguidas aparta la tarjeta como dominada. La recuperas en Apartadas.',
+        'El repaso final ya no repite tarjetas que repasaste hoy.',
+        '«¿Voy bien?»: semáforo por examen, dominio por tema y tendencia de dos semanas. El plan se adapta a ti y te dice por qué cambia.',
+      ] },
+    ],
+  },
+  {
     version: '3.8', date: '2026-12-01', title: 'Apuntes con dibujos',
     groups: [
       { name: 'Apuntes de Academy', items: [

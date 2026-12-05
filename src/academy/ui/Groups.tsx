@@ -1,14 +1,15 @@
 // Grupos de estudio: compartir asignaturas con amigos como en Google Docs (lectores y editores, por amigo o por enlace).
 import { useEffect, useState } from 'react';
-import { listSubjects } from '../study/api';
+import { createCards, createSubject, createTopic, listCards, listSubjects, listTopics } from '../study/api';
 import {
   addFriend, canInvite, canManage, copySubject, createGroup, createLink, deleteGroup, deleteLink, forgetLink, getGroup,
   joinLink, joinWithLink, leaveGroup, listFriends, listGroups, listGroupSubjects, listLinks, listMembers, peekLink,
   removeMember, renameGroup, resetLink, ROLE_HINT, ROLE_LABEL, setMemberRole, shareSubject, unshareSubject,
   type Friend, type Group, type GroupLink, type GroupRole, type LinkPeek, type LinkRole, type Member, type SharedSubject,
 } from '../study/groups';
-import { routeToHash } from '../study/logic';
-import type { Subject } from '../study/types';
+import { nextPosition, routeToHash, SUBJECT_COLORS } from '../study/logic';
+import type { CardRow, Subject } from '../study/types';
+import { titleKey } from '../study/format';
 import { getUserId } from '../../cloud';
 import { sfx } from '../sfx';
 import { askConfirm, askText } from './Dialog';
@@ -159,7 +160,7 @@ export function GroupView({ groupId }: { groupId: string }) {
               <li>
                 <button className="binder-new" onClick={() => { setAdding(true); sfx.open(); }} data-testid="add-group-subject">
                   <span className="drop-icon"><Icon name="plus" size={22} /></span>
-                  Añadir una asignatura
+                  Añadir asignaturas
                 </button>
               </li>
             )}
@@ -191,7 +192,7 @@ export function GroupView({ groupId }: { groupId: string }) {
       </div>
 
       {sharing && <ShareDialog group={group} myRole={myRole} members={members} onClose={() => setSharing(false)} onChanged={reload} />}
-      {adding && <AddSubject groupId={group.id} already={(subjects ?? []).map((s) => s.id)} onClose={() => setAdding(false)} onDone={() => { setAdding(false); act(async () => {}, sfx.place); }} />}
+      {adding && <AddSubject groupId={group.id} already={(subjects ?? []).map((s) => s.id)} onClose={(changed) => { setAdding(false); if (changed) act(async () => {}, sfx.place); }} />}
       {error && <p className="error">{error}</p>}
     </section>
   );
@@ -213,26 +214,47 @@ function Avatar({ name, photo }: { name: string; photo: string | null }) {
 }
 
 /** Elegir una asignatura tuya para el grupo. */
-function AddSubject({ groupId, already, onClose, onDone }: { groupId: string; already: string[]; onClose: () => void; onDone: () => void }) {
+function AddSubject({ groupId, already, onClose }: { groupId: string; already: string[]; onClose: (changed: boolean) => void }) {
   const [mine, setMine] = useState<Subject[] | null>(null);
+  const [added, setAdded] = useState<Set<string>>(new Set());
+  const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   useEffect(() => { listSubjects().then(setMine).catch((e) => setError(e.message)); }, []);
   const free = (mine ?? []).filter((s) => !already.includes(s.id));
-  async function add(id: string) {
-    try { await shareSubject(groupId, id); onDone(); } catch (e) { setError((e as Error).message); sfx.error(); }
+  const left = free.filter((s) => !added.has(s.id));
+  /** Comparte una o varias; la ventana sigue abierta para poder añadir más. */
+  async function add(ids: string[]) {
+    if (!ids.length || busy) return;
+    setBusy(true);
+    setError(null);
+    try {
+      for (const id of ids) {
+        await shareSubject(groupId, id);
+        setAdded((a) => new Set(a).add(id));
+      }
+      sfx.place();
+    } catch (e) { setError((e as Error).message); sfx.error(); }
+    setBusy(false);
   }
   return (
-    <Modal title="Añadir una asignatura" onClose={onClose}>
+    <Modal title="Añadir asignaturas" onClose={() => onClose(added.size > 0)}
+      footer={free.length > 0 ? <>
+        {left.length > 1 && <button className="secondary" disabled={busy} onClick={() => add(left.map((s) => s.id))} data-testid="add-all-subjects"><Icon name="plus" /> Añadir todas ({left.length})</button>}
+        <button className="primary" onClick={() => onClose(added.size > 0)}><Icon name="check" /> Listo</button>
+      </> : undefined}>
       <p className="muted small">Solo se comparten sus apuntes y tarjetas. Tu progreso de repaso, simulacros y fechas de examen siguen siendo solo tuyos.</p>
       {!mine ? <p className="muted">{error ?? 'Cargando…'}</p> : free.length === 0 ? <p className="empty-state">No te quedan asignaturas por añadir.</p> : (
         <ul className="pick-list">
-          {free.map((s) => (
-            <li key={s.id}>
-              <button className="pick-row" onClick={() => add(s.id)} style={{ '--spine': s.color } as React.CSSProperties}>
-                <span className="pick-dot" /> {s.name} <Icon name="plus" />
-              </button>
-            </li>
-          ))}
+          {free.map((s) => {
+            const done = added.has(s.id);
+            return (
+              <li key={s.id}>
+                <button className={done ? 'pick-row done' : 'pick-row'} disabled={done || busy} onClick={() => add([s.id])} style={{ '--spine': s.color } as React.CSSProperties}>
+                  <span className="pick-dot" /> {s.name} {done ? <span className="muted small pick-state"><Icon name="check" size={16} /> Añadida</span> : <Icon name="plus" />}
+                </button>
+              </li>
+            );
+          })}
         </ul>
       )}
       {error && mine && <p className="error">{error}</p>}
@@ -380,5 +402,79 @@ export function JoinView({ token }: { token: string }) {
         )}
       </div>
     </section>
+  );
+}
+
+/**
+ * «Copiar todas a mis tarjetas»: las tarjetas de un tema compartido pasan a tu estantería, sin empezar.
+ * Eliges asignatura (o se crea una con el mismo nombre); dentro, el tema con el mismo título (o uno nuevo).
+ * Las que ya tienes en ese tema (misma pregunta) no se repiten.
+ */
+export function CopyCards({ cards, subjectName, subjectColor, topicTitle, onClose }: {
+  cards: Pick<CardRow, 'front' | 'back' | 'note_key'>[]; subjectName: string; subjectColor?: string; topicTitle: string; onClose: () => void;
+}) {
+  const [mine, setMine] = useState<Subject[] | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [done, setDone] = useState<{ n: number; skipped: number; hash: string } | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  useEffect(() => { listSubjects().then(setMine).catch((e) => setError(e.message)); }, []);
+  const sameName = mine?.find((s) => titleKey(s.name) === titleKey(subjectName));
+
+  async function copyTo(target: Subject | null) {
+    if (busy || !mine) return;
+    setBusy(true);
+    setError(null);
+    try {
+      const subject = target ?? await createSubject({ name: subjectName.slice(0, 80), color: subjectColor ?? SUBJECT_COLORS[mine.length % SUBJECT_COLORS.length], position: nextPosition(mine) });
+      const topics = await listTopics(subject.id);
+      const topic = topics.find((t) => titleKey(t.title) === titleKey(topicTitle))
+        ?? await createTopic({ subject_id: subject.id, title: topicTitle.slice(0, 120), position: nextPosition(topics), exam_date: null });
+      const have = new Set((await listCards(topic.id)).map((c) => c.front.trim()));
+      const fresh = cards.filter((c) => !have.has(c.front.trim()));
+      if (fresh.length) await createCards(fresh.map((c) => ({ topic_id: topic.id, front: c.front, back: c.back, note_key: c.note_key ?? null })));
+      setDone({ n: fresh.length, skipped: cards.length - fresh.length, hash: routeToHash({ view: 'asignatura', subjectId: subject.id, topicId: topic.id }) });
+      sfx.reward();
+    } catch (e) { setError((e as Error).message); sfx.error(); }
+    setBusy(false);
+  }
+
+  return (
+    <Modal title={`Copiar ${cards.length} ${cards.length === 1 ? 'tarjeta' : 'tarjetas'} a tu estantería`} onClose={onClose}>
+      <div className="stack tight" data-testid="copy-cards-dialog">
+        {done ? (
+          <>
+            <p><Icon name="check" /> {done.n ? `Copiadas ${done.n} ${done.n === 1 ? 'tarjeta' : 'tarjetas'}, sin empezar: entran en tu repaso.` : 'Ya tenías todas estas tarjetas.'}{done.skipped && done.n ? ` (${done.skipped} ya las tenías.)` : ''}</p>
+            <div className="dialog-actions">
+              <button className="ghost" onClick={onClose}>Cerrar</button>
+              <a className="primary" href={done.hash} onClick={onClose}>Ver mis tarjetas</a>
+            </div>
+          </>
+        ) : (
+          <>
+            <p className="muted small">Van al tema «{topicTitle}» de la asignatura que elijas (se crea si no existe). Son tuyas: los cambios del grupo no les llegan.</p>
+            {!mine ? <p className="muted">{error ?? 'Cargando…'}</p> : (
+              <ul className="pick-list">
+                {!sameName && (
+                  <li>
+                    <button className="pick-row" disabled={busy} onClick={() => copyTo(null)} style={{ '--spine': subjectColor ?? 'var(--c2)' } as React.CSSProperties}>
+                      <span className="pick-dot" /> Nueva asignatura «{subjectName}» <Icon name="plus" />
+                    </button>
+                  </li>
+                )}
+                {[...(sameName ? [sameName] : []), ...mine.filter((s) => s !== sameName)].map((s) => (
+                  <li key={s.id}>
+                    <button className="pick-row" disabled={busy} onClick={() => copyTo(s)} style={{ '--spine': s.color } as React.CSSProperties}>
+                      <span className="pick-dot" /> {s.name} <Icon name="right" />
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+            {busy && <p className="muted small">Copiando…</p>}
+          </>
+        )}
+        {error && mine && <p className="error">{error}</p>}
+      </div>
+    </Modal>
   );
 }

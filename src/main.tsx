@@ -3,14 +3,17 @@ import App from './App';
 import { ErrorBoundary } from './error-boundary';
 import { IconDefs } from './icons';
 import { applyTheme, loadTheme } from './theme';
+import { initMode } from './mode';
 import { installCheckPulse, installShine } from './shine';
 import { installDoneFeedback } from './motion';
 import { stashHealthHandoff } from './health-handoff';
 import './styles.css';
 import './motion.css';
+import './mode.css';
 
 stashHealthHandoff(); // antes de que App lea la pestaña del enlace
 applyTheme(loadTheme());
+initMode();
 installShine();
 installCheckPulse();
 installDoneFeedback();

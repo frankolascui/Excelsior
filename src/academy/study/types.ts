@@ -31,6 +31,32 @@ export interface Page {
   prev_content?: string | null;
 }
 
+/** Material de un tema (supabase/11-material.sql): un archivo subido o un documento escrito en la app. */
+export interface Material {
+  id: string;
+  topic_id: string;
+  kind: 'file' | 'doc';
+  title: string;
+  content: string; // doc: HTML limpio
+  path: string | null;
+  mime: string | null;
+  size: number | null;
+  position: number;
+  updated_at: string;
+}
+
+/** Una hoja de ejercicios de un tema (supabase/10-ejercicios.sql). */
+export interface ExerciseSheet {
+  id: string;
+  topic_id: string;
+  title: string;
+  content: string; // Markdown con preguntas numeradas
+  marks: Record<string, 'ok' | 'fail'>;
+  attempts: { at: string; ok: number; fail: number; total: number }[];
+  position: number;
+  updated_at: string;
+}
+
 /** Una flashcard con su estado de memoria (columnas de FSRS). */
 export interface CardRow {
   id: string;

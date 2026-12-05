@@ -11,14 +11,14 @@ export type Segment =
 // con un paréntesis opcional detrás: «**Compruébalo** (2 min)».
 const MARKER = /^\s{0,3}(?:#{2,3}\s+)?(?:\*\*|__)?\s*compru[eé]ba(?:lo)?(?:\s+sin\s+mirar)?\s*:?\s*(?:\*\*|__)?\s*:?\s*(?:\([^)]*\))?\s*$/i;
 // «17. texto», «17) texto» o «1.1. texto» / «1.1 texto».
-const ITEM = /^\s{0,3}(\d{1,3}(?:\.\d{1,3})+\.?|\d{1,3}[.)])\s+(.*)$/;
-const itemNumber = (raw: string) => raw.replace(/[.)]$/, '');
-const HEADING = /^\s{0,3}(#{1,6})\s+(.*)$/;
+export const ITEM = /^\s{0,3}(\d{1,3}(?:\.\d{1,3})+\.?|\d{1,3}[.)])\s+(.*)$/;
+export const itemNumber = (raw: string) => raw.replace(/[.)]$/, '');
+export const HEADING = /^\s{0,3}(#{1,6})\s+(.*)$/;
 const FENCE = /^\s{0,3}(```|~~~)/;
 const SOLUTIONS = /^soluciones\b/i;
 
 /** Para cada línea, si está dentro de un bloque ``` (o es su valla). Ahí no se busca nada. */
-function codeMask(lines: string[]): boolean[] {
+export function codeMask(lines: string[]): boolean[] {
   let open: string | null = null;
   return lines.map((l) => {
     const f = l.match(FENCE);
@@ -28,11 +28,11 @@ function codeMask(lines: string[]): boolean[] {
   });
 }
 
-const blank = (l: string) => l.trim() === '';
+export const blank = (l: string) => l.trim() === '';
 const indented = (l: string) => /^(\s{2,}|\t)\S/.test(l);
 
 /** Quita las líneas en blanco del final de un trozo y une sus líneas. */
-function joinTrim(lines: string[]): string {
+export function joinTrim(lines: string[]): string {
   const out = [...lines];
   while (out.length && blank(out[out.length - 1])) out.pop();
   return out.map((l) => l.replace(/^\s{2,4}/, '')).join('\n').trim();
@@ -43,7 +43,7 @@ function joinTrim(lines: string[]): string {
  * (o separadas por una línea en blanco y con sangría) lo continúan. Devuelve los elementos y la línea
  * donde termina la lista.
  */
-function readList(lines: string[], start: number, stop: (i: number) => boolean): { items: { n: string; lines: string[] }[]; end: number } {
+export function readList(lines: string[], start: number, stop: (i: number) => boolean): { items: { n: string; lines: string[] }[]; end: number } {
   const items: { n: string; lines: string[] }[] = [];
   let i = start;
   while (i < lines.length && !stop(i)) {
@@ -66,7 +66,7 @@ function readList(lines: string[], start: number, stop: (i: number) => boolean):
 }
 
 /** Busca la sección «## Soluciones…» o «### Soluciones…»: [inicio, fin) en líneas, o null. */
-function findSolutions(lines: string[], code: boolean[]): { from: number; to: number } | null {
+export function findSolutions(lines: string[], code: boolean[]): { from: number; to: number } | null {
   for (let i = 0; i < lines.length; i++) {
     if (code[i]) continue;
     const h = lines[i].match(HEADING);

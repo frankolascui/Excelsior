@@ -42,7 +42,7 @@ const db = {
   study_subjects: [{ id: 's1', user_id: ME, name: 'Matemáticas', color: '#a855f7', position: 0, level: 'equilibrado' }],
   study_topics: [{ id: 't1', subject_id: 's1', title: 'Derivadas', position: 0, exam_date: null }],
   study_cards: [card('c1', 't1', '¿Derivada de $x^2$?', '$2x$'), card('c2', 't1', '¿Derivada de $\\sin x$?', '$\\cos x$'), card('c3', 't1', 'Regla de la cadena', "$(f\\circ g)' = f'(g)\\,g'$", 0)],
-  study_reviews: [], study_exam_dates: [], study_settings: [], study_pages: PAGES, study_exams: [], nights: [], settings: [],
+  study_reviews: [], study_exam_dates: [], study_settings: [], study_pages: PAGES, study_exams: [], study_exercises: [], study_materials: [], study_boards: [], nights: [], settings: [],
 };
 
 function filter(rows, params) {
@@ -69,7 +69,7 @@ async function fake(ctx) {
     const json = (status, body) => route.fulfill({ status, headers: { ...cors, 'content-type': 'application/json' }, body: JSON.stringify(body) });
     const out = (rows) => json(200, one ? rows[0] ?? null : rows);
     if (u.pathname.startsWith('/storage/v1/')) {
-      const rest = decodeURIComponent(u.pathname.slice('/storage/v1/object/'.length)).replace(/^(sign\/)?study-images\//, '$1');
+      const rest = decodeURIComponent(u.pathname.slice('/storage/v1/object/'.length)).replace(/^(sign\/)?(study-images|study-material)\//, '$1');
       if (rest.startsWith('sign/')) {
         const path = rest.slice(5);
         if (r.method() === 'GET') {
@@ -79,6 +79,7 @@ async function fake(ctx) {
         return storage.has(path) ? json(200, { signedURL: `/object/sign/${path}?token=t` }) : json(400, { message: 'Object not found' });
       }
       if (rest.startsWith('list/')) return json(200, []);
+      if (r.method() === 'GET' && storage.has(rest)) { const f = storage.get(rest); return route.fulfill({ status: 200, headers: { ...cors, 'content-type': f.type }, body: f.bytes }); }
       if (r.method() === 'POST' || r.method() === 'PUT') {
         let bytes = r.postDataBuffer();
         let type = r.headers()['content-type'] ?? 'application/octet-stream';
@@ -113,6 +114,23 @@ async function fake(ctx) {
       const row = Array.isArray(b) ? b[0] : b;
       db.saves = { ...db.saves, ...row };
       return json(200, [{ updated_at: db.saves.updated_at }]);
+    }
+    if (table === 'study_boards') { // pizarras: PATCH condicional por updated_at y 409 si ya existe
+      const rows = db.study_boards;
+      if (r.method() === 'GET') return out(filter(rows, u.searchParams));
+      if (r.method() === 'POST') {
+        const b = r.postDataJSON();
+        if (rows.some((x) => x.key === b.key)) return json(409, { code: '23505', message: 'duplicate key' });
+        const row = { user_id: ME, created_at: iso(Date.now()), ...b };
+        rows.push(row);
+        return json(201, one ? row : [row]);
+      }
+      if (r.method() === 'PATCH') {
+        const hit = filter(rows, u.searchParams);
+        hit.forEach((x) => Object.assign(x, r.postDataJSON()));
+        return json(200, one ? hit[0] : hit);
+      }
+      return route.fulfill({ status: 204, headers: cors });
     }
     const rows = db[table];
     if (!rows) return r.method() === 'GET' ? out([]) : (table.startsWith('rpc/') ? json(200, []) : json(201, []));
@@ -266,9 +284,75 @@ for (let i = 0; i < 3; i++) await page.locator('.geo-figure').first().locator('b
 await page.waitForTimeout(300);
 check(await page.isVisible('text=Paso 4/4') && await shapes() === 7, 'los pasos se acumulan (dos arcos y la mediatriz)');
 check(await page.locator('.geo-board.claro svg text:has-text("Mediatriz")').count() === 1, 'con su nombre');
-check(await page.locator('.geo-board:not(.claro) svg').count() === 1, 'gráfica de funciones con ejes');
+check(await page.locator('.geo-board:not(.claro) svg').count() === 2, 'gráficas de funciones con ejes');
+check(await page.locator('.geo-board.claro svg text:has-text("AB = 6")').count() === 1, 'la medida del segmento sale (AB = 6)');
+const ptBox = await page.locator('.geo-board.claro svg ellipse:visible').first().boundingBox();
+await page.mouse.move(ptBox.x + ptBox.width / 2, ptBox.y + ptBox.height / 2);
+await page.mouse.down();
+await page.mouse.move(ptBox.x + 60, ptBox.y + 50, { steps: 6 });
+await page.mouse.up();
+await page.waitForTimeout(150);
+const ptAfter = await page.locator('.geo-board.claro svg ellipse:visible').first().boundingBox();
+check(Math.abs(ptAfter.x - ptBox.x) > 20, 'los puntos se arrastran');
+check(await page.locator('.geo-board.claro svg text:has-text("AB = 6")').count() === 0 && await page.locator('.geo-board.claro svg text:has-text("AB = ")').count() === 1, 'y la medida se recalcula (estilo GeoGebra)');
+await page.locator('.geo-figure').first().screenshot({ path: `${out}/apuntes-10c-arrastrado.png` });
+await page.locator('.geo-figure').first().locator('button[aria-label="Restaurar"]').click();
+await page.waitForTimeout(300);
+check(await page.locator('.geo-board.claro svg text:has-text("AB = 6")').count() === 1, '«Restaurar» vuelve a los datos de la hoja');
 await page.locator('.geo-figure').first().screenshot({ path: `${out}/apuntes-10-pasos.png` });
 await page.locator('.geo-figure').nth(1).screenshot({ path: `${out}/apuntes-10b-funciones.png` });
+// Al estilo Desmos: lista de funciones, puntos clave grises y recorrer la curva con el ratón
+const fx = page.locator('.geo-figure').nth(1);
+check(await fx.locator('.geo-fn').count() === 2 && /f\(x\) = x²\/2 − 2/.test(await fx.locator('.geo-fn').first().innerText()), 'lista de funciones con la fórmula bonita');
+const keyCount = () => fx.locator('svg ellipse:visible').count();
+const k0 = await keyCount();
+check(k0 >= 8, `puntos clave de las curvas (${k0})`);
+await fx.locator('.geo-fn').nth(1).click();
+await page.waitForTimeout(250);
+check(await fx.locator('.geo-fn').nth(1).getAttribute('aria-pressed') === 'false' && await keyCount() < k0, 'tocar una función la esconde (y sus puntos clave)');
+await fx.locator('.geo-fn').nth(1).click();
+await page.waitForTimeout(250);
+const fb = await fx.locator('.geo-board').boundingBox();
+for (let i = 0; i <= 40; i++) await page.mouse.move(fb.x + fb.width * (0.15 + i * 0.0175), fb.y + fb.height * 0.5);
+await fx.locator('.geo-board').scrollIntoViewIfNeeded();
+const onCurve = await fx.locator('svg path').evaluateAll((ps) => {
+  const p = ps.filter((q) => /3b82f6/i.test(q.getAttribute('stroke') ?? ''))[0] ?? ps.sort((a, b) => b.getTotalLength() - a.getTotalLength())[0];
+  const pt = p.getPointAtLength(p.getTotalLength() * 0.9);
+  const m = p.getScreenCTM();
+  return { x: pt.x * m.a + m.e, y: pt.y * m.d + m.f };
+});
+await page.mouse.move(onCurve.x - 3, onCurve.y + 2, { steps: 3 });
+await page.waitForTimeout(150);
+await fx.screenshot({ path: `${out}/apuntes-10f-recorrer.png` });
+check(await fx.locator('svg text:visible').filter({ hasText: /^\(-?[\d,]+, -?[\d,]+\)$/ }).count() === 1, 'pasar el ratón por la curva enseña (x, y)');
+// Deslizador, punto sobre la curva y tangente con su pendiente (estilo GeoGebra)
+const der = page.locator('.geo-figure').nth(2);
+await der.scrollIntoViewIfNeeded();
+await page.waitForTimeout(300);
+const slopeTxt = () => der.locator('svg text:has-text("pendiente")').textContent();
+check(/pendiente en P = 2$/.test(await slopeTxt()), 'la tangente enseña su pendiente (f\'(1) = 2 con a = 1)');
+await der.screenshot({ path: `${out}/apuntes-10d-derivada.png` });
+await der.locator('input[type=range]').fill('2');
+await page.waitForTimeout(200);
+check(/pendiente en P = 4$/.test(await slopeTxt()), 'al mover el deslizador a = 2 la pendiente pasa a 4');
+check(await der.locator('svg text:has-text("(1, 0)")').count() === 1, 'y el punto P sube a (1, 0)');
+const glider = der.locator('svg ellipse:visible').first();
+const gb = await glider.boundingBox();
+await page.mouse.move(gb.x + gb.width / 2, gb.y + gb.height / 2);
+await page.mouse.down();
+await page.mouse.move(gb.x - 80, gb.y + 40, { steps: 8 });
+await page.mouse.up();
+await page.waitForTimeout(150);
+check(!/pendiente en P = 4$/.test(await slopeTxt()), 'arrastrar P por la curva cambia la pendiente');
+await der.screenshot({ path: `${out}/apuntes-10e-derivada-movida.png` });
+const before = await der.locator('.geo-board svg text').first().boundingBox();
+await der.locator('button[aria-label="Acercar"]').click();
+await page.waitForTimeout(200);
+check(await der.locator('button[aria-label="Encuadrar"]').isVisible(), 'acercar la vista ofrece «Encuadrar»');
+await der.locator('button[aria-label="Encuadrar"]').click();
+await page.waitForTimeout(200);
+check(!(await der.locator('button[aria-label="Encuadrar"]').isVisible()), 'y «Encuadrar» vuelve al encuadre de la hoja');
+void before;
 await openSheet(page, 'p6');
 check(await page.isVisible('text=Dibujo con error'), 'un svg roto se ve como texto con «Dibujo con error»');
 
@@ -342,6 +426,163 @@ check(true, 'y se ve en la vista previa');
 await page.click('button:has-text("Guardar")');
 await page.waitForTimeout(300);
 
+// ---------- Ejercicios ----------
+await page.evaluate(() => { location.hash = '#academy/a/s1/t/t1'; });
+await page.waitForSelector('.mode-tabs');
+await page.click('.mode-tabs button:has-text("Ejercicios")');
+await page.waitForSelector('text=Sin ejercicios todavía');
+check(true, 'pestaña «Ejercicios» junto a Tarjetas');
+await page.click('button:has-text("Importar")');
+await page.setInputFiles('.modal input[type=file]', [{ name: 'ejercicios-derivadas.md', mimeType: 'text/markdown', buffer: readFileSync('e2e/hojas/ejercicios-derivadas.md') }]);
+await page.waitForSelector('.ex-row');
+check(await page.isVisible('.ex-row:has-text("Ejercicios · Derivadas")') && await page.isVisible('.ex-row:has-text("4 preguntas")'), 'importar un .md crea la hoja de ejercicios con sus 4 preguntas');
+await page.click('.ex-row a');
+await page.waitForSelector('.ex-q');
+check(await page.locator('.ex-q').count() === 4, 'cuatro preguntas');
+check(await page.locator('text=Soluciones').count() === 0 && await page.locator('textarea').count() === 0 && await page.locator('text=/\\d+:\\d\\d/').count() === 0, 'sin reloj, sin panel de respuestas y sin la sección de soluciones');
+await page.click('.ex-q[data-key="1"] .ex-mark.ok');
+await page.click('.ex-q[data-key="2"] .ex-mark.fail');
+await page.click('.ex-q[data-key="3"] .ex-mark.ok');
+await page.waitForTimeout(200);
+const exRow = () => db.study_exercises[0];
+check(JSON.stringify(exRow().marks) === JSON.stringify({ 1: 'ok', 2: 'fail', 3: 'ok' }), 'las marcas se guardan en la nube');
+check((await page.locator('.ex-bar .ex-score').innerText()).replace(/\s+/g, ' ').includes('2 1 1 sin hacer'), 'resumen: 2 bien, 1 mal, 1 sin hacer');
+await page.click('.ex-q[data-key="2"] .ex-sol-btn');
+check(await page.isVisible('.ex-q[data-key="2"] .ex-sol .katex'), '«Ver solución» enseña la suya');
+await page.click('.ex-bar .toggle');
+check(await page.locator('.ex-q').count() === 1, '«Solo los fallados» deja solo la 2');
+await page.click('.ex-bar .toggle');
+await page.screenshot({ path: `${out}/apuntes-15-ejercicios.png`, fullPage: true });
+// Pizarra para escribir
+await page.click('.ex-bar button:has-text("Pizarra")');
+await page.waitForSelector('.write-board canvas');
+const cv = await page.locator('.write-board canvas').boundingBox();
+check(cv.width > 300 && cv.x > 600, 'la pizarra sale en un panel a la derecha');
+await page.mouse.move(cv.x + 60, cv.y + 80);
+await page.mouse.down();
+for (let i = 1; i <= 12; i++) await page.mouse.move(cv.x + 60 + i * 15, cv.y + 80 + Math.sin(i / 2) * 30);
+await page.mouse.up();
+await page.mouse.move(cv.x + 70, cv.y + 160); await page.mouse.down(); await page.mouse.move(cv.x + 220, cv.y + 170, { steps: 8 }); await page.mouse.up();
+const inked = () => page.locator('.write-board canvas').evaluate((c) => { const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 3; i < d.length; i += 4) if (d[i] > 200) n++; return n; });
+check(await inked() > 200, 'se puede escribir con el ratón o el dedo');
+await page.waitForTimeout(500);
+const savedBoard = await page.evaluate((k) => JSON.parse(localStorage.getItem(k)), `excelsior:pizarra:${exRow().id}`);
+check(savedBoard?.strokes?.length === 2, 'lo escrito se guarda en este dispositivo (2 trazos)');
+await page.screenshot({ path: `${out}/apuntes-16-pizarra-escribir.png` });
+await page.click('.write-board button[aria-label="Deshacer"]');
+await page.waitForTimeout(500);
+check((await page.evaluate((k) => JSON.parse(localStorage.getItem(k)), `excelsior:pizarra:${exRow().id}`)).strokes.length === 1, 'deshacer quita el último trazo');
+await page.click('.write-board button[aria-label="Goma (E)"]');
+await page.mouse.move(cv.x + 60 + 6 * 15, cv.y + 80 + Math.sin(3) * 30); await page.mouse.down(); await page.mouse.up();
+await page.waitForTimeout(500);
+check(await inked() === 0, 'la goma borra el trazo que toca');
+await page.click('.write-board button[aria-label="Cerrar pizarra"]');
+// Otra vuelta
+await page.click('.ex-bar button:has-text("Otra vuelta")');
+await page.click('.modal button:has-text("Otra vuelta"), .dialog button:has-text("Otra vuelta")');
+await page.waitForTimeout(200);
+check(Object.keys(exRow().marks).length === 0 && exRow().attempts.length === 1 && exRow().attempts[0].ok === 2, '«Otra vuelta» guarda la vuelta (2 de 4) y deja las marcas en blanco');
+check(await page.isVisible('text=Vueltas anteriores (1)'), 'con su historial');
+
+// ---------- Pizarra libre en los apuntes ----------
+// Pizarra de antes de la nube (sin cuenta dueña) en otra hoja: debe subirse sola.
+await page.evaluate(() => localStorage.setItem('excelsior:pizarra:hoja:p2', JSON.stringify({ strokes: [{ c: 'tinta', w: 4, p: [[10, 10, 0.5], [90, 40, 0.5]] }], texts: [], light: false })));
+await openSheet(page, 'p1');
+await page.click('.paper-actions button:has-text("Pizarra")');
+await page.waitForSelector('.wb-host canvas');
+const hostBox = await page.locator('.wb-host').boundingBox();
+const paperBox = await page.locator('.paper').boundingBox();
+check(hostBox.x > 600 && paperBox.x + paperBox.width <= hostBox.x + 2, 'la pizarra sale a la derecha y la hoja le deja sitio');
+const hc = await page.locator('.wb-host canvas').boundingBox();
+await page.mouse.move(hc.x + 100, hc.y + 100); await page.mouse.down(); await page.mouse.move(hc.x + 260, hc.y + 160, { steps: 10 }); await page.mouse.up();
+const pct = () => page.locator('.wb-pct').innerText();
+check(await pct() === '100 %', 'empieza al 100 %');
+await page.click('.wb-host button[aria-label="Acercar"]');
+check(await pct() === '125 %', 'se puede ampliar');
+await page.click('.wb-host button[aria-label="Mover el lienzo (H o espacio)"]');
+await page.mouse.move(hc.x + 300, hc.y + 300); await page.mouse.down(); await page.mouse.move(hc.x + 200, hc.y + 250, { steps: 5 }); await page.mouse.up();
+await page.waitForTimeout(500);
+const sheetBoard = await page.evaluate(() => JSON.parse(localStorage.getItem('excelsior:pizarra:hoja:p1')));
+check(sheetBoard.strokes.length === 1 && sheetBoard.view.z === 1.25 && sheetBoard.view.x < 0, 'el trazo, el zoom y el desplazamiento se guardan en este dispositivo');
+// Formas: rectángulo, flecha y círculo; seleccionar y mover; PNG; nube.
+const drawShape = async (label, x0, y0, x1, y1) => {
+  await page.click(`.wb-host button[aria-label="${label}"]`);
+  await page.mouse.move(hc.x + x0, hc.y + y0); await page.mouse.down(); await page.mouse.move(hc.x + x1, hc.y + y1, { steps: 6 }); await page.mouse.up();
+};
+await drawShape('Rectángulo (R)', 80, 300, 240, 400);
+await drawShape('Flecha (A)', 260, 350, 400, 300);
+await drawShape('Círculo o elipse (O)', 420, 280, 520, 380);
+await page.waitForTimeout(500);
+const withShapes = await page.evaluate(() => JSON.parse(localStorage.getItem('excelsior:pizarra:hoja:p1')));
+check(withShapes.shapes?.map((f) => f.k).join() === 'rect,arrow,ellipse', 'rectángulo, flecha y círculo se dibujan y se guardan');
+await page.click('.wb-host button[aria-label="Seleccionar y mover (V)"]');
+await page.mouse.move(hc.x + 160, hc.y + 300); await page.mouse.down(); await page.mouse.move(hc.x + 160, hc.y + 340, { steps: 5 }); await page.mouse.up();
+await page.waitForTimeout(500);
+const moved = (await page.evaluate(() => JSON.parse(localStorage.getItem('excelsior:pizarra:hoja:p1')))).shapes[0];
+check(Math.abs(moved.a[1] - withShapes.shapes[0].a[1] - 40 / 1.25) < 2, 'seleccionar y arrastrar mueve el rectángulo');
+const [png] = await Promise.all([page.waitForEvent('download'), page.click('.wb-host button[aria-label="Descargar imagen PNG"]')]);
+check(!!png, 'descarga la pizarra en PNG'); // con file:// Chromium no respeta el nombre del archivo
+for (let i = 0; i < 40 && db.study_boards.find((x) => x.key === 'hoja:p1')?.data.shapes?.length !== 3; i++) await page.waitForTimeout(200);
+const cloudP1 = db.study_boards.find((x) => x.key === 'hoja:p1');
+check(await page.locator('.wb-status').innerText() === 'En la nube', 'la pizarra dice «En la nube»');
+check(cloudP1?.data.strokes.length === 1 && cloudP1.data.shapes.length === 3, 'la pizarra sube a la nube (1 trazo y 3 formas)');
+check(db.study_boards.find((x) => x.key === 'hoja:p2')?.data.strokes.length === 1, 'la pizarra antigua de este dispositivo se sube sola');
+await page.screenshot({ path: `${out}/apuntes-19-pizarra-apuntes.png` });
+await page.click('.wb-host button[aria-label="Cerrar pizarra"]');
+check(await page.locator('.wb-host').count() === 0 && !(await page.evaluate(() => document.documentElement.classList.contains('wb-open'))), 'al cerrarla la hoja recupera el ancho');
+
+// ---------- Material: archivos del profesor y documento tipo Docs ----------
+await page.evaluate(() => { location.hash = '#academy/a/s1/t/t1'; });
+await page.waitForSelector('.mode-tabs');
+await page.click('.mode-tabs button:has-text("Material")');
+await page.waitForSelector('text=Aquí va lo tuyo');
+check(true, 'pestaña «Material»');
+await page.click('button:has-text("Subir archivos")');
+const pdf = Buffer.from('%PDF-1.4\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj 2 0 obj<</Type/Pages/Kids[3 0 R]/Count 1>>endobj 3 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 200 200]>>endobj\ntrailer<</Root 1 0 R>>\n%%EOF');
+await page.setInputFiles('.modal input[type=file]', [
+  { name: 'Tema 3 del profe.pdf', mimeType: 'application/pdf', buffer: pdf },
+  { name: 'pizarra-clase.png', mimeType: 'image/png', buffer: readFileSync('e2e/hojas/estomago.png') },
+]);
+await page.waitForFunction(() => document.querySelectorAll('.mat-row').length === 2, null, { timeout: 8000 }).catch(() => {});
+check(await page.locator('.mat-row').count() === 2 && db.study_materials.every((m) => m.kind === 'file' && storage.has(m.path) && m.path.startsWith(`${ME}/t1/`)), 'sube el PDF y la foto a su carpeta');
+await page.click('.mat-row[data-kind="pdf"] a');
+await page.waitForSelector('.mat-pdf');
+check(true, 'el PDF se ve dentro de la app');
+await page.click('.dialog button:has-text("Cerrar")');
+await page.click('.mat-row[data-kind="image"] a');
+await page.waitForSelector('.acad-zoom .mat-img');
+check(true, 'la foto se abre con zoom');
+await page.keyboard.press('Escape');
+await page.click('button:has-text("Documento nuevo")');
+await page.waitForSelector('.doc-page .ProseMirror');
+await page.fill('.doc-title', 'Mis apuntes del tema 3');
+await page.click('.doc-page .ProseMirror');
+await page.keyboard.type('Ideas clave');
+await page.click('.doc-btn[aria-label="Apartado"]');
+await page.keyboard.press('End'); await page.keyboard.press('Enter');
+await page.click('.doc-btn[aria-label="Negrita"]');
+await page.keyboard.type('Derivada');
+await page.click('.doc-btn[aria-label="Negrita"]');
+await page.keyboard.type(' = pendiente de la tangente.');
+await page.waitForFunction(() => document.querySelector('.doc-state')?.textContent === 'Guardado', null, { timeout: 5000 }).catch(() => {});
+await page.waitForTimeout(900);
+const docRow = db.study_materials.find((m) => m.kind === 'doc');
+check(!!docRow && /<h2>Ideas clave<\/h2>/.test(docRow.content) && /<strong>Derivada<\/strong>/.test(docRow.content), 'el documento se guarda solo con su formato (título y negrita)');
+check(docRow?.title === 'Mis apuntes del tema 3', 'y con su título');
+await page.screenshot({ path: `${out}/apuntes-20-docs.png` });
+await page.click('button:has-text("Copiar a Hojas")');
+await page.waitForTimeout(400);
+const copied = db.study_pages.find((p) => p.title === 'Mis apuntes del tema 3');
+check(!!copied && /## Ideas clave/.test(copied.content) && /\*\*Derivada\*\*/.test(copied.content), '«Copiar a Hojas» lo pasa a una hoja en Markdown');
+await page.click('.back-btn:has-text("Material")');
+await page.waitForSelector('.mat-row[data-kind="doc"]');
+const [dl] = await Promise.all([page.waitForEvent('download'), page.click('button:has-text("Descargar todo")')]);
+const zipPath = `${out}/material.zip`;
+await dl.saveAs(zipPath);
+const zipBytes = readFileSync(zipPath);
+check(/material\.zip$/.test(dl.suggestedFilename()) && zipBytes.includes(Buffer.from('Tema 3 del profe.pdf')) && zipBytes.includes(Buffer.from('Mis apuntes del tema 3.md')), '«Descargar todo» junta archivos y documentos en un .zip');
+await page.screenshot({ path: `${out}/apuntes-21-material.png`, fullPage: true });
+
 // ---------- Móvil (390 px) ----------
 const m = await login({ width: 390, height: 844 });
 await openSheet(m, 'p1');
@@ -373,6 +614,28 @@ await m.click('.zoom-close');
 await openSheet(m, anat.id);
 check(await m.evaluate(() => document.documentElement.scrollWidth - innerWidth) <= 1, 'la hoja con dibujo e imagen cabe en 390 px');
 await m.screenshot({ path: `${out}/apuntes-14-movil-dibujo.png`, fullPage: true });
+// Ejercicios y pizarra en el móvil
+await m.evaluate(() => { location.hash = '#academy/a/s1/t/t1'; });
+await m.waitForSelector('.mode-tabs');
+await m.click('.mode-tabs button:has-text("Ejercicios")');
+await m.click('.ex-row a');
+await m.waitForSelector('.ex-q');
+check(await m.evaluate(() => document.documentElement.scrollWidth - innerWidth) <= 1, 'ejercicios caben en 390 px');
+await m.screenshot({ path: `${out}/apuntes-17-movil-ejercicios.png`, fullPage: true });
+await m.click('.ex-bar button:has-text("Pizarra")');
+const mcv = await m.locator('.write-board canvas').boundingBox();
+check(mcv.width >= 380 && mcv.height > 600, `en el móvil la pizarra ocupa la pantalla (${Math.round(mcv.width)}×${Math.round(mcv.height)})`);
+await m.screenshot({ path: `${out}/apuntes-18-movil-pizarra.png` });
+await m.click('.write-board button[aria-label="Cerrar pizarra"]');
+// Otro dispositivo: la pizarra de la hoja p1 llega desde la nube.
+await openSheet(m, 'p1');
+await m.click('.paper-actions button:has-text("Pizarra")');
+await m.waitForFunction(() => { const b = JSON.parse(localStorage.getItem('excelsior:pizarra:hoja:p1') || 'null'); return b?.shapes?.length === 3; }, null, { timeout: 8000 }).catch(() => {});
+const mobileP1 = await m.evaluate(() => JSON.parse(localStorage.getItem('excelsior:pizarra:hoja:p1') || 'null'));
+check(mobileP1?.shapes?.length === 3 && mobileP1.strokes.length === 1, 'en el móvil se ve lo dibujado en el PC');
+await m.click('.wb-host button[aria-label="Centrar lo escrito"]');
+await m.waitForTimeout(300);
+await m.screenshot({ path: `${out}/apuntes-20-movil-pizarra-nube.png` });
 
 check(errors.length === 0, `sin errores en la consola${errors.length ? ': ' + errors.join(' | ') : ''}`);
 await browser.close();

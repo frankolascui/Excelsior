@@ -24,6 +24,12 @@ export interface GeoCommand {
   /** Texto que se ve junto al objeto. Para puntos, por defecto, su nombre si empieza por mayúscula. */
   label?: string;
   hidden?: boolean;
+  /** Enseña su medida al lado, y se actualiza al mover los puntos: longitud, radio, ángulo o área. */
+  measure?: boolean;
+  /** Para puntos: enseña sus coordenadas (x, y). */
+  coords?: boolean;
+  /** Para puntos: no se puede arrastrar. */
+  fixed?: boolean;
   /** Paso al que pertenece (desde 0). */
   step: number;
   line: number;
@@ -31,13 +37,23 @@ export interface GeoCommand {
 
 export interface Geometry { commands: GeoCommand[]; steps: number; light: boolean; axes: boolean; grid: boolean }
 
+/** Un deslizador: a = deslizador(mín, máx, inicio?, paso?). Se mueve con una barra encima del dibujo. */
+export interface GeoSlider { id: string; min: number; max: number; value: number; step: number; label: string }
+export function sliderOf(k: GeoCommand): GeoSlider {
+  const n = k.args.map((a) => (a.kind === 'num' ? a.value : NaN));
+  const [min, max] = n[0] <= n[1] ? [n[0], n[1]] : [n[1], n[0]];
+  const value = Number.isFinite(n[2]) ? Math.min(max, Math.max(min, n[2])) : min + (max - min) / 2;
+  const step = Number.isFinite(n[3]) && n[3] > 0 ? n[3] : (max - min) / 100;
+  return { id: k.id, min, max, value, step, label: k.label ?? k.id };
+}
+
 /** Órdenes que se entienden y cuántos datos llevan (mínimo, máximo). */
 export const GEO_FNS = {
   punto: [2, 2], segmento: [2, 2], recta: [2, 2], semirrecta: [2, 2], vector: [2, 2],
   circulo: [2, 2], arco: [3, 3], semicircunferencia: [2, 2], poligono: [3, 20],
   medio: [2, 2], mediatriz: [2, 2], perpendicular: [2, 2], paralela: [2, 2], bisectriz: [3, 3],
   interseccion: [2, 3], angulo: [3, 3], tangente: [2, 2], circunscrita: [3, 3], inscrita: [3, 3],
-  texto: [3, 3], funcion: [1, 3],
+  texto: [3, 3], funcion: [1, 3], deslizador: [2, 4], sobre: [2, 3], tabla: [2, 4],
 } as const satisfies Record<string, readonly [number, number]>;
 export type GeoFn = keyof typeof GEO_FNS;
 
@@ -47,7 +63,85 @@ export const GEO_COLORS: Record<string, string> = {
 };
 
 /** Funciones matemáticas que puede llevar funcion("…"). Nada más pasa: así no se ejecuta código de la hoja. */
-const MATH_WORDS = new Set(['x', 'sin', 'cos', 'tan', 'sqrt', 'exp', 'log', 'abs', 'pi', 'e', 'PI']);
+const MATH_FNS: Record<string, (v: number) => number> = {
+  sin: Math.sin, cos: Math.cos, tan: Math.tan, sqrt: Math.sqrt, exp: Math.exp, log: Math.log, ln: Math.log, abs: Math.abs,
+  sen: Math.sin, raiz: Math.sqrt, asin: Math.asin, acos: Math.acos, atan: Math.atan,
+};
+const MATH_CONST: Record<string, number> = { pi: Math.PI, PI: Math.PI, e: Math.E };
+const MATH_WORDS = new Set(['x', ...Object.keys(MATH_FNS), ...Object.keys(MATH_CONST)]);
+
+/**
+ * Convierte «2x^2 - a*sen(x)» en una función f(x, valor) SIN ejecutar código de la hoja: es un analizador propio
+ * que solo entiende números, x, + - * / ^, paréntesis, funciones matemáticas y nombres de deslizadores.
+ * Admite multiplicar sin «*»: 2x, 3(x+1), (x-1)(x+2).
+ */
+export function compileFormula(src: string, vars: ReadonlySet<string> = new Set()): (x: number, v?: (name: string) => number) => number {
+  type Tok = { t: 'n'; v: number } | { t: 'id'; v: string } | { t: 'op'; v: string };
+  const toks: Tok[] = [];
+  const re = /\s*(?:(\d+(?:\.\d+)?|\.\d+)|([A-Za-z_][A-Za-z0-9_]*)|(\*\*|[-+*/^()]))/y;
+  let i = 0;
+  while (i < src.length) {
+    if (/^\s*$/.test(src.slice(i))) break;
+    re.lastIndex = i;
+    const m = re.exec(src);
+    if (!m) throw new Error(`no entiendo «${src.slice(i).trim()[0]}» en la fórmula`);
+    i = re.lastIndex;
+    const prev = toks[toks.length - 1];
+    const tok: Tok = m[1] ? { t: 'n', v: Number(m[1]) } : m[2] ? { t: 'id', v: m[2] } : { t: 'op', v: m[3] === '**' ? '^' : m[3] };
+    // Multiplicación implícita: 2x, 2(x), )(, )x, x(… pero no sin(…
+    const startsValue = tok.t !== 'op' || tok.v === '(';
+    const endsValue = prev && (prev.t === 'n' || (prev.t === 'id' && !(prev.v in MATH_FNS)) || (prev.t === 'op' && prev.v === ')'));
+    if (startsValue && endsValue) toks.push({ t: 'op', v: '*' });
+    if (tok.t === 'id' && !MATH_WORDS.has(tok.v) && !vars.has(tok.v)) throw new Error(`«${tok.v}» no es x, un número, una función (${Object.keys(MATH_FNS).join(', ')}) ni un deslizador`);
+    toks.push(tok);
+  }
+  type F = (x: number, v: (n: string) => number) => number;
+  let p = 0;
+  const peek = () => toks[p];
+  const isOp = (v: string) => peek()?.t === 'op' && peek().v === v;
+  function expr(): F {
+    let a = term();
+    while (isOp('+') || isOp('-')) { const o = toks[p++].v; const l = a, r = term(); a = o === '+' ? (x, v) => l(x, v) + r(x, v) : (x, v) => l(x, v) - r(x, v); }
+    return a;
+  }
+  function term(): F {
+    let a = unary();
+    while (isOp('*') || isOp('/')) { const o = toks[p++].v; const l = a, r = unary(); a = o === '*' ? (x, v) => l(x, v) * r(x, v) : (x, v) => l(x, v) / r(x, v); }
+    return a;
+  }
+  function unary(): F {
+    if (isOp('-')) { p++; const a = unary(); return (x, v) => -a(x, v); }
+    if (isOp('+')) { p++; return unary(); }
+    return power();
+  }
+  function power(): F {
+    const b = atom();
+    if (isOp('^')) { p++; const e = unary(); return (x, v) => Math.pow(b(x, v), e(x, v)); }
+    return b;
+  }
+  function atom(): F {
+    const k = toks[p++];
+    if (!k) throw new Error('la fórmula está incompleta');
+    if (k.t === 'n') { const n = k.v; return () => n; }
+    if (k.t === 'op' && k.v === '(') { const a = expr(); if (!isOp(')')) throw new Error('falta cerrar un paréntesis'); p++; return a; }
+    if (k.t === 'id') {
+      if (k.v in MATH_FNS) {
+        const fn = MATH_FNS[k.v];
+        if (!isOp('(')) throw new Error(`${k.v} va con paréntesis: ${k.v}(x)`);
+        const a = atom();
+        return (x, v) => fn(a(x, v));
+      }
+      if (k.v === 'x') return (x) => x;
+      if (k.v in MATH_CONST) { const c = MATH_CONST[k.v]; return () => c; }
+      const name = k.v;
+      return (_x, v) => v(name);
+    }
+    throw new Error(`sobra «${k.v}» en la fórmula`);
+  }
+  const f = expr();
+  if (p < toks.length) throw new Error(`sobra «${toks[p].v}» en la fórmula`);
+  return (x, v = () => NaN) => f(x, v);
+}
 
 export class GeoError extends Error {
   constructor(public line: number, msg: string) { super(`Línea ${line}: ${msg}`); }
@@ -88,6 +182,7 @@ export function parseGeometry(code: string): Geometry {
   let axes = false;
   let grid = false;
   let auto = 0;
+  const sliders = new Set<string>();
   code.split('\n').forEach((raw, i) => {
     const line = i + 1;
     const text = raw.replace(/\s*(\/\/|#).*$/, '').trim(); // comentarios con // o #
@@ -130,9 +225,32 @@ export function parseGeometry(code: string): Geometry {
     if (fn === 'funcion') {
       const term = args[0];
       if (term.kind !== 'str') throw new GeoError(line, 'funcion lleva la fórmula entre comillas: funcion("x^2")');
-      const words = term.value.match(/[A-Za-z]+/g) ?? [];
-      const bad = words.find((w) => !MATH_WORDS.has(w));
-      if (bad || !/^[\dA-Za-z+\-*/^().\s]*$/.test(term.value)) throw new GeoError(line, `en la fórmula solo valen x, números, + - * / ^ y ${[...MATH_WORDS].filter((w) => w.length > 1).join(', ')}`);
+      try { compileFormula(term.value, sliders); } catch (e) { throw new GeoError(line, (e as Error).message); }
+      if (args.slice(1).some((a) => a.kind !== 'num')) throw new GeoError(line, 'el intervalo de funcion va con números: funcion("x^2", -3, 3)');
+    }
+    if (fn === 'deslizador') {
+      if (args.some((a) => a.kind !== 'num')) throw new GeoError(line, 'deslizador lleva números: a = deslizador(mín, máx, inicio, paso)');
+      if (!m[1]) throw new GeoError(line, 'el deslizador necesita nombre: a = deslizador(-5, 5)');
+    }
+    if (fn === 'sobre' && (args[0].kind !== 'ref' || args.slice(1).some((a) => a.kind !== 'num'))) {
+      throw new GeoError(line, 'sobre va con un objeto y una x: P = sobre(f, 1)');
+    }
+    if (fn === 'tabla') {
+      if (args[0].kind === 'str') {
+        // Tabla de datos: T = tabla("-2,-1,0,1,2", "4,1,0,1,4"). Cada fila es un punto que se arrastra.
+        if (args.length !== 2 || args[1].kind !== 'str') throw new GeoError(line, 'tabla de datos: T = tabla("1,2,3", "2,4,9")  (las x y luego las y)');
+        const { xs, ys } = dataOf(args[0].value, args[1].value, line);
+        if (xs.length > 30) throw new GeoError(line, 'la tabla admite hasta 30 filas');
+        void ys;
+      } else {
+        // Tabla de una función: T = tabla(f, -3, 3, 1). Las filas son puntos de la curva.
+        const f = commands.find((c) => c.id === (args[0] as { name: string }).name);
+        if (args[0].kind !== 'ref' || f?.fn !== 'funcion') throw new GeoError(line, 'tabla de una función: T = tabla(f, -3, 3, 1), con f = funcion("x^2")');
+        if (args.length < 3 || args.slice(1).some((a) => a.kind !== 'num')) throw new GeoError(line, 'tabla(f, desde, hasta, paso): lleva números');
+        const [, a, b, st] = args.map((x) => (x.kind === 'num' ? x.value : NaN));
+        const step = Number.isFinite(st) ? st : 1;
+        if (!(step > 0) || (Math.abs(b - a) / step) > 40) throw new GeoError(line, 'el paso debe ser positivo y dar como mucho 40 filas');
+      }
     }
     const cmd: GeoCommand = { id, fn, args, step, line };
     // Opciones detrás: color=rojo  discontinua  grosor=3  nombre="Mediatriz"  oculto
@@ -149,14 +267,112 @@ export function parseGeometry(code: string): Geometry {
       else if (k === 'grosor' && v && num(v) !== null) cmd.width = Math.min(10, Math.max(0.5, num(v)!));
       else if ((k === 'nombre' || k === 'etiqueta') && v !== undefined) cmd.label = v.slice(0, 60);
       else if (k === 'oculto' || k === 'oculta') cmd.hidden = true;
-      else throw new GeoError(line, `opción «${o}» no conocida (color=…, discontinua, grosor=…, nombre="…", oculto)`);
+      else if (k === 'medida') cmd.measure = true;
+      else if (k === 'coordenadas') cmd.coords = true;
+      else if (k === 'fijo' || k === 'fija') cmd.fixed = true;
+      else throw new GeoError(line, `opción «${o}» no conocida (color=…, discontinua, grosor=…, nombre="…", oculto, medida, coordenadas, fijo)`);
     }
-    if (cmd.label === undefined && fn === 'punto' || (cmd.label === undefined && ['medio', 'interseccion'].includes(fn))) {
+    if (cmd.label === undefined && ['punto', 'medio', 'interseccion', 'sobre'].includes(fn)) {
       if (/^[A-Z]/.test(id)) cmd.label = id;
     }
     names.add(id);
+    if (fn === 'deslizador') sliders.add(id);
     commands.push(cmd);
   });
   if (!commands.length) throw new GeoError(1, 'el dibujo está vacío');
   return { commands, steps: Math.max(...commands.map((c) => c.step)) + 1, light, axes, grid };
+}
+
+/** Lee las dos listas de una tabla de datos: «1, 2, 3» y «2, 4, 9». */
+export function dataOf(xsText: string, ysText: string, line = 0): { xs: number[]; ys: number[] } {
+  const list = (t: string) => t.split(/[,;]/).map((v) => v.trim()).filter((v) => v !== '').map((v) => Number(v.replace(',', '.')));
+  const xs = list(xsText);
+  const ys = list(ysText);
+  if (!xs.length || xs.length !== ys.length) throw new GeoError(line, `la tabla necesita las mismas x que y (hay ${xs.length} x y ${ys.length} y)`);
+  if ([...xs, ...ys].some((v) => !Number.isFinite(v))) throw new GeoError(line, 'la tabla solo lleva números');
+  return { xs, ys };
+}
+
+/** Las x de una tabla de función: desde, hasta, paso. */
+export function rowsOf(k: GeoCommand): number[] {
+  const [, a, b, st] = k.args.map((x) => (x.kind === 'num' ? x.value : NaN));
+  const step = Number.isFinite(st) ? st : 1;
+  const n = Math.floor(Math.abs(b - a) / step + 1e-9);
+  const dir = b >= a ? 1 : -1;
+  return Array.from({ length: n + 1 }, (_, i) => Math.round((a + dir * i * step) * 1e9) / 1e9);
+}
+
+/** Puntos clave de una o varias funciones, como los que marca Desmos: cortes con los ejes, máximos, mínimos y cortes entre curvas. */
+export type KeyKind = 'raiz' | 'corte-y' | 'max' | 'min' | 'interseccion';
+export interface KeyPoint { x: number; y: number; kind: KeyKind }
+export function keyPoints(fns: ((x: number) => number)[], x0: number, x1: number, n = 400): KeyPoint[] {
+  const out: KeyPoint[] = [];
+  const dx = (x1 - x0) / n;
+  const tol = (x1 - x0) * 1e-9;
+  /** Cero de h entre a y b (h(a) y h(b) de signo contrario), por bisección. */
+  const root = (h: (x: number) => number, a: number, b: number) => {
+    let ha = h(a);
+    for (let i = 0; i < 60 && b - a > tol; i++) {
+      const m = (a + b) / 2;
+      const hm = h(m);
+      if (Math.sign(hm) === Math.sign(ha)) { a = m; ha = hm; } else b = m;
+    }
+    return (a + b) / 2;
+  };
+  /** Recorre h buscando cambios de signo; descarta saltos (asíntotas) comprobando que f no se dispara. */
+  const scan = (h: (x: number) => number, f: (x: number) => number, kind: (x: number) => KeyKind | null) => {
+    let xa = x0;
+    let ha = h(xa);
+    for (let i = 1; i <= n; i++) {
+      const xb = x0 + i * dx;
+      const hb = h(xb);
+      if (Number.isFinite(ha) && Number.isFinite(hb) && (ha === 0 || Math.sign(ha) !== Math.sign(hb))) {
+        const x = ha === 0 ? xa : root(h, xa, xb);
+        const y = f(x);
+        const k = kind(x);
+        // En un salto (asíntota) h cambia de signo sin pasar por 0: ahí h(x) no es casi 0 y se descarta.
+        const real = Math.abs(h(x)) < 1e-3 * (1 + Math.abs(ha) + Math.abs(hb));
+        if (k && real && Number.isFinite(y) && !out.some((p) => Math.abs(p.x - x) < dx && Math.abs(p.y - y) < dx)) {
+          out.push({ x: clean(x), y: clean(y), kind: k });
+        }
+      }
+      xa = xb; ha = hb;
+    }
+  };
+  const d = (f: (x: number) => number) => (x: number) => { const h = Math.max(1e-6, Math.abs(dx) * 1e-3); return (f(x + h) - f(x - h)) / (2 * h); };
+  for (const f of fns) {
+    scan(f, f, () => 'raiz');
+    const df = d(f);
+    scan(df, f, (x) => { const s = d(df)(x); return s < 0 ? 'max' : s > 0 ? 'min' : null; });
+    if (x0 <= 0 && x1 >= 0 && Number.isFinite(f(0))) {
+      const y = clean(f(0));
+      if (!out.some((p) => Math.abs(p.x) < dx && Math.abs(p.y - y) < dx)) out.push({ x: 0, y, kind: 'corte-y' });
+    }
+  }
+  for (let i = 0; i < fns.length; i++) for (let j = i + 1; j < fns.length; j++) {
+    const [f, g] = [fns[i], fns[j]];
+    scan((x) => f(x) - g(x), f, () => 'interseccion');
+  }
+  return out;
+}
+/** Quita el ruido de la bisección: 1.9999999 → 2. */
+function clean(v: number) {
+  const r = Math.round(v * 1e6) / 1e6;
+  return Object.is(r, -0) ? 0 : r;
+}
+
+/** La fórmula escrita bonita, como en Desmos: x^2 → x², * → ·, sqrt → √. */
+export function prettyFormula(src: string): string {
+  const sup: Record<string, string> = { 0: '⁰', 1: '¹', 2: '²', 3: '³', 4: '⁴', 5: '⁵', 6: '⁶', 7: '⁷', 8: '⁸', 9: '⁹', '-': '⁻' };
+  return src
+    .replace(/\*\*/g, '^')
+    .replace(/\^\(?(-?\d+)\)?/g, (_m, n: string) => [...n].map((ch) => sup[ch] ?? ch).join(''))
+    .replace(/\s*\*\s*/g, '·')
+    .replace(/\b(sqrt|raiz)\b/g, '√')
+    .replace(/\bpi\b|\bPI\b/g, 'π')
+    .replace(/\s*([+\-])\s*/g, ' $1 ')
+    .replace(/^ - /, '−')
+    .replace(/ - /g, ' − ')
+    .replace(/\(\s*-\s*/g, '(−')
+    .trim();
 }

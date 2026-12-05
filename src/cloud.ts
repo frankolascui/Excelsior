@@ -225,10 +225,19 @@ export interface SyncHooks {
 let hooks: SyncHooks | null = null;
 let paused = false; // hay un conflicto esperando respuesta: no se sube nada
 
-// Las operaciones van en fila para que una subida y una lectura nunca se crucen.
+// Las operaciones van en fila para que una subida y una lectura nunca se crucen. La fila es también
+// común a todas las pestañas del navegador (Web Locks): comparten la marca de lo último subido, y si dos
+// pestañas subían a la vez, la segunda creía que la nube había cambiado por otro lado y preguntaba
+// «Tienes dos partidas» una y otra vez.
 let queue: Promise<unknown> = Promise.resolve();
+function acrossTabs<T>(fn: () => Promise<T>): Promise<T> {
+  const locks = typeof navigator !== 'undefined' ? navigator.locks : undefined;
+  if (!locks || !cloud.userId) return fn();
+  return locks.request(`excelsior:cloud:${cloud.userId}`, () => fn()) as Promise<T>;
+}
 function serial<T>(fn: () => Promise<T>): Promise<T> {
-  const p = queue.then(fn, fn);
+  const run = () => acrossTabs(fn);
+  const p = queue.then(run, run);
   queue = p.catch(() => undefined);
   return p;
 }

@@ -745,13 +745,13 @@ function FrontCity({ quests, complete, stage, icon, W, fresh, setHover, castle }
     <svg width={W} height={H} role="img" aria-label={`Ciudad vista de frente: ${stage}, ${built} de ${quests.length} construcciones levantadas.${quests.length ? ` ${castle.label} (${castle.name}).` : ''}`}>
       <defs>
         <linearGradient id={id('sky')} x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" style={{ stopColor: 'color-mix(in srgb, var(--c3) 30%, #000)' }} />
-          <stop offset="55%" style={{ stopColor: 'color-mix(in srgb, var(--c3) 16%, #06050a)' }} />
-          <stop offset="88%" style={{ stopColor: 'color-mix(in srgb, var(--c1) 16%, #0a0710)' }} />
+          <stop className="sk-1" offset="0%" style={{ stopColor: 'color-mix(in srgb, var(--c3) 30%, #000)' }} />
+          <stop className="sk-2" offset="55%" style={{ stopColor: 'color-mix(in srgb, var(--c3) 16%, #06050a)' }} />
+          <stop className="sk-3" offset="88%" style={{ stopColor: 'color-mix(in srgb, var(--c1) 16%, #0a0710)' }} />
         </linearGradient>
         <linearGradient id={id('earth')} x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stopColor="#1d1a14" />
-          <stop offset="100%" stopColor="#0b0907" />
+          <stop className="ea-1" offset="0%" stopColor="#1d1a14" />
+          <stop className="ea-2" offset="100%" stopColor="#0b0907" />
         </linearGradient>
         <linearGradient id={id('fog')} x1="0" y1="0" x2="0" y2="1">
           <stop offset="0%" stopColor="#fff" stopOpacity="0" />
@@ -1798,12 +1798,12 @@ function IsoCity({ quests, complete, stage, icon, W, fresh, setHover, castle }: 
     <svg width={W} height={H} role="img" aria-label={`Ciudad vista desde arriba: ${stage}, ${built} de ${n} construcciones levantadas.${n ? ` ${castle.label} (${castle.name}).` : ''}`}>
       <defs>
         <radialGradient id={id('field')} cx="50%" cy="58%" r="75%">
-          <stop offset="0%" style={{ stopColor: 'color-mix(in srgb, var(--c3) 14%, #12241a)' }} />
-          <stop offset="100%" style={{ stopColor: 'color-mix(in srgb, var(--c3) 10%, #050806)' }} />
+          <stop className="fl-1" offset="0%" style={{ stopColor: 'color-mix(in srgb, var(--c3) 14%, #12241a)' }} />
+          <stop className="fl-2" offset="100%" style={{ stopColor: 'color-mix(in srgb, var(--c3) 10%, #050806)' }} />
         </radialGradient>
         <linearGradient id={id('grass')} x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" style={{ stopColor: 'color-mix(in srgb, var(--c3) 12%, #1c3a26)' }} />
-          <stop offset="100%" style={{ stopColor: 'color-mix(in srgb, var(--c3) 8%, #2a5236)' }} />
+          <stop className="gr-1" offset="0%" style={{ stopColor: 'color-mix(in srgb, var(--c3) 12%, #1c3a26)' }} />
+          <stop className="gr-2" offset="100%" style={{ stopColor: 'color-mix(in srgb, var(--c3) 8%, #2a5236)' }} />
         </linearGradient>
         <pattern id={id('chk')} width={2} height={2} patternUnits="userSpaceOnUse" patternTransform={`matrix(${tw / 2},${th / 2},${-tw / 2},${th / 2},${pX},${pY})`}>
           <rect width={1} height={1} fill="#fff" />
@@ -1835,7 +1835,7 @@ function IsoCity({ quests, complete, stage, icon, W, fresh, setHover, castle }: 
         </radialGradient>
         <radialGradient id={id('vig')} cx="50%" cy="55%" r="72%">
           <stop offset="60%" stopColor="#000" stopOpacity="0" />
-          <stop offset="100%" stopColor="#000" stopOpacity="0.6" />
+          <stop className="vig-end" offset="100%" stopColor="#000" stopOpacity="0.6" />
         </radialGradient>
         <radialGradient id={id('cloud')}>
           <stop offset="0%" stopColor="#000" stopOpacity="0.32" />
@@ -2280,12 +2280,12 @@ export function RealmIsoMap({ name, cities, onSelect, onFound }: { name: string;
       <svg width={W} height={H} role="img" aria-label={`Mapa de ${name} visto desde arriba, con ${n} ${n === 1 ? 'ciudad' : 'ciudades'}`}>
         <defs>
           <radialGradient id={`${uid}field`} cx="50%" cy="55%" r="75%">
-            <stop offset="0%" style={{ stopColor: 'color-mix(in srgb, var(--c3) 14%, #12241a)' }} />
-            <stop offset="100%" style={{ stopColor: 'color-mix(in srgb, var(--c3) 10%, #050806)' }} />
+            <stop className="fl-1" offset="0%" style={{ stopColor: 'color-mix(in srgb, var(--c3) 14%, #12241a)' }} />
+            <stop className="fl-2" offset="100%" style={{ stopColor: 'color-mix(in srgb, var(--c3) 10%, #050806)' }} />
           </radialGradient>
           <linearGradient id={`${uid}grass`} x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" style={{ stopColor: 'color-mix(in srgb, var(--c3) 12%, #1c3a26)' }} />
-            <stop offset="100%" style={{ stopColor: 'color-mix(in srgb, var(--c3) 8%, #2a5236)' }} />
+            <stop className="gr-1" offset="0%" style={{ stopColor: 'color-mix(in srgb, var(--c3) 12%, #1c3a26)' }} />
+            <stop className="gr-2" offset="100%" style={{ stopColor: 'color-mix(in srgb, var(--c3) 8%, #2a5236)' }} />
           </linearGradient>
           <radialGradient id={glow}>
             <stop offset="0%" stopColor="#ffbe5c" stopOpacity="0.55" />

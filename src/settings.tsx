@@ -1,11 +1,13 @@
 // Ajustes (tema, guía, tutorial, copia de seguridad), escalera de avatares y crónica semanal.
 import { NewsHistory, VersionButton } from './news-ui';
+import { useFold } from './fold';
 import { WeeklyReviewForm } from './priorities-ui';
 import { weeklyReview } from './review';
 import { CopyReportButton, XpHistory } from './history-ui';
 import { useRef, useState, type ChangeEvent, type FormEvent } from 'react';
 import type { Game, Tab } from './screens';
 import { avatarInfo, ATTRIBUTES, formatAttrXp } from './attributes';
+import { loadModePref, MODES, saveMode, type ModePref } from './mode';
 import { applyTheme, CUSTOM_ID, loadTheme, saveTheme, THEMES, type Theme } from './theme';
 import { exportBackup, parseBackup, restorePrefs, type ImportResult } from './backup';
 import { save } from './store';
@@ -32,6 +34,7 @@ import { InfoTip } from './infotip';
 export function SettingsScreen({
   game, guide, setGuide, startTour,
 }: { game: Game; guide: string; setGuide: (name: string) => void; startTour: (id: string) => void }) {
+  const dangerFold = useFold('danger', false);
   return (
     <div className="screen">
       <h1 className="screen-title">Ajustes</h1>
@@ -40,8 +43,8 @@ export function SettingsScreen({
       <NewsHistory />
       <XpHistory state={game.state} />
       <AdminPanel game={game} startTour={startTour} />
-      <section className="panel quiet">
-        <h3>Zona peligrosa</h3>
+      <section className={`panel quiet${dangerFold.cls}`}>
+        <header className="panel-head"><h3>Zona peligrosa</h3>{dangerFold.button}</header>
         {ADMIN
           ? <p className="muted" data-testid="admin-danger-note">Modo admin: esto borra solo la partida de pruebas. Tu personaje real (el de tu cuenta y este navegador) no se toca, aunque uses el mismo email.</p>
           : <p className="muted">Borrar el personaje elimina misiones, hábitos e historial de este dispositivo.</p>}
@@ -143,6 +146,7 @@ function SettingsPanel({
 }: { game: Game; guide: string; setGuide: (name: string) => void; replayTutorial: () => void }) {
   const [theme, setTheme] = useState<Theme>(loadTheme);
   const [custom, setCustom] = useState(() => (theme.id === CUSTOM_ID ? theme : { ...THEMES[0], id: CUSTOM_ID, name: 'Personalizado' }));
+  const [modePref, setModePref] = useState<ModePref>(loadModePref);
   const [pending, setPending] = useState<ImportResult | null>(null);
   const file = useRef<HTMLInputElement>(null);
 
@@ -184,6 +188,16 @@ function SettingsPanel({
   return (
     <section className="panel" aria-labelledby="settings-h" data-tour="settings">
       <h3 id="settings-h">Preferencias</h3>
+
+      <h4 className="sub-h">Apariencia</h4>
+      <div className="themes" role="radiogroup" aria-label="Modo oscuro o claro">
+        {MODES.map((m) => (
+          <button key={m.id} role="radio" aria-checked={modePref === m.id} className={modePref === m.id ? 'theme-swatch on' : 'theme-swatch'} onClick={() => { setModePref(m.id); saveMode(m.id); }}>
+            {m.name}
+          </button>
+        ))}
+      </div>
+      <p className="muted small">Cambia toda la app a la vez, también Academy.</p>
 
       <h4 className="sub-h">Tema</h4>
       <div className="themes" role="radiogroup" aria-label="Tema de color">

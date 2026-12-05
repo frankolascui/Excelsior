@@ -1,0 +1,331 @@
+/* Modo claro / oscuro de toda la app (Ajustes → Apariencia). Todo cambia a la vez: sin paneles mezclados.
+   Oscuro = estilo base de styles.css / academy.css. Aquí solo va lo que cambia en claro y las hojas
+   que antes eran blancas siempre (hoja del Material, dibujos «claro», PDF aparte). */
+
+/* ---------- Variables ---------- */
+:root[data-mode='light'], :root[data-mode='light'] .acad {
+  --bg: #f6f4fb;
+  --surface: #ffffff;
+  --surface-2: #efeaf8;
+  --line: #ddd6ec;
+  --fg: #17141f;
+  --muted: #5f5a73;
+  --ok: #0f9d6e;
+  --danger: #d6264a;
+  --warn: #b7791f;
+  --exam: #b7791f;
+  --glow: 0 0 0 1px color-mix(in srgb, var(--c2) 22%, transparent), 0 10px 30px color-mix(in srgb, var(--c2) 14%, transparent);
+  --shadow: 0 10px 30px rgba(40, 20, 80, 0.14);
+  color-scheme: light;
+}
+:root[data-mode='light'] .acad .eyebrow { color: var(--c3); }
+:root[data-mode='light'] body { background: var(--bg); color: var(--fg); }
+
+/* ---------- Paneles y fondos fijos en oscuro ---------- */
+:root[data-mode='light'] .panel, :root[data-mode='light'] .acad .panel, :root[data-mode='light'] .acad .card,
+:root[data-mode='light'] .treasury { background: var(--surface); }
+:root[data-mode='light'] .xpbar, :root[data-mode='light'] .attr-bar { background: #e6e0f3; border-color: #d4cce8; }
+:root[data-mode='light'] .toast-level { background: #fff; }
+:root[data-mode='light'] .levelup, :root[data-mode='light'] .kingdom.complete, :root[data-mode='light'] .chronicle {
+  background: linear-gradient(#fff, #fff) padding-box, var(--grad) border-box;
+}
+:root[data-mode='light'] .ring-track { stroke: #e6e0f3; }
+:root[data-mode='light'] .sheet-bg, :root[data-mode='light'] .acad .dialog-backdrop, :root[data-mode='light'] .tour-backdrop { background: rgba(30, 20, 60, 0.4); }
+:root[data-mode='light'] .acad .dialog, :root[data-mode='light'] .acad .menu-list, :root[data-mode='light'] .acad .flashcard,
+:root[data-mode='light'] .acad .editor textarea { background: #fff; }
+:root[data-mode='light'] .acad .icon-round, :root[data-mode='light'] .acad .binder > .menu > .icon-btn { background: rgba(255, 255, 255, 0.9); }
+:root[data-mode='light'] .acad .paper { background: #fff; }
+:root[data-mode='light'] .acad .crumbs { background: color-mix(in srgb, var(--bg) 88%, transparent); }
+:root[data-mode='light'] .acad { background:
+    radial-gradient(60% 40% at 85% -5%, color-mix(in srgb, var(--c3) 10%, transparent), transparent 70%),
+    radial-gradient(50% 35% at 5% 0%, color-mix(in srgb, var(--c1) 8%, transparent), transparent 70%), var(--bg); }
+:root[data-mode='light'] .heat-0 { fill: #ece7f6; background: #ece7f6; }
+:root[data-mode='light'] .heat-1 { fill: color-mix(in srgb, var(--c2) 30%, #ece7f6); background: color-mix(in srgb, var(--c2) 30%, #ece7f6); }
+:root[data-mode='light'] .heat-2 { fill: color-mix(in srgb, var(--c2) 55%, #ece7f6); background: color-mix(in srgb, var(--c2) 55%, #ece7f6); }
+:root[data-mode='light'] .heat-3 { fill: color-mix(in srgb, var(--c2) 80%, #ece7f6); background: color-mix(in srgb, var(--c2) 80%, #ece7f6); }
+:root[data-mode='light'] .realm-map .node-name, :root[data-mode='light'] .realm-map .node-pct { stroke: #fff; }
+:root[data-mode='light'] .tg-block.lifted, :root[data-mode='light'] .kingdom-back.stuck > :first-child { box-shadow: var(--shadow); }
+
+/* Zoom a pantalla completa */
+:root[data-mode='light'] .acad-zoom { background: rgba(246, 244, 251, 0.96); }
+:root[data-mode='light'] .acad-zoom .zoom-close { background: #fff; color: #17141f; border-color: var(--line); }
+:root[data-mode='light'] .acad-zoom .zoom-hint { color: #5f5a73; }
+:root[data-mode='light'] .acad-zoom .zoom-content .svg-box:not(.claro), :root[data-mode='light'] .acad-zoom .geo-board:not(.claro) { background: #fff; color: #17141f; border-color: var(--line); }
+
+/* ---------- Dibujos (svg, geometría, pizarra a mano) ----------
+   Un dibujo «claro» está pensado en papel blanco; uno normal, en fondo oscuro. Sin importar cómo se
+   hizo, se muestra del color del modo: si no coincide, se invierte el dibujo entero (y el tono, para
+   que los colores sigan siendo los mismos). */
+:root[data-mode='dark'] .acad .svg-box.claro, :root[data-mode='dark'] .acad .geo-board.claro,
+:root[data-mode='dark'] .acad .sketch-board.claro, :root[data-mode='dark'] .acad-zoom .svg-box.claro,
+:root[data-mode='dark'] .acad-zoom .geo-board.claro, :root[data-mode='dark'] .acad-zoom .sketch-board.claro {
+  filter: invert(1) hue-rotate(180deg);
+}
+:root[data-mode='light'] .acad .svg-box:not(.claro), :root[data-mode='light'] .acad .geo-board:not(.claro),
+:root[data-mode='light'] .acad .sketch-board:not(.claro), :root[data-mode='light'] .acad-zoom .sketch-board:not(.claro) {
+  filter: invert(1) hue-rotate(180deg); background: #0b0b11; color: #eee; border-color: #24242f;
+}
+:root[data-mode='light'] .acad .sketch-board:not(.claro) { --sk-bg: #1b2420; }
+
+/* ---------- Hoja del Material (editor y lectura) ---------- */
+:root[data-mode='dark'] .acad .doc-page .doc-body { background: var(--surface); color: var(--fg); border: 1px solid var(--line); }
+:root[data-mode='dark'] .acad .doc-page .doc-body h1, :root[data-mode='dark'] .acad .doc-page .doc-body h2,
+:root[data-mode='dark'] .acad .doc-page .doc-body h3, :root[data-mode='dark'] .acad .doc-page .doc-body strong { color: var(--fg); }
+:root[data-mode='dark'] .acad .doc-page .doc-body blockquote { color: var(--muted); }
+:root[data-mode='dark'] .acad .doc-page .doc-body a { color: color-mix(in srgb, var(--c2) 60%, #fff); }
+:root[data-mode='dark'] .acad .doc-page .doc-body code { background: var(--surface-2); }
+:root[data-mode='dark'] .acad .doc-page .doc-body mark { background: #ca8a04; color: #fff; }
+:root[data-mode='dark'] .acad .doc-page .doc-body p.is-editor-empty:first-child::before { color: var(--muted); }
+:root[data-mode='dark'] .acad .doc-page .doc-body th, :root[data-mode='dark'] .acad .doc-page .doc-body td { border-color: var(--line); }
+:root[data-mode='dark'] .acad .doc-page .doc-body th { background: var(--surface-2); }
+:root[data-mode='dark'] .acad .doc-page .doc-body hr { border-color: var(--line); }
+/* Los PDF y las fotos del Material se ven tal cual (no se tocan). */
+
+/* ---------- Barra lateral y botones redondos ---------- */
+:root[data-mode='light'] .nav { background: color-mix(in srgb, var(--surface) 94%, transparent); }
+:root[data-mode='light'] .nav-item.on { background: linear-gradient(120deg, color-mix(in srgb, var(--c2) 16%, transparent), color-mix(in srgb, var(--c1) 14%, transparent)); }
+:root[data-mode='light'] .icon-round { background: rgba(255, 255, 255, 0.92); }
+:root[data-mode='light'] .city-label, :root[data-mode='light'] .ambient-dock.folded { background: #fff; }
+
+/* ---------- Escenas ilustradas (jefes y etiquetas de la ciudad): siguen oscuras en modo claro, con su texto claro ---------- */
+:root[data-mode='light'] :is(.arena-overlay, .district-label, .castle-cap, .victory, .city-scene .city-view) {
+  --bg: #000000; --surface: #0b0b11; --surface-2: #16161f; --line: #24242f; --fg: #ffffff; --muted: #8e8ea6;
+  color: var(--fg); color-scheme: dark;
+}
+
+/* ---------- Tarjetas con degradado oscuro fijo ---------- */
+:root[data-mode='light'] .mode-card { background: linear-gradient(160deg, #fff, #f1ecfa) padding-box, var(--grad) border-box; }
+:root[data-mode='light'] .focus-stats > div, :root[data-mode='light'] .info-pop, :root[data-mode='light'] .achv-pop,
+:root[data-mode='light'] .tour { background: #fff; color: var(--fg); }
+:root[data-mode='light'] .ritual { background: linear-gradient(#fff, #fff) padding-box, var(--grad) border-box; }
+:root[data-mode='light'] .acad .sheet-area { background: linear-gradient(180deg, color-mix(in srgb, var(--spine) 8%, #fff), #fff 220px); }
+:root[data-mode='light'] .acad .binder-cover {
+  background: radial-gradient(120% 80% at 100% 0%, color-mix(in srgb, var(--spine) 30%, transparent), transparent 60%),
+    linear-gradient(160deg, color-mix(in srgb, var(--spine) 14%, #fff), #fff);
+}
+:root[data-mode='light'] .acad .binder-cover::after { background: radial-gradient(circle, #00000040 3px, transparent 4px) 0 0 / 8px 25%; }
+:root[data-mode='light'] .acad .page-row { background: var(--surface-2); }
+
+/* ---------- Ciudad de día (modo claro): cielo azul, sol, nubes, campos verdes; sin estrellas ni luna ---------- */
+:root[data-mode='light'] .sk-1 { stop-color: #5aaef0 !important; }
+:root[data-mode='light'] .sk-2 { stop-color: #a9d8fa !important; }
+:root[data-mode='light'] .sk-3 { stop-color: #fde9c4 !important; }
+:root[data-mode='light'] .ea-1 { stop-color: #8c7a58 !important; }
+:root[data-mode='light'] .ea-2 { stop-color: #6a5a40 !important; }
+:root[data-mode='light'] .fl-1 { stop-color: #8fcf7a !important; }
+:root[data-mode='light'] .fl-2 { stop-color: #6fb35f !important; }
+:root[data-mode='light'] .gr-1 { stop-color: #a6dc8c !important; }
+:root[data-mode='light'] .gr-2 { stop-color: #86c46f !important; }
+:root[data-mode='light'] .vig-end { stop-opacity: 0.12 !important; }
+:root[data-mode='light'] .star, :root[data-mode='light'] .crater, :root[data-mode='light'] .fx-shooting { display: none; }
+:root[data-mode='light'] .moon { fill: #ffd34d; filter: drop-shadow(0 0 12px #ffe08a); }
+:root[data-mode='light'] .fx-cloud-body ellipse { fill: #fff; }
+:root[data-mode='light'] .fx-cloud-body { opacity: 0.9 !important; }
+:root[data-mode='light'] .fx-cloud-shadow { opacity: 0.04; }
+:root[data-mode='light'] .mountains { fill: color-mix(in srgb, var(--c3) 22%, #8fa3c4); }
+:root[data-mode='light'] .hills { fill: color-mix(in srgb, var(--c3) 10%, #6fae6a); }
+:root[data-mode='light'] .pines { fill: color-mix(in srgb, var(--c3) 8%, #3f7a47); }
+:root[data-mode='light'] .earth { fill: #7a6848; }
+:root[data-mode='light'] .city-scene { background: #cfe9fb; }
+:root[data-mode='light'] .fog { opacity: 0.3; }
+
+/* Mapa de reinos de día: mar azul, tierra verde */
+:root[data-mode='light'] .rb-1 { stop-color: #a4d98a !important; }
+:root[data-mode='light'] .rb-2 { stop-color: #86c46f !important; }
+:root[data-mode='light'] .rv-end { stop-opacity: 0.1 !important; }
+:root[data-mode='light'] .realm-sea { fill: #8ec9f0; }
+:root[data-mode='light'] .realm-waves { stroke: #fff; opacity: 0.45; }
+:root[data-mode='light'] .realm-shallows { stroke: #b9e2f8; opacity: 0.6; }
+:root[data-mode='light'] .realm-land { stroke: #e9d9a8; stroke-opacity: 0.9; }
+:root[data-mode='light'] .realm-contour { stroke: #2d5a2a; stroke-opacity: 0.08; }
+:root[data-mode='light'] .realm-farm { fill: #c9b27a; opacity: 0.7; }
+:root[data-mode='light'] .road-bed { stroke: #8a6f4a; opacity: 0.55; }
+:root[data-mode='light'] .node-base { opacity: 0.2; }
+:root[data-mode='light'] .realm-iso .district-ground { fill: rgba(255, 255, 255, 0.18); stroke: rgba(40, 80, 40, 0.15); }
+:root[data-mode='light'] .city-stage { fill: #fff; stroke: rgba(0, 0, 0, 0.5); }
+:root[data-mode='light'] .city-stage-ico { color: #fff; }
+:root[data-mode='light'] .realm-iso-empty { color: #fff; text-shadow: 0 1px 4px rgba(0, 0, 0, 0.7); }
+:root[data-mode='light'] .realm-map .river { stroke: #6ab4e8 !important; }
+
+/* Camino del héroe de día */
+:root[data-mode='light'] .ps-1 { stop-color: #5aaef0 !important; }
+:root[data-mode='light'] .ps-2 { stop-color: #cfe8fa !important; }
+:root[data-mode='light'] .pf-1 { stop-color: #9fb3d6 !important; }
+:root[data-mode='light'] .pf-2 { stop-color: #7f97c0 !important; }
+:root[data-mode='light'] .pn-1 { stop-color: #6fae6a !important; }
+:root[data-mode='light'] .pn-2 { stop-color: #3f7a47 !important; }
+:root[data-mode='light'] .pm-star, :root[data-mode='light'] .pm-moon-halo { display: none; }
+:root[data-mode='light'] .pm-moon { fill: #ffd34d; filter: drop-shadow(0 0 10px #ffe08a); mask: none; }
+:root[data-mode='light'] .pm-rays path { fill: #fff; opacity: 0.18; }
+:root[data-mode='light'] .pm-trail { stroke: rgba(255, 255, 255, 0.8); }
+:root[data-mode='light'] .path-node .node-name { fill: #17141f; stroke: #fff; }
+:root[data-mode='light'] .path-node.current .node-name, :root[data-mode='light'] .path-node.sel .node-name { fill: #17141f; }
+:root[data-mode='light'] .path-node.past .node-name { fill: #17141f; }
+:root[data-mode='light'] .path-map .fx-bird { stroke: #334; }
+
+/* Arena de día: cartas y combate sobre fondo claro */
+:root[data-mode='light'] .arena .boss-template { background: #fff; }
+:root[data-mode='light'] .arena .boss-template.locked { background: #f1ecf8; border-color: #d9d1ea; }
+:root[data-mode='light'] .arena .boss-template.locked h5 { color: #6b6585; }
+:root[data-mode='light'] .arena .boss {
+  background: radial-gradient(90% 140% at 0% 50%, color-mix(in srgb, var(--tier) 14%, transparent), transparent 60%), linear-gradient(180deg, #fff, #f4effb);
+  box-shadow: var(--shadow);
+}
+:root[data-mode='light'] .arena .boss.boss-fight {
+  background: radial-gradient(70% 60% at 50% 66%, color-mix(in srgb, var(--tier) 16%, transparent), transparent 72%), linear-gradient(180deg, #fff, #f1ecf9);
+}
+:root[data-mode='light'] .arena .boss.boss-fight.phase-furioso {
+  background: radial-gradient(70% 60% at 50% 66%, rgba(225, 29, 72, 0.16), transparent 72%), linear-gradient(180deg, #fff1f3, #fbe4e8);
+}
+:root[data-mode='light'] .arena .afford-bar, :root[data-mode='light'] .arena .combat-log { background: #efeaf8; }
+:root[data-mode='light'] .arena .reward-form { background: #faf8fd; }
+:root[data-mode='light'] .fight-stage .boss-art { filter: drop-shadow(0 10px 14px rgba(40, 20, 80, 0.3)); }
+:root[data-mode='light'] .pixel-boss .pb-silhouette {
+  background: linear-gradient(180deg, color-mix(in srgb, var(--c3) 30%, #9a96ad) 0%, color-mix(in srgb, var(--c3) 22%, #7f7a95) 45%, #5e5a73 100%);
+}
+:root[data-mode='light'] .boss-shadow { background: rgba(40, 20, 80, 0.25); }
+/* Medallones del mapa de reinos */
+:root[data-mode='light'] .node-bg { fill: #fff; stroke: color-mix(in srgb, var(--c3) 45%, #fff); }
+:root[data-mode='light'] .capital .node-bg { fill: color-mix(in srgb, var(--c2) 12%, #fff); }
+/* Nombres épicos de los bosses sobre fondo claro (en la intro oscura siguen dorados) */
+:root[data-mode='light'] .arena :is(.boss-template, .boss) .en-title {
+  background: linear-gradient(180deg, #7a4a10 10%, #b8741c 55%, #8a5514 95%); -webkit-background-clip: text; background-clip: text; color: transparent; filter: none;
+}
+:root[data-mode='light'] .arena :is(.boss-template, .boss) .en-rest { color: #4a4258; }
+:root[data-mode='light'] .arena :is(.boss-template, .boss) .en-epithet { color: color-mix(in srgb, var(--tier, #b8741c) 60%, #3a2a10); }
+:root[data-mode='light'] .arena .boss-template:not(.locked) .tpl-stats, :root[data-mode='light'] .arena .boss-template .tpl-lore { color: var(--muted); }
+:root[data-mode='light'] .arena .boss-template.locked .en-title { color: #8a85a3; background: none; }
+:root[data-mode='light'] .arena .boss-template.locked .en-rest, :root[data-mode='light'] .arena .boss-template.locked .en-epithet { color: #7a7592; }
+/* Montañas y pinos del mapa */
+:root[data-mode='light'] .mountain path { fill: color-mix(in srgb, var(--c3) 12%, #9aa5c0); }
+:root[data-mode='light'] .mountain .m-dark { fill: rgba(30, 40, 80, 0.22); }
+:root[data-mode='light'] .mountain .m-shadow { fill: rgba(30, 40, 80, 0.2); }
+:root[data-mode='light'] .mountain .snow { fill: #fff; opacity: 0.9; }
+:root[data-mode='light'] .tree circle { fill: #3f7a47; }
+:root[data-mode='light'] .tree line { stroke: #3f7a47; }
+:root[data-mode='light'] .pine-l { fill: #4e8f52; }
+:root[data-mode='light'] .pine-d { fill: #2f6a3a; }
+
+/* Botones en claro: bordes algo más marcados sobre fondo blanco */
+:root[data-mode='light'], :root[data-mode='light'] .acad { --line-strong: color-mix(in srgb, var(--fg) 20%, var(--line)); }
+:root[data-mode='light'] :is(.secondary, .ghost) { background: var(--surface); box-shadow: 0 1px 0 rgba(40, 20, 80, 0.05); }
+:root[data-mode='light'] .pick-btn:not(.impact-tag):not(:hover) { background: var(--surface); }
+
+/* «Volver» pegado arriba al bajar: fondo y texto del modo (antes quedaba negro con texto oscuro) */
+:root[data-mode='light'] .acad .crumbs.stuck > .back-btn {
+  background: color-mix(in srgb, var(--surface) 96%, transparent); color: var(--fg);
+  box-shadow: 0 6px 22px rgba(40, 20, 80, 0.18), 0 0 0 1px color-mix(in srgb, var(--spine, var(--c2)) 40%, transparent);
+}
+:root[data-mode='light'] .kingdom-back.stuck > :first-child { background: var(--surface); color: var(--fg); }
+:root[data-mode='light'] .acad .crumbs:has(> .back-btn), :root[data-mode='light'] .acad .back-btn { color: var(--fg); }
+:root[data-mode='light'] .acad .crumbs a, :root[data-mode='light'] .acad .crumbs .link { color: var(--fg); text-decoration-color: color-mix(in srgb, var(--fg) 45%, transparent); }
+
+/* ---------- Colores pálidos → versiones profundas en modo claro (rachas, avisos, dorados, rojos suaves) ---------- */
+:root[data-mode='light'] {
+  --c-amber: #9a5b00; --c-orange: #b43f0a; --c-rose: #be123c; --c-gold: #8a6100;
+}
+:root[data-mode='light'] .streak-chip { color: var(--c-orange); background: color-mix(in srgb, #ff8a3d 16%, #fff); border-color: color-mix(in srgb, #ea580c 45%, transparent); }
+:root[data-mode='light'] .streak-chip b, :root[data-mode='light'] .today-tile.streak-tile .today-val { color: var(--c-orange); }
+:root[data-mode='light'] .streak-chip.lit .ico, :root[data-mode='light'] .today-tile.streak-tile .today-ico { color: #ea580c; filter: none; }
+:root[data-mode='light'] .streak-chip.none { color: var(--muted); background: none; }
+:root[data-mode='light'] .streak-chip.hot { background: linear-gradient(90deg, color-mix(in srgb, #ff8a3d 22%, #fff), color-mix(in srgb, #ff3d6e 16%, #fff)); }
+:root[data-mode='light'] .today-tile.streak-tile.lit { background: linear-gradient(135deg, color-mix(in srgb, #ff8a3d 14%, #fff), #fff 70%); border-color: color-mix(in srgb, #ea580c 45%, var(--line)); }
+:root[data-mode='light'] .kingdom-monument, :root[data-mode='light'] .chip-btn.monument-chip .ico { color: var(--c-gold); }
+:root[data-mode='light'] :is(.title-tag, .hero-title-tag, .title-opt.on) { color: var(--c-gold); }
+:root[data-mode='light'] .title-opt.on { border-color: var(--c-gold); }
+:root[data-mode='light'] .cheer-btn .ico, :root[data-mode='light'] .cheer-count { color: #d6264a; }
+:root[data-mode='light'] .cal-day.has-key .cal-num { color: var(--c-orange); }
+:root[data-mode='light'] .stars .star.on { color: #d97706; text-shadow: none; }
+:root[data-mode='light'] .arena .trophy-shelf summary .icon, :root[data-mode='light'] .arena .reward-cat.cat-grandes { color: var(--c-amber); }
+:root[data-mode='light'] .arena :is(.boss-meta .urgent, .tpl-state, .reward-missing, .log-amount, .trait.ability .icon) { color: var(--c-rose); }
+:root[data-mode='light'] .arena :is(.trait.weakness .icon, .crit-hint .icon, .log-row.crit .log-amount, .log-tag.crit) { color: var(--c-amber); }
+:root[data-mode='light'] .arena .log-tag.weak { color: var(--c-orange); }
+:root[data-mode='light'] .fight-hero-name { color: var(--fg); }
+:root[data-mode='light'] :is(.night-live .warn b, .night-error, .diary-chip.warn, .diary-table .no, .diary .no, .ghost.danger) { color: var(--c-rose); }
+:root[data-mode='light'] .diary-chip.bad { color: var(--c-amber); }
+:root[data-mode='light'] .acad :is(.g-mid, .warn-note > .icon) { color: var(--c-amber); }
+:root[data-mode='light'] .acad .check-actions button[aria-pressed='true']:nth-child(2) { color: #b91c1c; border-color: #dc2626; }
+:root[data-mode='light'] .acad .doc-btn mark, :root[data-mode='light'] mark { background: #fde68a; color: #422006; }
+
+/* ---------- Paneles más épicos en claro: borde degradado, relieve y sombra con el color del tema ---------- */
+:root[data-mode='light'] .panel:not(.quiet, .chronicle, .levelup, .treasury, .kingdom, .reminders-folded),
+:root[data-mode='light'] .acad :is(.panel, .card):not(.quiet) {
+  background:
+    linear-gradient(180deg, #ffffff 0%, color-mix(in srgb, var(--c2) 5%, #ffffff) 100%) padding-box,
+    linear-gradient(135deg, color-mix(in srgb, var(--c1) 55%, #ffffff), color-mix(in srgb, var(--c3) 50%, #ffffff)) border-box;
+  border: 1px solid transparent;
+  box-shadow: inset 0 1px 0 #fff, 0 1px 2px rgba(40, 20, 80, 0.06), 0 12px 30px color-mix(in srgb, var(--c3) 13%, transparent);
+}
+:root[data-mode='light'] .panel-head h3, :root[data-mode='light'] .acad .panel h3 { color: color-mix(in srgb, var(--c3) 55%, #17141f); }
+:root[data-mode='light'] :is(.item, .page-row) { box-shadow: 0 1px 0 rgba(40, 20, 80, 0.05); }
+:root[data-mode='light'] .today-tile { background: linear-gradient(180deg, #fff, color-mix(in srgb, var(--c2) 5%, #fff)); box-shadow: 0 6px 18px color-mix(in srgb, var(--c3) 10%, transparent); }
+:root[data-mode='light'] .today-tile.streak-tile .today-lbl .muted { color: var(--c-orange); }
+/* Enlaces y textos de acento rosa: más profundos para que se lean sobre blanco */
+:root[data-mode='light'] .link:not(.danger-text) { color: color-mix(in srgb, var(--c2) 78%, #000); }
+:root[data-mode='light'] .eyebrow { color: color-mix(in srgb, var(--c2) 70%, #000); }
+:root[data-mode='light'] :is(.attr-level, .hero-title, .levelbar-title, .rate-result .mono, .rate-foot .mono, .focus-stats .mid .mono, .streak) { color: color-mix(in srgb, var(--c2) 78%, #000); }
+
+/* ---------- Escenas de día más épicas (hora dorada): cielo profundo, sol con halo y rayos, montañas con capas ---------- */
+:root[data-mode='light'] .sk-1 { stop-color: #2a64cf !important; }
+:root[data-mode='light'] .sk-2 { stop-color: #86bdf2 !important; }
+:root[data-mode='light'] .sk-3 { stop-color: #ffd6a0 !important; }
+:root[data-mode='light'] .ps-1 { stop-color: #2a64cf !important; }
+:root[data-mode='light'] .ps-2 { stop-color: #ffd9a6 !important; }
+:root[data-mode='light'] .pf-1 { stop-color: #6a74c2 !important; }
+:root[data-mode='light'] .pf-2 { stop-color: #a58fc8 !important; }
+:root[data-mode='light'] .pn-1 { stop-color: #4f9a5e !important; }
+:root[data-mode='light'] .pn-2 { stop-color: #24593a !important; }
+:root[data-mode='light'] .pm-moon-halo { display: inline; fill: #ffe9a8; opacity: 0.55; }
+:root[data-mode='light'] .pm-moon { r: 26px; fill: #fff1b0; filter: drop-shadow(0 0 18px #ffd34d) drop-shadow(0 0 40px rgba(255, 200, 80, 0.8)); }
+:root[data-mode='light'] .pm-rays path { fill: #fff3c4; opacity: 0.3; }
+:root[data-mode='light'] .pm-summit { opacity: 0.9; }
+:root[data-mode='light'] .moon { r: 24px; fill: #fff1b0; filter: drop-shadow(0 0 16px #ffd34d) drop-shadow(0 0 36px rgba(255, 200, 80, 0.8)); }
+:root[data-mode='light'] .mountains { fill: color-mix(in srgb, var(--c3) 30%, #6f7dbd); }
+:root[data-mode='light'] .hills { fill: color-mix(in srgb, var(--c3) 8%, #4f9a5e); }
+:root[data-mode='light'] .pines { fill: #2c6a40; }
+:root[data-mode='light'] .earth { fill: #6b5a3a; }
+:root[data-mode='light'] .city-road { fill: #b89a6a; }
+:root[data-mode='light'] .fl-1 { stop-color: #86d36e !important; }
+:root[data-mode='light'] .fl-2 { stop-color: #3f9a55 !important; }
+:root[data-mode='light'] .gr-1 { stop-color: #a8e48a !important; }
+:root[data-mode='light'] .gr-2 { stop-color: #6fc26c !important; }
+:root[data-mode='light'] .vig-end { stop-color: #14532d !important; stop-opacity: 0.32 !important; }
+:root[data-mode='light'] .rb-1 { stop-color: #a8e48a !important; }
+:root[data-mode='light'] .rb-2 { stop-color: #5fae5d !important; }
+:root[data-mode='light'] .rv-end { stop-color: #14532d !important; stop-opacity: 0.28 !important; }
+:root[data-mode='light'] .realm-sea { fill: #4fa8e8; }
+:root[data-mode='light'] .realm-shallows { stroke: #8fd0f5; opacity: 0.75; }
+:root[data-mode='light'] .realm-land { stroke: #f3e2a8; stroke-width: 2; stroke-opacity: 1; }
+:root[data-mode='light'] .realm-farm { fill: #d6b96a; }
+:root[data-mode='light'] .mountain path { fill: color-mix(in srgb, var(--c3) 22%, #7e86bd); }
+/* Marco de las escenas: relieve y resplandor del tema */
+:root[data-mode='light'] :is(.path-scroll, .realm-map, .city-scene, .realm-iso) {
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--c2) 35%, #fff), 0 16px 40px color-mix(in srgb, var(--c3) 28%, transparent), 0 0 30px color-mix(in srgb, var(--c1) 14%, transparent);
+  border-radius: 14px;
+}
+:root[data-mode='light'] .pm-moon-halo { opacity: 0.22; }
+:root[data-mode='light'] .kingdom:not(.complete) {
+  background: linear-gradient(180deg, #fff, color-mix(in srgb, var(--c2) 5%, #fff)) padding-box,
+    linear-gradient(135deg, color-mix(in srgb, var(--c1) 55%, #fff), color-mix(in srgb, var(--c3) 50%, #fff)) border-box;
+  border: 1px solid transparent;
+  box-shadow: inset 0 1px 0 #fff, 0 12px 30px color-mix(in srgb, var(--c3) 13%, transparent);
+}
+
+/* ---------- Academy en claro: textos que estaban en blanco fijo (negritas, marcador, chips, recuadros) ---------- */
+:root[data-mode='light'] .acad .md strong { color: var(--fg); }
+:root[data-mode='light'] .acad .md mark { background: #fde68a; color: #422006; }
+:root[data-mode='light'] .acad :is(.chip[aria-pressed='true'], .stats-filter .chip[aria-checked='true'], .check-item.is-yes .check-n, .check-item.is-no .check-n) { color: var(--fg); }
+:root[data-mode='light'] .acad .md .callout-title { color: color-mix(in srgb, var(--cc) 78%, #000); }
+:root[data-mode='light'] .acad .md blockquote { background: color-mix(in srgb, var(--cc) 9%, #fff); }
+:root[data-mode='light'] .acad .callout-modelo, :root[data-mode='light'] .acad .md blockquote.callout-modelo { --cc: #2563eb; }
+:root[data-mode='light'] .acad .callout-ojo, :root[data-mode='light'] .acad .md blockquote.callout-ojo { --cc: #c2410c; }
+:root[data-mode='light'] .acad .callout-correccion, :root[data-mode='light'] .acad .md blockquote.callout-correccion { --cc: #dc2626; }
+:root[data-mode='light'] .acad .callout-curriculo, :root[data-mode='light'] .acad .md blockquote.callout-curriculo { --cc: #6b7280; }
+:root[data-mode='light'] .acad .md .img-missing { color: #9a3412; }
+:root[data-mode='light'] .acad .steps li::before { color: var(--fg); }
+:root[data-mode='light'] .acad .md :is(em, h4) { color: color-mix(in srgb, var(--c2) 72%, #000); }
+
+/* Material: tablas, líneas y tareas en el modo oscuro */
+:root[data-mode='dark'] .acad .doc-page .doc-body hr { border-top-color: var(--line); }
+:root[data-mode='dark'] .acad .doc-page .doc-body ul[data-type='taskList'] li[data-checked='true'] > div { opacity: 0.55; }
+:root[data-mode='dark'] .acad .doc-page .doc-body mark[style] { color: #111 !important; }
