@@ -1,5 +1,5 @@
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
-import { countNew, deleteCard, hasCardExtras, listAllTopics, listExamDates, listReviewsSince, listSubjects, loadDue, loadNew, loadStarted, newTopicsToday, saveReview, undoReview, updateCard } from '../study/api';
+import { countNew, deleteCard, hasCardExtras, listAllTopics, listExamDates, listReviewsSince, listSubjects, loadDue, loadNew, loadStarted, newTopicsToday, saveReview, undoReview, updateCard, lastRating } from '../study/api';
 import { ensureParams } from '../study/params';
 import { allocateNew, BUDGET_OPTIONS, dailyBudget, estimateMinutes } from '../study/budget';
 import { secondsPerCard } from '../study/stats';
@@ -136,6 +136,7 @@ export function Review({ subjectId, topicIds }: { subjectId?: string; topicIds?:
   const history = useRef<{ queue: CardRow[]; card: CardRow; reviewId: Promise<string | null> }[]>([]);
   const [canUndo, setCanUndo] = useState(false);
   const [leech, setLeech] = useState<CardRow | null>(null);
+  const [mastered, setMastered] = useState<CardRow | null>(null);
   const [editing, setEditing] = useState<{ front: string; back: string } | null>(null);
   // Para el juego: lo que tardaste en cada respuesta. Se entrega una vez, al vaciar la cola o al salir.
   const durations = useRef<number[]>([]);
@@ -172,13 +173,18 @@ export function Review({ subjectId, topicIds }: { subjectId?: string; topicIds?:
     if (at >= 0) rest.splice(at, 0, { ...card, ...next });
     const ms = Math.min(Date.now() - shownAt.current, 600_000);
     durations.current.push(ms);
-    const reviewId = saveReview(card.id, next, {
-      rating: grade, state: card.state, scheduled_days: next.scheduled_days, duration_ms: ms,
+    // «Fácil» dos veces seguidas: la tarjeta está dominada y se aparta (no se borra: se recupera desde la lista de tarjetas).
+    const prev = grade === 4 && hasCardExtras() ? lastRating(card.id).catch(() => null) : Promise.resolve(null);
+    const reviewId = prev.then((p) => {
+      const upd = p === 4 ? { ...next, suspended: true } : next;
+      if (p === 4) setMastered(card);
+      return saveReview(card.id, upd, { rating: grade, state: card.state, scheduled_days: next.scheduled_days, duration_ms: ms });
     }).catch((e) => { if (!adminReadOnly()) setError(`No se ha podido guardar una respuesta: ${friendly(e.message)}`); return null; }); // en modo admin no se guarda a propósito
     history.current.push({ queue, card, reviewId });
     if (history.current.length > 30) history.current.shift();
     setCanUndo(true);
     setLeech(becameLeech ? card : null);
+    setMastered(null);
     SOUND[grade]();
     if (rest.length === 0) setTimeout(() => { sfx.reward(); reportRef.current(true); }, 250);
     setRatings((r) => [...r, grade]);
@@ -348,6 +354,12 @@ export function Review({ subjectId, topicIds }: { subjectId?: string; topicIds?:
       </nav>
 
       {leech && <LeechNote card={leech} onClose={() => setLeech(null)} />}
+      {mastered && (
+        <div className="leech-note" role="status">
+          <p><strong>Dominada:</strong> puntuaste Fácil dos veces seguidas («{mastered.front.slice(0, 50)}{mastered.front.length > 50 ? '…' : ''}»). La he apartado. Si la quieres de vuelta: tema → tarjetas → Apartadas → Volver a repasar.</p>
+          <button className="icon-btn" onClick={() => setMastered(null)} aria-label="Cerrar"><Icon name="close" size={16} /></button>
+        </div>
+      )}
       {editing ? (
         <form className="flashcard card-form fc-edit" onSubmit={(e) => { e.preventDefault(); if (editing.front.trim()) void saveEdit(editing.front.trim(), editing.back.trim()); }}>
           <textarea aria-label="Pregunta" value={editing.front} rows={3} autoFocus onChange={(e) => setEditing({ ...editing, front: e.target.value })} />

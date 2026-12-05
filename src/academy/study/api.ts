@@ -271,6 +271,12 @@ export async function saveReview(
   return review.id;
 }
 
+/** La nota de la última respuesta de una tarjeta (1–4), o null si nunca se repasó. */
+export async function lastRating(cardId: string): Promise<number | null> {
+  const rows = check(await sb().from('study_reviews').select('rating').eq('card_id', cardId).order('reviewed_at', { ascending: false }).limit(1)) as { rating: number }[];
+  return rows[0]?.rating ?? null;
+}
+
 /** Deshacer: la tarjeta vuelve a como estaba y se borra la línea del historial. */
 export async function undoReview(cardId: string, before: Partial<CardRow>, reviewId: string) {
   await Promise.all([
