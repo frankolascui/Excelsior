@@ -64,22 +64,46 @@ export function sameAnswer(answer: string, label: string): boolean {
   return distance(a, b) <= (b.length > 9 ? 2 : b.length > 4 ? 1 : 0);
 }
 
-/** Tarjeta de una chincheta: la pregunta enseña la imagen con ESA chincheta marcada y la respuesta es el nombre. */
+/** Tarjetas de lámina: UNA tarjeta con todas las chinchetas numeradas; si son más de 10, se reparten en varias iguales. */
 export const PIN_LANG = 'laminapin';
-export function pinSpec(pageId: string, image: string, pin: Pick<Pin, 'x' | 'y'>): string {
-  return `pagina: ${pageId}\nimagen: ${image}\npin: ${pin.x}, ${pin.y}`;
+export const PINS_PER_CARD = 10;
+type PinXY = Pick<Pin, 'n' | 'x' | 'y'>;
+
+export function pinSpec(pageId: string, image: string, pins: readonly PinXY[]): string {
+  return [`pagina: ${pageId}`, `imagen: ${image}`, ...pins.map((p) => `pin: ${p.n} | ${p.x}, ${p.y}`)].join('\n');
 }
-export function pinCard(pageId: string, image: string, pin: Pin): { front: string; back: string } {
-  return {
-    front: `¿Qué es la estructura señalada?\n\n\`\`\`${PIN_LANG}\n${pinSpec(pageId, image, pin)}\n\`\`\``,
-    back: `**${pin.label}**${pin.note ? `\n\n${pin.note}` : ''}`,
-  };
+
+/** Reparte las chinchetas en grupos de 10 como máximo, lo más iguales posible (13 → 7 y 6). */
+export function pinGroups(pins: readonly Pin[]): Pin[][] {
+  const k = Math.max(1, Math.ceil(pins.length / PINS_PER_CARD));
+  const size = Math.ceil(pins.length / k);
+  return Array.from({ length: k }, (_, i) => pins.slice(i * size, (i + 1) * size)).filter((g) => g.length);
 }
-export function parsePinCard(code: string): { pageId: string; image: string; x: number; y: number } | null {
+
+export function pinCards(pageId: string, image: string, pins: readonly Pin[]): { front: string; back: string; spec: string }[] {
+  return pinGroups(pins).map((g, i, all) => {
+    const spec = pinSpec(pageId, image, g);
+    return {
+      spec,
+      front: `¿Cómo se llama cada parte numerada?${all.length > 1 ? ` (${i + 1}/${all.length})` : ''}\n\n\`\`\`${PIN_LANG}\n${spec}\n\`\`\``,
+      back: g.map((p) => `${p.n}. **${p.label}**${p.note ? ` — ${p.note}` : ''}`).join('\n'),
+    };
+  });
+}
+
+export function parsePinCard(code: string): { pageId: string; image: string; pins: PinXY[] } | null {
   const get = (k: string) => code.match(new RegExp(`^${k}:\\s*(.+)$`, 'm'))?.[1].trim();
   const pageId = get('pagina');
   const image = get('imagen');
-  const [x, y] = (get('pin') ?? '').split(/[,\s]+/).filter(Boolean).map(Number);
-  if (!pageId || !/^[0-9a-f-]{8,40}$/i.test(pageId) || !image || ![x, y].every((v) => Number.isFinite(v) && v >= 0 && v <= 100)) return null;
-  return { pageId, image, x, y };
+  if (!pageId || !/^[0-9a-f-]{8,40}$/i.test(pageId) || !image) return null;
+  const pins: PinXY[] = [];
+  for (const m of code.matchAll(/^pin:\s*(\d+)\s*\|\s*([\d.]+)\s*,\s*([\d.]+)\s*$/gm)) {
+    const [n, x, y] = [Number(m[1]), Number(m[2]), Number(m[3])];
+    if (![x, y].every((v) => Number.isFinite(v) && v >= 0 && v <= 100)) return null;
+    pins.push({ n, x, y });
+  }
+  // Formato antiguo (una chincheta por tarjeta): pin: x, y
+  const old = code.match(/^pin:\s*([\d.]+)\s*,\s*([\d.]+)\s*$/m);
+  if (!pins.length && old && [old[1], old[2]].every((v) => Number(v) >= 0 && Number(v) <= 100)) pins.push({ n: 1, x: Number(old[1]), y: Number(old[2]) });
+  return pins.length ? { pageId, image, pins } : null;
 }

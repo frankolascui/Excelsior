@@ -1,5 +1,5 @@
 import { useContext, useMemo, useState } from 'react';
-import { parseLamina, parsePinCard, pinCard, pinSpec, sameAnswer, type Lamina as LaminaData } from '../study/lamina';
+import { parseLamina, parsePinCard, pinCards, sameAnswer, type Lamina as LaminaData } from '../study/lamina';
 import { createCards, getPage, listCards } from '../study/api';
 import { getUserId } from '../../cloud';
 import { PageImagesCtx, useStudyImage } from './Figures';
@@ -33,17 +33,17 @@ export function PinQuestion({ code }: { code: string }) {
   if (!spec || !me) return <p className="muted small">Tarjeta de lámina con datos incorrectos.</p>;
   return (
     <PageImagesCtx.Provider value={{ ownerId: me, pageId: spec.pageId }}>
-      <PinImage image={spec.image} x={spec.x} y={spec.y} />
+      <PinImage image={spec.image} pins={spec.pins} />
     </PageImagesCtx.Provider>
   );
 }
-function PinImage({ image, x, y }: { image: string; x: number; y: number }) {
+function PinImage({ image, pins }: { image: string; pins: { n: number; x: number; y: number }[] }) {
   const { url, missing, name } = useStudyImage(image);
   if (missing) return <span className="md-figure img-missing"><Icon name="alert" size={16} /> Falta la imagen «{name}».</span>;
   return (
-    <div className="lamina-stage">
-      {url ? <img src={url} alt="Lámina con una estructura señalada" /> : <span className="img-loading" />}
-      {url && <span className="lamina-pin ask" style={{ left: `${x}%`, top: `${y}%` }}>?</span>}
+    <div className="lamina-stage small">
+      {url ? <img src={url} alt="Lámina con partes numeradas" /> : <span className="img-loading" />}
+      {url && pins.map((p) => <span key={p.n} className="lamina-pin ask static" style={{ left: `${p.x}%`, top: `${p.y}%` }}>{p.n}</span>)}
     </div>
   );
 }
@@ -59,9 +59,9 @@ function LaminaView({ l }: { l: LaminaData }) {
     try {
       const page = await getPage(ctx.pageId);
       const old = await listCards(page.topic_id);
-      const rows = l.pins
-        .filter((p) => !old.some((c) => c.front.includes(pinSpec(ctx.pageId, l.image, p))))
-        .map((p) => ({ topic_id: page.topic_id, ...pinCard(ctx.pageId, l.image, p) }));
+      const rows = pinCards(ctx.pageId, l.image, l.pins)
+        .filter((c) => !old.some((o) => o.front.includes(c.spec)))
+        .map((c) => ({ topic_id: page.topic_id, front: c.front, back: c.back }));
       if (rows.length) await createCards(rows);
       setMade(rows.length ? `${rows.length} ${rows.length === 1 ? 'tarjeta creada' : 'tarjetas creadas'} en este tema` : 'Ya tenías todas las tarjetas de esta lámina');
       sfx.saved();
@@ -93,7 +93,7 @@ function LaminaView({ l }: { l: LaminaData }) {
     <figure className="svg-figure lamina">
       <div className="figure-tools">
         {l.title && <strong className="lamina-title">{l.title}</strong>}
-        {mine && <button type="button" className="ghost small" onClick={() => void makeCards()} title="Una tarjeta de repaso por chincheta"><Icon name="cards" size={14} /> Crear tarjetas</button>}
+        {mine && <button type="button" className="ghost small" onClick={() => void makeCards()} title="Una tarjeta con todas las partes (si son más de 10, dos o más)"><Icon name="cards" size={14} /> Crear tarjetas</button>}
         <div className="segmented" role="radiogroup" aria-label="Modo de la lámina">
           <button type="button" role="radio" aria-checked={mode === 'ver'} onClick={() => { setMode('ver'); }}>Estudiar</button>
           <button type="button" role="radio" aria-checked={mode === 'practicar'} onClick={() => { setMode('practicar'); restart(); }}>Practicar</button>
