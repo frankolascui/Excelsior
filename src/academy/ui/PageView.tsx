@@ -1,4 +1,5 @@
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { getPage, getSubject, listTopics, replacePageContent, updatePage, uploadImage } from '../study/api';
 import { getUserId } from '../../cloud';
 import { safeName } from '../study/svg';
@@ -50,6 +51,7 @@ export function PageView({ subjectId, topicId, pageId, edit: wantEdit }: Props) 
   const [saving, setSaving] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [board, setBoard] = useState(false);
+  const [tocSlot, setTocSlot] = useState<HTMLElement | null>(null);
   const [error, setError] = useState<string | null>(null);
   const area = useRef<HTMLTextAreaElement>(null);
   const reading = useSheet(page?.content ?? '', page?.title ?? '');
@@ -230,6 +232,8 @@ export function PageView({ subjectId, topicId, pageId, edit: wantEdit }: Props) 
         </div>
       ) : (
         <div className="reader">
+          {/* El índice vive fuera de la hoja, en el margen, como en Docs. */}
+          <div className="toc-slot" ref={setTocSlot} />
           <article className="paper">
             <header className="paper-head">
               <p className="eyebrow">{topicName}</p>
@@ -243,7 +247,7 @@ export function PageView({ subjectId, topicId, pageId, edit: wantEdit }: Props) 
               </div>
             </header>
             {page.content.trim()
-              ? <StudyModes pageId={page.id} markdown={reading.markdown} checks={reading.blocks} />
+              ? <StudyModes pageId={page.id} markdown={reading.markdown} checks={reading.blocks} slot={tocSlot} />
               : <p className="muted">{editable ? 'Hoja en blanco. Pulsa Editar para escribir o pegar tus apuntes.' : 'Hoja en blanco.'}</p>}
           </article>
           {board && <WriteBoard storageKey={`excelsior:pizarra:hoja:${page.id}`} title={page.title} onClose={() => setBoard(false)} />}
@@ -295,7 +299,7 @@ function writeLocal(key: string, value: unknown) {
  * Tres formas de usar la hoja (se recuerda la elegida en cada hoja, en este navegador):
  * Leer (entera), Esquema en frío (solo títulos; recuerdas y abres) y Solo ★ (lo de examen).
  */
-function StudyModes({ pageId, markdown, checks }: { pageId: string; markdown: string; checks: CheckItem[][] }) {
+function StudyModes({ pageId, markdown, checks, slot }: { pageId: string; markdown: string; checks: CheckItem[][]; slot: HTMLElement | null }) {
   const starred = useMemo(() => starOnly(markdown), [markdown]);
   const [mode, setMode] = useState<Mode>(() => readLocal<Mode>(modeKey(pageId), 'leer'));
   const shown: Mode = mode === 'estrella' && !starred ? 'leer' : mode;
@@ -317,13 +321,11 @@ function StudyModes({ pageId, markdown, checks }: { pageId: string; markdown: st
         {!starred && <span className="muted small">Esta hoja no marca nada con ★</span>}
       </div>
       {shown === 'leer' && (
-        <div className="read-grid">
-          <Suspense fallback={null}><TocSide text={markdown} /></Suspense>
-          <div className="read-main">
-            <Suspense fallback={null}><Toc text={markdown} /></Suspense>
-            <Suspense fallback={<p className="muted">Cargando…</p>}><Markdown text={markdown} checks={checks} /></Suspense>
-          </div>
-        </div>
+        <>
+          {slot && createPortal(<Suspense fallback={null}><TocSide text={markdown} /></Suspense>, slot)}
+          <Suspense fallback={null}><Toc text={markdown} /></Suspense>
+          <Suspense fallback={<p className="muted">Cargando…</p>}><Markdown text={markdown} checks={checks} /></Suspense>
+        </>
       )}
       {shown === 'estrella' && (
         <>
