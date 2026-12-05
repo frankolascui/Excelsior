@@ -1124,3 +1124,22 @@ html.wb-open .acad .reader { max-width: 860px; }
 .acad .geo-table td:has(.geo-cell) { padding: 0; }
 .acad .geo-cell { width: 5.5em; height: 26px; box-sizing: border-box; line-height: 1; background: transparent; border: 0; color: var(--fg); text-align: center; font: inherit; padding: 2px; }
 .acad .geo-cell:focus { outline: 2px solid var(--spine); border-radius: 4px; }
+
+/* Láminas con chinchetas */
+.acad .lamina-title { font-size: 15px; margin-right: auto; padding-right: 12px; }
+.acad .lamina-stage { position: relative; display: block; width: 100%; line-height: 0; border-radius: 10px; overflow: hidden; background: var(--surface-2); }
+.acad .lamina-stage img { width: 100%; height: auto; display: block; }
+.acad .lamina-pin { position: absolute; transform: translate(-50%, -50%); width: 26px; height: 26px; border-radius: 50%; border: 2px solid #fff; background: var(--spine); color: #fff; font: 700 13px/1 var(--body, inherit); display: grid; place-items: center; cursor: pointer; box-shadow: 0 1px 6px rgba(0, 0, 0, 0.55); padding: 0; }
+.acad .lamina-pin:hover, .acad .lamina-pin.on { background: #f59e0b; transform: translate(-50%, -50%) scale(1.18); }
+.acad .lamina-pin.ask { background: #f59e0b; cursor: default; animation: lamina-pulse 1.2s infinite; }
+@keyframes lamina-pulse { 0%, 100% { box-shadow: 0 0 0 0 rgba(245, 158, 11, 0.7); } 50% { box-shadow: 0 0 0 10px rgba(245, 158, 11, 0); } }
+@media (prefers-reduced-motion: reduce) { .acad .lamina-pin.ask { animation: none; } }
+.acad .lamina-list { list-style: none; margin: 10px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
+.acad .lamina-list button { background: var(--surface); border: 1px solid var(--line); color: var(--fg); border-radius: 999px; padding: 3px 10px 3px 4px; font: inherit; font-size: 14px; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; }
+.acad .lamina-list button.on { border-color: var(--spine); background: color-mix(in srgb, var(--spine) 18%, transparent); }
+.acad .lamina-n { width: 20px; height: 20px; border-radius: 50%; background: var(--spine); color: #fff; font-size: 12px; font-weight: 700; display: grid; place-items: center; }
+.acad .lamina-pick, .acad .lamina-quiz { margin: 10px 0 0; line-height: 1.4; }
+.acad .lamina-answer { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.acad .lamina-answer input { flex: 1 1 200px; background: var(--surface); border: 1px solid var(--line); color: var(--fg); border-radius: 10px; padding: 7px 10px; font: inherit; }
+.acad .lamina-res.ok { color: #16a34a; }
+.acad .lamina-res.no { color: #dc2626; }

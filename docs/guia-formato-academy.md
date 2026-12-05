@@ -206,3 +206,17 @@ Derivada de $x^2$;$2x$
 5. Un dibujo del tipo que toca a la asignatura, con `---` si es un proceso.
 6. Un **Compruébalo** al final de cada `##`, y `## Soluciones` al final de la hoja.
 7. Aparte, un `.csv` de flashcards con `pregunta;respuesta`.
+
+
+## Láminas con chinchetas (```lamina)
+Para Anatomía, mapas o circuitos: una imagen de la hoja con puntos numerados. Se estudia viendo los nombres y se practica adivinándolos.
+
+```lamina
+imagen: corazon.png
+titulo: El corazón
+1 | 32, 41 | Aorta | Sale del ventrículo izquierdo
+2 | 60, 20 | Vena cava superior
+```
+- `imagen:` es el nombre de la imagen subida con la hoja (igual que `![](corazon.png)`).
+- Cada chincheta: `número | x, y | nombre | nota opcional`. x e y son % de la imagen (0–100; y cuenta desde arriba).
+- Máximo 60 chinchetas. Modo Practicar: te pregunta una a una; perdona tildes, mayúsculas y una errata.
