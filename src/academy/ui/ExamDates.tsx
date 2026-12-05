@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { countNew, createExamDate, deleteExamDate, listExamDates, listExams, listReviewsSince, loadStarted, updateExamDate, type ExamSummary } from '../study/api';
+import { countNew, createExamDate, deleteExamDate, listExamDates, listExams, listExercises, listReviewsSince, loadStarted, updateExamDate, type ExamSummary } from '../study/api';
+import { adapt, topicProgress, trend, verdict, type Adaptation, type Trend, type TopicProgress, type Verdict } from '../study/progress';
 import { buildPlan, examTopics, FINAL_DAYS, finalReview, upcoming, type PlanDay, type PlanItem, type PlanItemKind } from '../study/plan';
 import { forecast, secondsPerCard } from '../study/stats';
 import { routeToHash } from '../study/logic';
@@ -65,16 +66,29 @@ const KIND_ICON: Record<PlanItemKind, IconName> = {
 
 /** Lo que el plan necesita de tus datos: nuevas por tema, tarjetas que tocan cada día, tu ritmo y los simulacros. */
 async function loadPlanData(exam: ExamDate, topicIds: string[], level: Level) {
-  const [newByTopic, started, reviews, sims] = await Promise.all([
+  const [newByTopic, started, reviews, sims, sheets] = await Promise.all([
     countNew(topicIds),
     loadStarted(topicIds),
     listReviewsSince(30).catch(() => []),
     listExams(exam.subject_id).catch(() => [] as ExamSummary[]),
+    Promise.all(topicIds.map((id) => listExercises(id).then((l) => [id, l] as const).catch(() => [id, []] as const))),
   ]);
-  return { newByTopic, started, secPerCard: secondsPerCard(reviews), level,
-    sims: sims.filter((x) => !exam.topic_ids.length || !x.topic_ids.length || x.topic_ids.some((t) => exam.topic_ids.includes(t)))
-      .sort((a, b) => a.created_at.localeCompare(b.created_at))
-      .map((x) => ({ id: x.id, title: x.title, grade: x.grade, finishedAt: x.finished_at })) };
+  // Ejercicios por tema: las marcas de ahora; si no hay, la última vuelta cerrada.
+  const exercises = new Map<string, { ok: number; fail: number }>();
+  for (const [id, list] of sheets) {
+    let ok = 0, fail = 0;
+    for (const sh of list) {
+      const marks = Object.values(sh.marks ?? {});
+      if (marks.length) { ok += marks.filter((m) => m === 'ok').length; fail += marks.filter((m) => m === 'fail').length; }
+      else { const a = sh.attempts?.[sh.attempts.length - 1]; if (a) { ok += a.ok; fail += a.fail; } }
+    }
+    exercises.set(id, { ok, fail });
+  }
+  const mine = sims.filter((x) => !exam.topic_ids.length || !x.topic_ids.length || x.topic_ids.some((t) => exam.topic_ids.includes(t)))
+    .sort((a, b) => a.created_at.localeCompare(b.created_at));
+  return { newByTopic, started, reviews, exercises, secPerCard: secondsPerCard(reviews), level,
+    simTopics: new Map(mine.map((x) => [x.id, x.topic_ids] as const)),
+    sims: mine.map((x) => ({ id: x.id, title: x.title, grade: x.grade, finishedAt: x.finished_at })) };
 }
 
 function ExamCard({ exam, topics, level, perDay, daysLeft, open, topicIds, topicLabel, onEdit, onDelete }: {
@@ -84,6 +98,20 @@ function ExamCard({ exam, topics, level, perDay, daysLeft, open, topicIds, topic
   const [blockFor, setBlockFor] = useState<string | null>(null);
   useEffect(() => { loadPlanData(exam, topicIds, level).then(setData).catch(() => setData(null)); }, [topicIds.join(','), exam.id, exam.date]);
   const newLeft = data ? [...data.newByTopic.values()].reduce((a, b) => a + b, 0) : 0;
+  const insight = data ? (() => {
+    const now = new Date();
+    const num = new Map(topics.map((t, i) => [t.id, i + 1]));
+    const prog = topicIds.map((id) => topicProgress({
+      id, title: `Tema ${num.get(id) ?? '?'}`,
+      started: data.started.filter((c) => c.topic_id === id), newCount: data.newByTopic.get(id) ?? 0,
+      exercises: data.exercises.get(id) ?? { ok: 0, fail: 0 },
+      grades: data.sims.filter((x) => x.grade !== null && (data.simTopics.get(x.id)?.length ? data.simTopics.get(x.id)!.includes(id) : true)).map((x) => x.grade as number),
+    }, now));
+    const tr = trend(data.reviews, now);
+    const graded = data.sims.filter((x) => x.grade !== null);
+    const ad = adapt(prog, tr, { target: LEVELS[data.level]?.retention ?? 0.85, newLeft, daysLeft, lastGrade: graded.length ? graded[graded.length - 1].grade : null });
+    return { prog, tr, ad, v: verdict(prog, daysLeft) };
+  })() : null;
   const plan = data ? (() => {
     const now = new Date();
     const fc = forecast(data.started, daysLeft + 1, now).map((d) => d.n);
@@ -94,7 +122,7 @@ function ExamCard({ exam, topics, level, perDay, daysLeft, open, topicIds, topic
     const order = new Map(topics.map((t, i) => [t.id, i]));
     const planTopics = [...topicIds].sort((a, b) => (order.get(a) ?? 0) - (order.get(b) ?? 0))
       .map((id) => ({ id, title: `Tema ${(order.get(id) ?? 0) + 1}` }));
-    return buildPlan({ daysLeft, today: now, topics: planTopics, newByTopic: data.newByTopic, levelPerDay: perDay, dueByDay, secPerCard: data.secPerCard, sims: data.sims });
+    return buildPlan({ daysLeft, today: now, topics: planTopics, newByTopic: data.newByTopic, levelPerDay: perDay, dueByDay, secPerCard: data.secPerCard, sims: data.sims, newFactor: insight?.ad.newFactor, weak: insight?.ad.weak });
   })() : null;
   const shown = plan?.days.slice(0, 15);
   const go = (it: PlanItem) => {
@@ -120,6 +148,7 @@ function ExamCard({ exam, topics, level, perDay, daysLeft, open, topicIds, topic
           ]} />
         </span>
       </summary>
+      {insight && <Progress v={insight.v} prog={insight.prog} tr={insight.tr} ad={insight.ad} />}
       {plan && (plan.note || plan.warn) && (
         <p className="plan-flags">{plan.note && <span className="plan-flag">{plan.note}</span>}{plan.warn && <span className="plan-flag warn">{plan.warn}</span>}</p>
       )}
@@ -158,6 +187,42 @@ function ExamCard({ exam, topics, level, perDay, daysLeft, open, topicIds, topic
       )}
       <p className="muted small plan-note">Pulsa una tarea para hacerla. Las tarjetas de estos temas salen primero en tus repasos{daysLeft <= 3 ? ' y ya está activo el repaso final' : ''}.</p>
     </details>
+  );
+}
+
+const LIGHT_LABEL = { verde: 'Verde', amarillo: 'Amarillo', rojo: 'Rojo', 'sin-datos': 'Sin datos' } as const;
+const TREND_TEXT: Record<Trend['direction'], string> = { sube: 'Tu estudio sube ↗', estable: 'Tu estudio es estable →', baja: 'Tu estudio baja ↘', 'sin-datos': 'Aún pocos repasos para ver tu tendencia' };
+
+/** «¿Voy bien?»: semáforo, dominio por tema, tendencia de dos semanas y por qué cambia el plan. Sin IA: solo tus datos. */
+function Progress({ v, prog, tr, ad }: { v: Verdict; prog: TopicProgress[]; tr: Trend; ad: Adaptation }) {
+  return (
+    <section className={`voy-bien l-${v.light}`} aria-label="¿Voy bien?">
+      <div className="voy-head">
+        <span className="voy-dot" role="img" aria-label={LIGHT_LABEL[v.light]} />
+        <div>
+          <strong>¿Voy bien? {v.title}</strong>
+          <span className="muted small">{v.score !== null ? `Dominio ${v.score} % · deberías ir por ${v.expected} %` : 'Empieza tarjetas, ejercicios o un simulacro para ver tu dominio'} · {TREND_TEXT[tr.direction]}</span>
+        </div>
+      </div>
+      {prog.some((t) => t.score !== null) && (
+        <ul className="voy-topics">
+          {prog.map((t) => (
+            <li key={t.id}>
+              <span className="voy-name">{t.title}</span>
+              <span className="voy-bar" role="img" aria-label={`${t.title}: ${t.score ?? 0} %`}><i className={`l-${t.light}`} style={{ width: `${t.score ?? 0}%` }} /></span>
+              <span className="voy-pct">{t.score === null ? '—' : `${t.score} %`}</span>
+              {t.reasons.length > 0 && <span className="voy-why muted small">{t.reasons.join(' · ')}</span>}
+            </li>
+          ))}
+        </ul>
+      )}
+      {ad.notes.length > 0 && (
+        <div className="voy-changes">
+          <strong className="small">Cambios en tu plan y por qué</strong>
+          <ul>{ad.notes.map((n, i) => <li key={i}><b>{n.text}.</b> <span className="muted">{n.why}</span></li>)}</ul>
+        </div>
+      )}
+    </section>
   );
 }
 

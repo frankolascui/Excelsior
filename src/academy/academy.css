@@ -1148,3 +1148,20 @@ html.wb-open .acad .reader { max-width: 860px; }
 .acad .card-search { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .acad .card-search input[type='search'] { flex: 1 1 220px; background: var(--surface); border: 1px solid var(--line); color: var(--fg); border-radius: 10px; padding: 7px 10px; font: inherit; }
 .acad .fc-edit { display: grid; gap: 8px; text-align: left; }
+
+/* ¿Voy bien? */
+.acad .voy-bien { border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; margin: 8px 0; display: grid; gap: 8px; background: var(--surface); }
+.acad .voy-head { display: flex; gap: 10px; align-items: center; }
+.acad .voy-head > div { display: grid; gap: 2px; }
+.acad .voy-dot { width: 18px; height: 18px; border-radius: 50%; flex: none; background: #9ca3af; box-shadow: 0 0 0 4px color-mix(in srgb, #9ca3af 25%, transparent); }
+.acad .l-verde .voy-dot { background: #16a34a; box-shadow: 0 0 0 4px color-mix(in srgb, #16a34a 25%, transparent); }
+.acad .l-amarillo .voy-dot { background: #d97706; box-shadow: 0 0 0 4px color-mix(in srgb, #d97706 25%, transparent); }
+.acad .l-rojo .voy-dot { background: #dc2626; box-shadow: 0 0 0 4px color-mix(in srgb, #dc2626 25%, transparent); }
+.acad .voy-topics { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.acad .voy-topics li { display: grid; grid-template-columns: 70px 1fr 44px; gap: 8px; align-items: center; }
+.acad .voy-why { grid-column: 2 / -1; margin-top: -4px; }
+.acad .voy-bar { height: 8px; border-radius: 99px; background: var(--surface-2); overflow: hidden; display: block; }
+.acad .voy-bar i { display: block; height: 100%; border-radius: 99px; background: #9ca3af; }
+.acad .voy-bar i.l-verde { background: #16a34a; } .acad .voy-bar i.l-amarillo { background: #d97706; } .acad .voy-bar i.l-rojo { background: #dc2626; }
+.acad .voy-pct { text-align: right; font-variant-numeric: tabular-nums; font-size: 13px; }
+.acad .voy-changes ul { margin: 4px 0 0; padding-left: 18px; display: grid; gap: 4px; font-size: 14px; }
