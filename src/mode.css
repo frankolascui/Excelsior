@@ -205,3 +205,8 @@
 :root[data-mode='light'] .tree line { stroke: #3f7a47; }
 :root[data-mode='light'] .pine-l { fill: #4e8f52; }
 :root[data-mode='light'] .pine-d { fill: #2f6a3a; }
+
+/* Botones en claro: bordes algo más marcados sobre fondo blanco */
+:root[data-mode='light'], :root[data-mode='light'] .acad { --line-strong: color-mix(in srgb, var(--fg) 20%, var(--line)); }
+:root[data-mode='light'] :is(.secondary, .ghost) { background: var(--surface); box-shadow: 0 1px 0 rgba(40, 20, 80, 0.05); }
+:root[data-mode='light'] .pick-btn:not(.impact-tag):not(:hover) { background: var(--surface); }

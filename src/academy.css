@@ -51,7 +51,7 @@
 .acad .budget-line .ico { color: var(--c1); }
 .acad .budget-chips { display: flex; flex-wrap: wrap; gap: 6px; }
 .acad .budget-chips .chip-btn { min-height: 32px; padding: 4px 12px; border-radius: 99px; border: 1px solid var(--line); background: var(--surface-2); font-size: 14px; font-weight: 600; }
-.acad .budget-chips .chip-btn.on { border-color: var(--c2); background: color-mix(in srgb, var(--c2) 18%, var(--surface-2)); }
+.acad .budget-chips .chip-btn.on { border-color: var(--bd-accent); background: var(--bg-accent); }
 .acad .budget-note { margin: 0; }
 
 /* Bandeja de revisión (borradores que aún no entran al repaso) */

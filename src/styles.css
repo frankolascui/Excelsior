@@ -1992,3 +1992,29 @@ svg .node-icon { color: var(--fg); }
 @media (min-width: 761px) {
   .main > .screen > :is(.title-row, .arena-top):first-child { padding-right: 96px; }
 }
+
+/* ---------- Bordes de botones, un solo criterio (2026-12-05) ----------
+   · Reposo: borde fino y neutro, algo más marcado que --line para que se vea sobre el fondo del botón.
+   · Acento (pasar el ratón, abierto, elegido): el mismo tono suave en todos, sin brillos fuertes. */
+:root {
+  --line-strong: color-mix(in srgb, var(--fg) 15%, var(--line));
+  --bd-accent: color-mix(in srgb, var(--c2) 58%, var(--line));
+  --bg-accent: color-mix(in srgb, var(--c2) 10%, var(--surface-2));
+}
+:is(.secondary, .ghost):not(.danger, .danger-text), .pick-btn { border-color: var(--line-strong); }
+.dw-screen .ghost { border-color: var(--line-strong); }
+:is(.secondary, .ghost):hover:not(:disabled), .pick-btn:hover, .pick-btn[aria-expanded='true'] {
+  border-color: var(--bd-accent); box-shadow: 0 2px 10px color-mix(in srgb, var(--c2) 14%, transparent);
+  background: var(--bg-accent);
+}
+.pick-btn:hover, .pick-btn[aria-expanded='true'] { color: var(--fg); }
+:is(.secondary, .ghost)[aria-expanded='true']:not(:hover), .more-opts.set, .customize.on {
+  border-color: var(--bd-accent); background: var(--bg-accent); color: var(--fg); box-shadow: none;
+}
+.seg.on { box-shadow: inset 0 0 0 1px var(--bd-accent); background: var(--bg-accent); color: var(--fg); }
+.chip-btn { border-color: var(--line-strong); }
+.chip-btn.on, .academy .chip-btn.on { border-color: var(--bd-accent); background: var(--bg-accent); box-shadow: none; }
+.choice.on, .pick.on { border-color: var(--bd-accent); background: var(--bg-accent); }
+.fold.open > .fold-btn { border-color: var(--bd-accent); }
+.pick-btn.impact-tag { border-color: color-mix(in srgb, currentColor 55%, transparent); }
+.pick-btn.set { border-color: var(--bd-accent); background: var(--bg-accent); }
