@@ -16,8 +16,6 @@
   --exam: #b7791f;
   --glow: 0 0 0 1px color-mix(in srgb, var(--c2) 22%, transparent), 0 10px 30px color-mix(in srgb, var(--c2) 14%, transparent);
   --shadow: 0 10px 30px rgba(40, 20, 80, 0.14);
-  --gold: color-mix(in srgb, var(--c3) 80%, #000);
-  --gold-ink: #17141f;
   color-scheme: light;
 }
 :root[data-mode='light'] .acad .eyebrow { color: var(--c3); }
@@ -45,7 +43,7 @@
 :root[data-mode='light'] .heat-1 { fill: color-mix(in srgb, var(--c2) 30%, #ece7f6); background: color-mix(in srgb, var(--c2) 30%, #ece7f6); }
 :root[data-mode='light'] .heat-2 { fill: color-mix(in srgb, var(--c2) 55%, #ece7f6); background: color-mix(in srgb, var(--c2) 55%, #ece7f6); }
 :root[data-mode='light'] .heat-3 { fill: color-mix(in srgb, var(--c2) 80%, #ece7f6); background: color-mix(in srgb, var(--c2) 80%, #ece7f6); }
-:root[data-mode='light'] .node-name, :root[data-mode='light'] .node-pct, :root[data-mode='light'] .path-node .node-name { stroke: #fff; }
+:root[data-mode='light'] .realm-map .node-name, :root[data-mode='light'] .realm-map .node-pct { stroke: #fff; }
 :root[data-mode='light'] .tg-block.lifted, :root[data-mode='light'] .kingdom-back.stuck > :first-child { box-shadow: var(--shadow); }
 
 /* Zoom a pantalla completa */
@@ -89,8 +87,62 @@
 :root[data-mode='light'] .icon-round { background: rgba(255, 255, 255, 0.92); }
 :root[data-mode='light'] .city-label, :root[data-mode='light'] .ambient-dock.folded { background: #fff; }
 
-/* ---------- Escenas ilustradas (ciudad, jefes): siguen oscuras en modo claro, con su texto claro ---------- */
-:root[data-mode='light'] :is(.city-scene, .arena-overlay, .arena .boss, .district-label, .castle-cap, .victory, .pixel-boss) {
+/* ---------- Escenas ilustradas (jefes y etiquetas de la ciudad): siguen oscuras en modo claro, con su texto claro ---------- */
+:root[data-mode='light'] :is(.arena-overlay, .arena .boss, .district-label, .castle-cap, .victory, .pixel-boss, .path-map, .city-scene .city-view, .boss-template) {
   --bg: #000000; --surface: #0b0b11; --surface-2: #16161f; --line: #24242f; --fg: #ffffff; --muted: #8e8ea6;
   color: var(--fg); color-scheme: dark;
 }
+
+/* ---------- Tarjetas con degradado oscuro fijo ---------- */
+:root[data-mode='light'] .mode-card { background: linear-gradient(160deg, #fff, #f1ecfa) padding-box, var(--grad) border-box; }
+:root[data-mode='light'] .focus-stats > div, :root[data-mode='light'] .info-pop, :root[data-mode='light'] .achv-pop,
+:root[data-mode='light'] .tour { background: #fff; color: var(--fg); }
+:root[data-mode='light'] .ritual { background: linear-gradient(#fff, #fff) padding-box, var(--grad) border-box; }
+:root[data-mode='light'] .acad .sheet-area { background: linear-gradient(180deg, color-mix(in srgb, var(--spine) 8%, #fff), #fff 220px); }
+:root[data-mode='light'] .acad .binder-cover {
+  background: radial-gradient(120% 80% at 100% 0%, color-mix(in srgb, var(--spine) 30%, transparent), transparent 60%),
+    linear-gradient(160deg, color-mix(in srgb, var(--spine) 14%, #fff), #fff);
+}
+:root[data-mode='light'] .acad .binder-cover::after { background: radial-gradient(circle, #00000040 3px, transparent 4px) 0 0 / 8px 25%; }
+:root[data-mode='light'] .acad .page-row { background: var(--surface-2); }
+
+/* ---------- Ciudad de día (modo claro): cielo azul, sol, nubes, campos verdes; sin estrellas ni luna ---------- */
+:root[data-mode='light'] .sk-1 { stop-color: #5aaef0 !important; }
+:root[data-mode='light'] .sk-2 { stop-color: #a9d8fa !important; }
+:root[data-mode='light'] .sk-3 { stop-color: #fde9c4 !important; }
+:root[data-mode='light'] .ea-1 { stop-color: #8c7a58 !important; }
+:root[data-mode='light'] .ea-2 { stop-color: #6a5a40 !important; }
+:root[data-mode='light'] .fl-1 { stop-color: #8fcf7a !important; }
+:root[data-mode='light'] .fl-2 { stop-color: #6fb35f !important; }
+:root[data-mode='light'] .gr-1 { stop-color: #a6dc8c !important; }
+:root[data-mode='light'] .gr-2 { stop-color: #86c46f !important; }
+:root[data-mode='light'] .vig-end { stop-opacity: 0.12 !important; }
+:root[data-mode='light'] .star, :root[data-mode='light'] .crater, :root[data-mode='light'] .fx-shooting { display: none; }
+:root[data-mode='light'] .moon { fill: #ffd34d; filter: drop-shadow(0 0 12px #ffe08a); }
+:root[data-mode='light'] .fx-cloud-body ellipse { fill: #fff; }
+:root[data-mode='light'] .fx-cloud-body { opacity: 0.9 !important; }
+:root[data-mode='light'] .fx-cloud-shadow { opacity: 0.04; }
+:root[data-mode='light'] .mountains { fill: color-mix(in srgb, var(--c3) 22%, #8fa3c4); }
+:root[data-mode='light'] .hills { fill: color-mix(in srgb, var(--c3) 10%, #6fae6a); }
+:root[data-mode='light'] .pines { fill: color-mix(in srgb, var(--c3) 8%, #3f7a47); }
+:root[data-mode='light'] .earth { fill: #7a6848; }
+:root[data-mode='light'] .city-scene { background: #cfe9fb; }
+:root[data-mode='light'] .fog { opacity: 0.3; }
+
+/* Mapa de reinos de día: mar azul, tierra verde */
+:root[data-mode='light'] .rb-1 { stop-color: #a4d98a !important; }
+:root[data-mode='light'] .rb-2 { stop-color: #86c46f !important; }
+:root[data-mode='light'] .rv-end { stop-opacity: 0.1 !important; }
+:root[data-mode='light'] .realm-sea { fill: #8ec9f0; }
+:root[data-mode='light'] .realm-waves { stroke: #fff; opacity: 0.45; }
+:root[data-mode='light'] .realm-shallows { stroke: #b9e2f8; opacity: 0.6; }
+:root[data-mode='light'] .realm-land { stroke: #e9d9a8; stroke-opacity: 0.9; }
+:root[data-mode='light'] .realm-contour { stroke: #2d5a2a; stroke-opacity: 0.08; }
+:root[data-mode='light'] .realm-farm { fill: #c9b27a; opacity: 0.7; }
+:root[data-mode='light'] .road-bed { stroke: #8a6f4a; opacity: 0.55; }
+:root[data-mode='light'] .node-base { opacity: 0.2; }
+:root[data-mode='light'] .realm-iso .district-ground { fill: rgba(255, 255, 255, 0.18); stroke: rgba(40, 80, 40, 0.15); }
+:root[data-mode='light'] .city-stage { fill: #fff; stroke: rgba(0, 0, 0, 0.5); }
+:root[data-mode='light'] .city-stage-ico { color: #fff; }
+:root[data-mode='light'] .realm-iso-empty { color: #fff; text-shadow: 0 1px 4px rgba(0, 0, 0, 0.7); }
+:root[data-mode='light'] .realm-map .river { stroke: #6ab4e8 !important; }

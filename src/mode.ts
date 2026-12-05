@@ -1,6 +1,7 @@
 // Modo de la app: todo oscuro o todo claro (o el del sistema). Preferencia de este navegador.
 // Se aplica con data-mode="dark|light" en <html>; mode.css cambia las variables y los paneles.
 import { useSyncExternalStore } from 'react';
+import { applyTheme, loadTheme } from './theme';
 
 export type ModePref = 'dark' | 'light' | 'auto';
 export const MODES: { id: ModePref; name: string }[] = [
@@ -34,6 +35,7 @@ export function applyMode(pref: ModePref = loadModePref()) {
   const root = document.documentElement;
   root.dataset.mode = m;
   root.style.colorScheme = m;
+  applyTheme(loadTheme()); // el color de acento depende del modo
   const meta = document.querySelector('meta[name="theme-color"]');
   if (meta) meta.setAttribute('content', m === 'light' ? '#f6f4fb' : '#000000');
   listeners.forEach((f) => f());
