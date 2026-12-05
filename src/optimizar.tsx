@@ -7,9 +7,11 @@ import { Tune } from './academy/ui/Tune';
 import { DialogHost } from './academy/ui/Dialog';
 import { Icon, IconDefs } from './icons';
 import { applyTheme, loadTheme } from './theme';
+import { initMode } from './mode';
 import './styles.css';
 import './academy/academy.css';
 import './academy.css';
+import './mode.css';
 
 function Page() {
   const cloud = useCloud();
@@ -25,4 +27,5 @@ function Page() {
 }
 
 applyTheme(loadTheme());
+initMode();
 createRoot(document.getElementById('root')!).render(<><IconDefs /><Page /></>);

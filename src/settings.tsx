@@ -7,6 +7,7 @@ import { CopyReportButton, XpHistory } from './history-ui';
 import { useRef, useState, type ChangeEvent, type FormEvent } from 'react';
 import type { Game, Tab } from './screens';
 import { avatarInfo, ATTRIBUTES, formatAttrXp } from './attributes';
+import { loadModePref, MODES, saveMode, type ModePref } from './mode';
 import { applyTheme, CUSTOM_ID, loadTheme, saveTheme, THEMES, type Theme } from './theme';
 import { exportBackup, parseBackup, restorePrefs, type ImportResult } from './backup';
 import { save } from './store';
@@ -145,6 +146,7 @@ function SettingsPanel({
 }: { game: Game; guide: string; setGuide: (name: string) => void; replayTutorial: () => void }) {
   const [theme, setTheme] = useState<Theme>(loadTheme);
   const [custom, setCustom] = useState(() => (theme.id === CUSTOM_ID ? theme : { ...THEMES[0], id: CUSTOM_ID, name: 'Personalizado' }));
+  const [modePref, setModePref] = useState<ModePref>(loadModePref);
   const [pending, setPending] = useState<ImportResult | null>(null);
   const file = useRef<HTMLInputElement>(null);
 
@@ -186,6 +188,16 @@ function SettingsPanel({
   return (
     <section className="panel" aria-labelledby="settings-h" data-tour="settings">
       <h3 id="settings-h">Preferencias</h3>
+
+      <h4 className="sub-h">Apariencia</h4>
+      <div className="themes" role="radiogroup" aria-label="Modo oscuro o claro">
+        {MODES.map((m) => (
+          <button key={m.id} role="radio" aria-checked={modePref === m.id} className={modePref === m.id ? 'theme-swatch on' : 'theme-swatch'} onClick={() => { setModePref(m.id); saveMode(m.id); }}>
+            {m.name}
+          </button>
+        ))}
+      </div>
+      <p className="muted small">Cambia toda la app a la vez, también Academy.</p>
 
       <h4 className="sub-h">Tema</h4>
       <div className="themes" role="radiogroup" aria-label="Tema de color">

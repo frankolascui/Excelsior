@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { useMode } from '../../mode';
 import { sfx } from '../sfx';
 import { askText } from './Dialog';
 import { Icon, type IconName } from './Icon';
@@ -118,6 +119,7 @@ export function WriteBoard({ storageKey, onClose, title }: { storageKey: string;
   const gesture = useRef<{ mode: 'pan' | 'pinch'; sx: number; sy: number; view: View; dist?: number } | null>(null);
   const penSeen = useRef(false);
   const space = useRef(false);
+  const light = useMode() === 'light'; // la pizarra sigue el modo de la app (Ajustes → Apariencia)
   const viewRef = useRef(view);
   viewRef.current = view;
 
@@ -161,16 +163,16 @@ export function WriteBoard({ storageKey, onClose, title }: { storageKey: string;
     const v = viewRef.current;
     const gap = 32 * v.z;
     if (gap > 9) {
-      ctx.fillStyle = data.light ? 'rgba(0,0,0,0.12)' : 'rgba(255,255,255,0.08)';
+      ctx.fillStyle = light ? 'rgba(0,0,0,0.12)' : 'rgba(255,255,255,0.08)';
       const ox = ((v.x % gap) + gap) % gap;
       const oy = ((v.y % gap) + gap) % gap;
       for (let x = ox; x < W; x += gap) for (let y = oy; y < H; y += gap) ctx.fillRect(x - 1, y - 1, 2, 2);
     }
     ctx.setTransform(dpr * v.z, 0, 0, dpr * v.z, dpr * v.x, dpr * v.y);
-    for (const s of data.strokes) paintStroke(ctx, s, data.light);
-    for (const t of data.texts) paintText(ctx, t, data.light);
-    if (live.current) paintStroke(ctx, live.current, data.light);
-  }, [data]);
+    for (const s of data.strokes) paintStroke(ctx, s, light);
+    for (const t of data.texts) paintText(ctx, t, light);
+    if (live.current) paintStroke(ctx, live.current, light);
+  }, [data, light]);
 
   useEffect(() => { redraw(); }, [redraw, view]);
   useEffect(() => {
@@ -345,7 +347,7 @@ export function WriteBoard({ storageKey, onClose, title }: { storageKey: string;
 
   const empty = !data.strokes.length && !data.texts.length;
   const panel = (
-    <div className={`write-board${data.light ? ' claro' : ''}`} role="dialog" aria-label="Pizarra para escribir">
+    <div className={`write-board${light ? ' claro' : ''}`} role="dialog" aria-label="Pizarra para escribir">
       <div className="wb-tools">
         {title && <span className="wb-title">{title}</span>}
         <div className="wb-group" role="radiogroup" aria-label="Herramienta">
@@ -357,7 +359,7 @@ export function WriteBoard({ storageKey, onClose, title }: { storageKey: string;
         <div className="wb-group" role="radiogroup" aria-label="Color">
           {INKS.map((k) => (
             <button key={k.id} type="button" role="radio" aria-checked={ink === k.id} aria-label={k.label} title={k.label}
-              className="wb-ink" style={{ '--ink': inkOf(k.id, data.light) } as React.CSSProperties}
+              className="wb-ink" style={{ '--ink': inkOf(k.id, light) } as React.CSSProperties}
               onClick={() => { setInk(k.id); if (tool === 'eraser' || tool === 'hand') setTool('pen'); sfx.tick(); }} />
           ))}
         </div>
@@ -379,7 +381,6 @@ export function WriteBoard({ storageKey, onClose, title }: { storageKey: string;
           <button type="button" className="wb-btn" aria-label="Acercar" title="Acercar" onClick={() => { const r = wrap.current!; zoomAt(r.clientWidth / 2, r.clientHeight / 2, view.z * 1.25); }}>+</button>
         </div>
         <span className="wb-end">
-          <button type="button" className="wb-btn wb-text-btn" onClick={() => { setData((d) => ({ ...d, light: !d.light })); sfx.tick(); }}>{data.light ? 'Oscuro' : 'Claro'}</button>
           <button type="button" className="wb-btn" disabled={empty} aria-label="Borrar todo" title="Borrar todo" onClick={() => { commit({ ...data, strokes: [], texts: [] }); sfx.remove(); }}><Icon name="trash" size={16} /></button>
           <button type="button" className="wb-btn wb-close" aria-label="Cerrar pizarra" title="Cerrar (Esc)" onClick={onClose}><Icon name="close" size={16} /></button>
         </span>

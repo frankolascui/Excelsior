@@ -1,0 +1,96 @@
+/* Modo claro / oscuro de toda la app (Ajustes → Apariencia). Todo cambia a la vez: sin paneles mezclados.
+   Oscuro = estilo base de styles.css / academy.css. Aquí solo va lo que cambia en claro y las hojas
+   que antes eran blancas siempre (hoja del Material, dibujos «claro», PDF aparte). */
+
+/* ---------- Variables ---------- */
+:root[data-mode='light'], :root[data-mode='light'] .acad {
+  --bg: #f6f4fb;
+  --surface: #ffffff;
+  --surface-2: #efeaf8;
+  --line: #ddd6ec;
+  --fg: #17141f;
+  --muted: #5f5a73;
+  --ok: #0f9d6e;
+  --danger: #d6264a;
+  --warn: #b7791f;
+  --exam: #b7791f;
+  --glow: 0 0 0 1px color-mix(in srgb, var(--c2) 22%, transparent), 0 10px 30px color-mix(in srgb, var(--c2) 14%, transparent);
+  --shadow: 0 10px 30px rgba(40, 20, 80, 0.14);
+  --gold: color-mix(in srgb, var(--c3) 80%, #000);
+  --gold-ink: #17141f;
+  color-scheme: light;
+}
+:root[data-mode='light'] .acad .eyebrow { color: var(--c3); }
+:root[data-mode='light'] body { background: var(--bg); color: var(--fg); }
+
+/* ---------- Paneles y fondos fijos en oscuro ---------- */
+:root[data-mode='light'] .panel, :root[data-mode='light'] .acad .panel, :root[data-mode='light'] .acad .card,
+:root[data-mode='light'] .treasury { background: var(--surface); }
+:root[data-mode='light'] .xpbar, :root[data-mode='light'] .attr-bar { background: #e6e0f3; border-color: #d4cce8; }
+:root[data-mode='light'] .toast-level { background: #fff; }
+:root[data-mode='light'] .levelup, :root[data-mode='light'] .kingdom.complete, :root[data-mode='light'] .chronicle {
+  background: linear-gradient(#fff, #fff) padding-box, var(--grad) border-box;
+}
+:root[data-mode='light'] .ring-track { stroke: #e6e0f3; }
+:root[data-mode='light'] .sheet-bg, :root[data-mode='light'] .acad .dialog-backdrop, :root[data-mode='light'] .tour-backdrop { background: rgba(30, 20, 60, 0.4); }
+:root[data-mode='light'] .acad .dialog, :root[data-mode='light'] .acad .menu-list, :root[data-mode='light'] .acad .flashcard,
+:root[data-mode='light'] .acad .editor textarea { background: #fff; }
+:root[data-mode='light'] .acad .icon-round, :root[data-mode='light'] .acad .binder > .menu > .icon-btn { background: rgba(255, 255, 255, 0.9); }
+:root[data-mode='light'] .acad .paper { background: #fff; }
+:root[data-mode='light'] .acad .crumbs { background: color-mix(in srgb, var(--bg) 88%, transparent); }
+:root[data-mode='light'] .acad { background:
+    radial-gradient(60% 40% at 85% -5%, color-mix(in srgb, var(--c3) 10%, transparent), transparent 70%),
+    radial-gradient(50% 35% at 5% 0%, color-mix(in srgb, var(--c1) 8%, transparent), transparent 70%), var(--bg); }
+:root[data-mode='light'] .heat-0 { fill: #ece7f6; background: #ece7f6; }
+:root[data-mode='light'] .heat-1 { fill: color-mix(in srgb, var(--c2) 30%, #ece7f6); background: color-mix(in srgb, var(--c2) 30%, #ece7f6); }
+:root[data-mode='light'] .heat-2 { fill: color-mix(in srgb, var(--c2) 55%, #ece7f6); background: color-mix(in srgb, var(--c2) 55%, #ece7f6); }
+:root[data-mode='light'] .heat-3 { fill: color-mix(in srgb, var(--c2) 80%, #ece7f6); background: color-mix(in srgb, var(--c2) 80%, #ece7f6); }
+:root[data-mode='light'] .node-name, :root[data-mode='light'] .node-pct, :root[data-mode='light'] .path-node .node-name { stroke: #fff; }
+:root[data-mode='light'] .tg-block.lifted, :root[data-mode='light'] .kingdom-back.stuck > :first-child { box-shadow: var(--shadow); }
+
+/* Zoom a pantalla completa */
+:root[data-mode='light'] .acad-zoom { background: rgba(246, 244, 251, 0.96); }
+:root[data-mode='light'] .acad-zoom .zoom-close { background: #fff; color: #17141f; border-color: var(--line); }
+:root[data-mode='light'] .acad-zoom .zoom-hint { color: #5f5a73; }
+:root[data-mode='light'] .acad-zoom .zoom-content .svg-box:not(.claro), :root[data-mode='light'] .acad-zoom .geo-board:not(.claro) { background: #fff; color: #17141f; border-color: var(--line); }
+
+/* ---------- Dibujos (svg, geometría, pizarra a mano) ----------
+   Un dibujo «claro» está pensado en papel blanco; uno normal, en fondo oscuro. Sin importar cómo se
+   hizo, se muestra del color del modo: si no coincide, se invierte el dibujo entero (y el tono, para
+   que los colores sigan siendo los mismos). */
+:root[data-mode='dark'] .acad .svg-box.claro, :root[data-mode='dark'] .acad .geo-board.claro,
+:root[data-mode='dark'] .acad .sketch-board.claro, :root[data-mode='dark'] .acad-zoom .svg-box.claro,
+:root[data-mode='dark'] .acad-zoom .geo-board.claro, :root[data-mode='dark'] .acad-zoom .sketch-board.claro {
+  filter: invert(1) hue-rotate(180deg);
+}
+:root[data-mode='light'] .acad .svg-box:not(.claro), :root[data-mode='light'] .acad .geo-board:not(.claro),
+:root[data-mode='light'] .acad .sketch-board:not(.claro), :root[data-mode='light'] .acad-zoom .sketch-board:not(.claro) {
+  filter: invert(1) hue-rotate(180deg); background: #0b0b11; color: #eee; border-color: #24242f;
+}
+:root[data-mode='light'] .acad .sketch-board:not(.claro) { --sk-bg: #1b2420; }
+
+/* ---------- Hoja del Material (editor y lectura) ---------- */
+:root[data-mode='dark'] .acad .doc-page .doc-body { background: var(--surface); color: var(--fg); border: 1px solid var(--line); }
+:root[data-mode='dark'] .acad .doc-page .doc-body h1, :root[data-mode='dark'] .acad .doc-page .doc-body h2,
+:root[data-mode='dark'] .acad .doc-page .doc-body h3, :root[data-mode='dark'] .acad .doc-page .doc-body strong { color: var(--fg); }
+:root[data-mode='dark'] .acad .doc-page .doc-body blockquote { color: var(--muted); }
+:root[data-mode='dark'] .acad .doc-page .doc-body a { color: color-mix(in srgb, var(--c2) 60%, #fff); }
+:root[data-mode='dark'] .acad .doc-page .doc-body code { background: var(--surface-2); }
+:root[data-mode='dark'] .acad .doc-page .doc-body mark { background: #ca8a04; color: #fff; }
+:root[data-mode='dark'] .acad .doc-page .doc-body p.is-editor-empty:first-child::before { color: var(--muted); }
+:root[data-mode='dark'] .acad .doc-page .doc-body th, :root[data-mode='dark'] .acad .doc-page .doc-body td { border-color: var(--line); }
+:root[data-mode='dark'] .acad .doc-page .doc-body th { background: var(--surface-2); }
+:root[data-mode='dark'] .acad .doc-page .doc-body hr { border-color: var(--line); }
+/* Los PDF y las fotos del Material se ven tal cual (no se tocan). */
+
+/* ---------- Barra lateral y botones redondos ---------- */
+:root[data-mode='light'] .nav { background: color-mix(in srgb, var(--surface) 94%, transparent); }
+:root[data-mode='light'] .nav-item.on { background: linear-gradient(120deg, color-mix(in srgb, var(--c2) 16%, transparent), color-mix(in srgb, var(--c1) 14%, transparent)); }
+:root[data-mode='light'] .icon-round { background: rgba(255, 255, 255, 0.92); }
+:root[data-mode='light'] .city-label, :root[data-mode='light'] .ambient-dock.folded { background: #fff; }
+
+/* ---------- Escenas ilustradas (ciudad, jefes): siguen oscuras en modo claro, con su texto claro ---------- */
+:root[data-mode='light'] :is(.city-scene, .arena-overlay, .arena .boss, .district-label, .castle-cap, .victory, .pixel-boss) {
+  --bg: #000000; --surface: #0b0b11; --surface-2: #16161f; --line: #24242f; --fg: #ffffff; --muted: #8e8ea6;
+  color: var(--fg); color-scheme: dark;
+}
