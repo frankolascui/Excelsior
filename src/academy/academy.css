@@ -1070,3 +1070,33 @@ html.wb-open .acad .reader { max-width: 860px; }
   html:not(.wb-open) .acad .md .md-sec-figs { position: sticky; top: 72px; }
 }
 .acad .md .md-sec-figs .diagram-svg svg { max-width: 100% !important; height: auto; }
+
+/* Material tipo Docs: tablas, imágenes, tareas, alineación, ventanitas de color e índice */
+.acad .doc-ink { font-weight: 800; border-bottom: 3px solid #dc2626; line-height: 1; padding: 0 2px; }
+.acad .doc-pop { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); }
+.acad .doc-swatch { width: 26px; height: 26px; border-radius: 50%; border: 2px solid var(--line-strong, var(--line)); cursor: pointer; padding: 0; }
+.acad .doc-swatch:hover { transform: scale(1.12); }
+.acad .doc-toc { flex-direction: column; align-items: stretch; gap: 2px; max-height: 240px; overflow: auto; }
+.acad .doc-toc-item { text-align: left; background: transparent; border: 0; color: var(--fg); padding: 5px 8px; border-radius: 8px; cursor: pointer; font: inherit; font-size: 14px; }
+.acad .doc-toc-item:hover { background: var(--surface-2); }
+.acad .doc-count { font-size: 12px; text-align: right; margin: 0; }
+.acad .doc-page .doc-body table { border-collapse: collapse; width: 100%; table-layout: fixed; margin: 0.8em 0; overflow: hidden; }
+.acad .doc-page .doc-body th, .acad .doc-page .doc-body td { border: 1px solid #cbd5e1; padding: 6px 9px; vertical-align: top; min-width: 60px; position: relative; }
+.acad .doc-page .doc-body th { background: #eef0f6; font-weight: 700; text-align: left; }
+.acad .doc-page .doc-body td > p, .acad .doc-page .doc-body th > p { margin: 0; }
+.acad .doc-page .doc-body .selectedCell::after { content: ''; position: absolute; inset: 0; background: rgba(124, 58, 237, 0.18); pointer-events: none; }
+.acad .doc-page .doc-body img { max-width: 100%; height: auto; border-radius: 8px; display: block; margin: 0.6em auto; }
+.acad .doc-page .doc-body img.ProseMirror-selectednode { outline: 3px solid var(--spine); }
+.acad .doc-page .doc-body ul[data-type='taskList'] { list-style: none; padding-left: 0.3em; }
+.acad .doc-page .doc-body ul[data-type='taskList'] li { display: flex; gap: 8px; align-items: flex-start; }
+.acad .doc-page .doc-body ul[data-type='taskList'] li > label { margin-top: 0.3em; user-select: none; }
+.acad .doc-page .doc-body ul[data-type='taskList'] li > div { flex: 1; }
+.acad .doc-page .doc-body ul[data-type='taskList'] li[data-checked='true'] > div { text-decoration: line-through; opacity: 0.6; }
+.acad .doc-page .doc-body hr { border: 0; border-top: 2px solid #cbd5e1; margin: 1.2em 0; }
+.acad .doc-page .doc-body .tableWrapper { overflow-x: auto; }
+@media (max-width: 640px) {
+  .acad .doc-tools { overflow-x: auto; flex-wrap: nowrap; }
+  .acad .doc-btn { flex: 0 0 auto; }
+  .acad .doc-page .doc-body th, .acad .doc-page .doc-body td { min-width: 80px; }
+  .acad .doc-page .doc-body table { table-layout: auto; }
+}

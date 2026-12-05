@@ -324,3 +324,8 @@
 :root[data-mode='light'] .acad .md .img-missing { color: #9a3412; }
 :root[data-mode='light'] .acad .steps li::before { color: var(--fg); }
 :root[data-mode='light'] .acad .md :is(em, h4) { color: color-mix(in srgb, var(--c2) 72%, #000); }
+
+/* Material: tablas, líneas y tareas en el modo oscuro */
+:root[data-mode='dark'] .acad .doc-page .doc-body hr { border-top-color: var(--line); }
+:root[data-mode='dark'] .acad .doc-page .doc-body ul[data-type='taskList'] li[data-checked='true'] > div { opacity: 0.55; }
+:root[data-mode='dark'] .acad .doc-page .doc-body mark[style] { color: #111 !important; }
