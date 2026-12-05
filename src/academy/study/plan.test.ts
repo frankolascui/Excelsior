@@ -100,13 +100,15 @@ describe('plan de examen', () => {
 
   it('repaso final: adelanta lo que olvidarías antes del examen', () => {
     const base = { topic_id: 't1', front: '', back: '', elapsed_days: 0, learning_steps: 0, reps: 3, lapses: 0, state: 2 as const, created_at: '' };
-    const flojo: CardRow = { ...base, id: 'flojo', stability: 1, difficulty: 6, scheduled_days: 2, due: '2026-11-12T10:00:00Z', last_review: '2026-11-10T09:00:00Z' };
+    const flojo: CardRow = { ...base, id: 'flojo', stability: 1, difficulty: 6, scheduled_days: 2, due: '2026-11-12T10:00:00Z', last_review: '2026-11-08T09:00:00Z' };
     const fuerte: CardRow = { ...base, id: 'fuerte', stability: 60, difficulty: 3, scheduled_days: 60, due: '2027-01-09T10:00:00Z', last_review: '2026-11-10T09:00:00Z' };
     // Nivel mínimo (80 %): una tarjeta que el día del examen recordarías al ~88 % se adelanta igualmente.
-    const justa: CardRow = { ...base, id: 'justa', stability: 2.4, difficulty: 5, scheduled_days: 9, due: '2026-11-19T10:00:00Z', last_review: '2026-11-10T09:00:00Z' };
+    const justa: CardRow = { ...base, id: 'justa', stability: 2.4, difficulty: 5, scheduled_days: 9, due: '2026-11-19T10:00:00Z', last_review: '2026-11-08T09:00:00Z' };
     const out = finalReview([fuerte, justa, flojo], '2026-11-13', today, 'minimo');
     expect(out.map((c) => c.id)).toEqual(['flojo', 'justa']);
     // A 2 días del examen solo sale hoy la mitad, la que más olvidarías.
     expect(finalReview([fuerte, justa, flojo], '2026-11-13', today, 'minimo', 2).map((c) => c.id)).toEqual(['flojo']);
+    // Una tarjeta que ya repasaste hoy no vuelve hoy.
+    expect(finalReview([{ ...flojo, last_review: '2026-11-10T09:00:00Z' }], '2026-11-13', today, 'minimo')).toEqual([]);
   });
 });
