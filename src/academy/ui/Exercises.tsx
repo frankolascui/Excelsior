@@ -203,7 +203,7 @@ function ExerciseRun({ sheet, onBack, onChange, onError, error }: {
         )}
         {error && <p className="error">{error}</p>}
       </div>
-      {board && <WriteBoard storageKey={`excelsior:pizarra:${sheet.id}`} title={sheet.title} onClose={() => setBoard(false)} />}
+      {board && <WriteBoard key={sheet.id} storageKey={`excelsior:pizarra:${sheet.id}`} title={sheet.title} onClose={() => setBoard(false)} />}
     </div>
   );
 }
