@@ -264,3 +264,49 @@
 :root[data-mode='light'] .link:not(.danger-text) { color: color-mix(in srgb, var(--c2) 78%, #000); }
 :root[data-mode='light'] .eyebrow { color: color-mix(in srgb, var(--c2) 70%, #000); }
 :root[data-mode='light'] :is(.attr-level, .hero-title, .levelbar-title, .rate-result .mono, .rate-foot .mono, .focus-stats .mid .mono, .streak) { color: color-mix(in srgb, var(--c2) 78%, #000); }
+
+/* ---------- Escenas de día más épicas (hora dorada): cielo profundo, sol con halo y rayos, montañas con capas ---------- */
+:root[data-mode='light'] .sk-1 { stop-color: #2a64cf !important; }
+:root[data-mode='light'] .sk-2 { stop-color: #86bdf2 !important; }
+:root[data-mode='light'] .sk-3 { stop-color: #ffd6a0 !important; }
+:root[data-mode='light'] .ps-1 { stop-color: #2a64cf !important; }
+:root[data-mode='light'] .ps-2 { stop-color: #ffd9a6 !important; }
+:root[data-mode='light'] .pf-1 { stop-color: #6a74c2 !important; }
+:root[data-mode='light'] .pf-2 { stop-color: #a58fc8 !important; }
+:root[data-mode='light'] .pn-1 { stop-color: #4f9a5e !important; }
+:root[data-mode='light'] .pn-2 { stop-color: #24593a !important; }
+:root[data-mode='light'] .pm-moon-halo { display: inline; fill: #ffe9a8; opacity: 0.55; }
+:root[data-mode='light'] .pm-moon { r: 26px; fill: #fff1b0; filter: drop-shadow(0 0 18px #ffd34d) drop-shadow(0 0 40px rgba(255, 200, 80, 0.8)); }
+:root[data-mode='light'] .pm-rays path { fill: #fff3c4; opacity: 0.3; }
+:root[data-mode='light'] .pm-summit { opacity: 0.9; }
+:root[data-mode='light'] .moon { r: 24px; fill: #fff1b0; filter: drop-shadow(0 0 16px #ffd34d) drop-shadow(0 0 36px rgba(255, 200, 80, 0.8)); }
+:root[data-mode='light'] .mountains { fill: color-mix(in srgb, var(--c3) 30%, #6f7dbd); }
+:root[data-mode='light'] .hills { fill: color-mix(in srgb, var(--c3) 8%, #4f9a5e); }
+:root[data-mode='light'] .pines { fill: #2c6a40; }
+:root[data-mode='light'] .earth { fill: #6b5a3a; }
+:root[data-mode='light'] .city-road { fill: #b89a6a; }
+:root[data-mode='light'] .fl-1 { stop-color: #86d36e !important; }
+:root[data-mode='light'] .fl-2 { stop-color: #3f9a55 !important; }
+:root[data-mode='light'] .gr-1 { stop-color: #a8e48a !important; }
+:root[data-mode='light'] .gr-2 { stop-color: #6fc26c !important; }
+:root[data-mode='light'] .vig-end { stop-color: #14532d !important; stop-opacity: 0.32 !important; }
+:root[data-mode='light'] .rb-1 { stop-color: #a8e48a !important; }
+:root[data-mode='light'] .rb-2 { stop-color: #5fae5d !important; }
+:root[data-mode='light'] .rv-end { stop-color: #14532d !important; stop-opacity: 0.28 !important; }
+:root[data-mode='light'] .realm-sea { fill: #4fa8e8; }
+:root[data-mode='light'] .realm-shallows { stroke: #8fd0f5; opacity: 0.75; }
+:root[data-mode='light'] .realm-land { stroke: #f3e2a8; stroke-width: 2; stroke-opacity: 1; }
+:root[data-mode='light'] .realm-farm { fill: #d6b96a; }
+:root[data-mode='light'] .mountain path { fill: color-mix(in srgb, var(--c3) 22%, #7e86bd); }
+/* Marco de las escenas: relieve y resplandor del tema */
+:root[data-mode='light'] :is(.path-scroll, .realm-map, .city-scene, .realm-iso) {
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--c2) 35%, #fff), 0 16px 40px color-mix(in srgb, var(--c3) 28%, transparent), 0 0 30px color-mix(in srgb, var(--c1) 14%, transparent);
+  border-radius: 14px;
+}
+:root[data-mode='light'] .pm-moon-halo { opacity: 0.22; }
+:root[data-mode='light'] .kingdom:not(.complete) {
+  background: linear-gradient(180deg, #fff, color-mix(in srgb, var(--c2) 5%, #fff)) padding-box,
+    linear-gradient(135deg, color-mix(in srgb, var(--c1) 55%, #fff), color-mix(in srgb, var(--c3) 50%, #fff)) border-box;
+  border: 1px solid transparent;
+  box-shadow: inset 0 1px 0 #fff, 0 12px 30px color-mix(in srgb, var(--c3) 13%, transparent);
+}
