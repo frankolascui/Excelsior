@@ -78,13 +78,13 @@ export function HeroPath({ state, now }: { state: GameState; now: number }) {
         <svg className="path-map" viewBox={`0 0 ${W} ${H}`} role="group" aria-label="Camino del héroe: 10 avatares hasta la cima">
           <defs>
             <linearGradient id="pm-sky" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor="color-mix(in srgb, var(--c3) 22%, #07070c)" /><stop offset="100%" stopColor="#07070c" />
+              <stop className="ps-1" offset="0%" stopColor="color-mix(in srgb, var(--c3) 22%, #07070c)" /><stop className="ps-2" offset="100%" stopColor="#07070c" />
             </linearGradient>
             <linearGradient id="pm-far" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor="color-mix(in srgb, var(--c3) 30%, #14141f)" /><stop offset="100%" stopColor="#0d0d16" />
+              <stop className="pf-1" offset="0%" stopColor="color-mix(in srgb, var(--c3) 30%, #14141f)" /><stop className="pf-2" offset="100%" stopColor="#0d0d16" />
             </linearGradient>
             <linearGradient id="pm-near" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor="color-mix(in srgb, var(--c2) 18%, #191924)" /><stop offset="100%" stopColor="#0a0a10" />
+              <stop className="pn-1" offset="0%" stopColor="color-mix(in srgb, var(--c2) 18%, #191924)" /><stop className="pn-2" offset="100%" stopColor="#0a0a10" />
             </linearGradient>
             <linearGradient id="pm-walk" x1="0" y1="1" x2="1" y2="0">
               <stop offset="0%" stopColor="var(--c3)" /><stop offset="50%" stopColor="var(--c1)" /><stop offset="100%" stopColor="var(--c2)" />
@@ -104,7 +104,7 @@ export function HeroPath({ state, now }: { state: GameState; now: number }) {
           {Array.from({ length: 70 }, (_, i) => (
             <circle key={i} className={i % 9 === 0 ? 'pm-star big' : 'pm-star'} cx={(i * 263 + (i % 3) * 41) % W} cy={(i * 97) % 230} r={i % 9 === 0 ? 2 : i % 5 ? 0.9 : 1.5} style={{ animationDelay: `${(i % 11) * 0.37}s`, animationDuration: `${2.4 + (i % 5) * 0.7}s` }} />
           ))}
-          <circle cx={120} cy={74} r={70} fill="url(#pm-moon-halo)" />
+          <circle cx={120} cy={74} r={70} fill="url(#pm-moon-halo)" className="pm-moon-halo" />
           <circle cx={120} cy={74} r={20} className="pm-moon" mask="url(#pm-moon-cut)" />
           <ShootingStars gid="pm-shoot" W={W} H={H} n={3} len={90} />
           <g className="pm-rays" aria-hidden="true">

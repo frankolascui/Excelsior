@@ -88,7 +88,7 @@
 :root[data-mode='light'] .city-label, :root[data-mode='light'] .ambient-dock.folded { background: #fff; }
 
 /* ---------- Escenas ilustradas (jefes y etiquetas de la ciudad): siguen oscuras en modo claro, con su texto claro ---------- */
-:root[data-mode='light'] :is(.arena-overlay, .arena .boss, .district-label, .castle-cap, .victory, .pixel-boss, .path-map, .city-scene .city-view, .boss-template) {
+:root[data-mode='light'] :is(.arena-overlay, .district-label, .castle-cap, .victory, .city-scene .city-view) {
   --bg: #000000; --surface: #0b0b11; --surface-2: #16161f; --line: #24242f; --fg: #ffffff; --muted: #8e8ea6;
   color: var(--fg); color-scheme: dark;
 }
@@ -146,3 +146,62 @@
 :root[data-mode='light'] .city-stage-ico { color: #fff; }
 :root[data-mode='light'] .realm-iso-empty { color: #fff; text-shadow: 0 1px 4px rgba(0, 0, 0, 0.7); }
 :root[data-mode='light'] .realm-map .river { stroke: #6ab4e8 !important; }
+
+/* Camino del héroe de día */
+:root[data-mode='light'] .ps-1 { stop-color: #5aaef0 !important; }
+:root[data-mode='light'] .ps-2 { stop-color: #cfe8fa !important; }
+:root[data-mode='light'] .pf-1 { stop-color: #9fb3d6 !important; }
+:root[data-mode='light'] .pf-2 { stop-color: #7f97c0 !important; }
+:root[data-mode='light'] .pn-1 { stop-color: #6fae6a !important; }
+:root[data-mode='light'] .pn-2 { stop-color: #3f7a47 !important; }
+:root[data-mode='light'] .pm-star, :root[data-mode='light'] .pm-moon-halo { display: none; }
+:root[data-mode='light'] .pm-moon { fill: #ffd34d; filter: drop-shadow(0 0 10px #ffe08a); mask: none; }
+:root[data-mode='light'] .pm-rays path { fill: #fff; opacity: 0.18; }
+:root[data-mode='light'] .pm-trail { stroke: rgba(255, 255, 255, 0.8); }
+:root[data-mode='light'] .path-node .node-name { fill: #17141f; stroke: #fff; }
+:root[data-mode='light'] .path-node.current .node-name, :root[data-mode='light'] .path-node.sel .node-name { fill: #17141f; }
+:root[data-mode='light'] .path-node.past .node-name { fill: #17141f; }
+:root[data-mode='light'] .path-map .fx-bird { stroke: #334; }
+
+/* Arena de día: cartas y combate sobre fondo claro */
+:root[data-mode='light'] .arena .boss-template { background: #fff; }
+:root[data-mode='light'] .arena .boss-template.locked { background: #f1ecf8; border-color: #d9d1ea; }
+:root[data-mode='light'] .arena .boss-template.locked h5 { color: #6b6585; }
+:root[data-mode='light'] .arena .boss {
+  background: radial-gradient(90% 140% at 0% 50%, color-mix(in srgb, var(--tier) 14%, transparent), transparent 60%), linear-gradient(180deg, #fff, #f4effb);
+  box-shadow: var(--shadow);
+}
+:root[data-mode='light'] .arena .boss.boss-fight {
+  background: radial-gradient(70% 60% at 50% 66%, color-mix(in srgb, var(--tier) 16%, transparent), transparent 72%), linear-gradient(180deg, #fff, #f1ecf9);
+}
+:root[data-mode='light'] .arena .boss.boss-fight.phase-furioso {
+  background: radial-gradient(70% 60% at 50% 66%, rgba(225, 29, 72, 0.16), transparent 72%), linear-gradient(180deg, #fff1f3, #fbe4e8);
+}
+:root[data-mode='light'] .arena .afford-bar, :root[data-mode='light'] .arena .combat-log { background: #efeaf8; }
+:root[data-mode='light'] .arena .reward-form { background: #faf8fd; }
+:root[data-mode='light'] .fight-stage .boss-art { filter: drop-shadow(0 10px 14px rgba(40, 20, 80, 0.3)); }
+:root[data-mode='light'] .pixel-boss .pb-silhouette {
+  background: linear-gradient(180deg, color-mix(in srgb, var(--c3) 30%, #9a96ad) 0%, color-mix(in srgb, var(--c3) 22%, #7f7a95) 45%, #5e5a73 100%);
+}
+:root[data-mode='light'] .boss-shadow { background: rgba(40, 20, 80, 0.25); }
+/* Medallones del mapa de reinos */
+:root[data-mode='light'] .node-bg { fill: #fff; stroke: color-mix(in srgb, var(--c3) 45%, #fff); }
+:root[data-mode='light'] .capital .node-bg { fill: color-mix(in srgb, var(--c2) 12%, #fff); }
+/* Nombres épicos de los bosses sobre fondo claro (en la intro oscura siguen dorados) */
+:root[data-mode='light'] .arena :is(.boss-template, .boss) .en-title {
+  background: linear-gradient(180deg, #7a4a10 10%, #b8741c 55%, #8a5514 95%); -webkit-background-clip: text; background-clip: text; color: transparent; filter: none;
+}
+:root[data-mode='light'] .arena :is(.boss-template, .boss) .en-rest { color: #4a4258; }
+:root[data-mode='light'] .arena :is(.boss-template, .boss) .en-epithet { color: color-mix(in srgb, var(--tier, #b8741c) 60%, #3a2a10); }
+:root[data-mode='light'] .arena .boss-template:not(.locked) .tpl-stats, :root[data-mode='light'] .arena .boss-template .tpl-lore { color: var(--muted); }
+:root[data-mode='light'] .arena .boss-template.locked .en-title { color: #8a85a3; background: none; }
+:root[data-mode='light'] .arena .boss-template.locked .en-rest, :root[data-mode='light'] .arena .boss-template.locked .en-epithet { color: #7a7592; }
+/* Montañas y pinos del mapa */
+:root[data-mode='light'] .mountain path { fill: color-mix(in srgb, var(--c3) 12%, #9aa5c0); }
+:root[data-mode='light'] .mountain .m-dark { fill: rgba(30, 40, 80, 0.22); }
+:root[data-mode='light'] .mountain .m-shadow { fill: rgba(30, 40, 80, 0.2); }
+:root[data-mode='light'] .mountain .snow { fill: #fff; opacity: 0.9; }
+:root[data-mode='light'] .tree circle { fill: #3f7a47; }
+:root[data-mode='light'] .tree line { stroke: #3f7a47; }
+:root[data-mode='light'] .pine-l { fill: #4e8f52; }
+:root[data-mode='light'] .pine-d { fill: #2f6a3a; }
