@@ -63,3 +63,23 @@ export function sameAnswer(answer: string, label: string): boolean {
   if (a === b) return true;
   return distance(a, b) <= (b.length > 9 ? 2 : b.length > 4 ? 1 : 0);
 }
+
+/** Tarjeta de una chincheta: la pregunta enseña la imagen con ESA chincheta marcada y la respuesta es el nombre. */
+export const PIN_LANG = 'laminapin';
+export function pinSpec(pageId: string, image: string, pin: Pick<Pin, 'x' | 'y'>): string {
+  return `pagina: ${pageId}\nimagen: ${image}\npin: ${pin.x}, ${pin.y}`;
+}
+export function pinCard(pageId: string, image: string, pin: Pin): { front: string; back: string } {
+  return {
+    front: `¿Qué es la estructura señalada?\n\n\`\`\`${PIN_LANG}\n${pinSpec(pageId, image, pin)}\n\`\`\``,
+    back: `**${pin.label}**${pin.note ? `\n\n${pin.note}` : ''}`,
+  };
+}
+export function parsePinCard(code: string): { pageId: string; image: string; x: number; y: number } | null {
+  const get = (k: string) => code.match(new RegExp(`^${k}:\\s*(.+)$`, 'm'))?.[1].trim();
+  const pageId = get('pagina');
+  const image = get('imagen');
+  const [x, y] = (get('pin') ?? '').split(/[,\s]+/).filter(Boolean).map(Number);
+  if (!pageId || !/^[0-9a-f-]{8,40}$/i.test(pageId) || !image || ![x, y].every((v) => Number.isFinite(v) && v >= 0 && v <= 100)) return null;
+  return { pageId, image, x, y };
+}

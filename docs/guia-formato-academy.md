@@ -220,3 +220,4 @@ titulo: El corazón
 - `imagen:` es el nombre de la imagen subida con la hoja (igual que `![](corazon.png)`).
 - Cada chincheta: `número | x, y | nombre | nota opcional`. x e y son % de la imagen (0–100; y cuenta desde arriba).
 - Máximo 60 chinchetas. Modo Practicar: te pregunta una a una; perdona tildes, mayúsculas y una errata.
+- **Tarjetas de imagen:** el botón «Crear tarjetas» de la lámina crea una tarjeta por chincheta en el tema de la hoja. La pregunta enseña la imagen con esa chincheta marcada (?) y la respuesta es su nombre. No duplica si lo pulsas otra vez.

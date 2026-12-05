@@ -18,7 +18,7 @@ import { Mermaid } from './Mermaid';
 import { StudyImage, SvgFigure } from './Figures';
 import { GeometryFigure } from './Geometry';
 import { SketchFigure } from './Sketch';
-import { LaminaFigure } from './Lamina';
+import { LaminaFigure, PinQuestion } from './Lamina';
 
 const CALLOUT_ICON: Record<CalloutKind, IconName> = {
   imagina: 'bulb', examen: 'star', modelo: 'pen', ojo: 'alert', correccion: 'edit', curriculo: 'book',
@@ -67,6 +67,7 @@ const COMPONENTS: Components = {
     if (lang === 'svg') return <SvgFigure code={code} />;
     if (lang === 'geometria' || lang === 'geometría') return <GeometryFigure code={code} />;
     if (lang === 'lamina' || lang === 'lámina') return <LaminaFigure code={code} />;
+    if (lang === 'laminapin') return <PinQuestion code={code} />;
     if (lang === 'pizarra') return <SketchFigure code={code} />;
     if (lang === null || lang === 'esquema') return <pre className="esquema" {...props}>{children}</pre>;
     return <pre {...props}>{children}</pre>;

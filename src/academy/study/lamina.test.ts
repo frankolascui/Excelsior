@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { parseLamina, sameAnswer } from './lamina';
+import { parseLamina, parsePinCard, pinCard, sameAnswer } from './lamina';
 
 describe('parseLamina', () => {
   it('lee imagen, título y chinchetas', () => {
@@ -24,5 +24,18 @@ describe('sameAnswer', () => {
     expect(sameAnswer('ventriculo izquierdp', 'Ventrículo izquierdo')).toBe(true);
     expect(sameAnswer('vena', 'Aorta')).toBe(false);
     expect(sameAnswer('', 'Aorta')).toBe(false);
+  });
+});
+
+describe('tarjetas de chincheta', () => {
+  it('la tarjeta se puede leer de vuelta', () => {
+    const c = pinCard('11111111-2222-3333-4444-555555555555', 'corazon.png', { n: 1, x: 32, y: 41, label: 'Aorta', note: 'nota' });
+    expect(c.back).toContain('Aorta');
+    const code = c.front.split('```laminapin\n')[1].split('\n```')[0];
+    expect(parsePinCard(code)).toEqual({ pageId: '11111111-2222-3333-4444-555555555555', image: 'corazon.png', x: 32, y: 41 });
+  });
+  it('rechaza datos raros', () => {
+    expect(parsePinCard('pagina: <script>\nimagen: a.png\npin: 1, 2')).toBeNull();
+    expect(parsePinCard('pagina: 11111111-2222\nimagen: a.png\npin: 500, 2')).toBeNull();
   });
 });
