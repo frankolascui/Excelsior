@@ -45,6 +45,34 @@ export function pacedNewPerDay(newLeft: number, daysLeft: number): number {
   return Math.min(MAX_NEW_PER_DAY, Math.ceil(newLeft / daysLeft));
 }
 
+/** A partir de D-2 no se empieza nada nuevo (la víspera solo se repasa). */
+export const LAST_NEW_DAY = 2;
+
+/**
+ * Tarjetas nuevas que toca empezar HOY en un examen: el límite de tu nivel (por `newFactor`) o, si no da tiempo,
+ * las que hagan falta para verlas todas antes de D-2. El plan y la cola de repaso usan esta misma cuenta.
+ */
+export function newQuota(o: { levelPerDay: number; newFactor?: number; newLeft: number; daysLeft: number }): number {
+  if (o.daysLeft <= LAST_NEW_DAY) return 0;
+  return Math.max(Math.ceil(o.levelPerDay * (o.newFactor ?? 1)), pacedNewPerDay(o.newLeft, o.daysLeft - LAST_NEW_DAY));
+}
+
+/** Simulacros que cuentan para un examen: de su asignatura y sus temas, y creados después del examen anterior (o, si no hay, en los 35 días previos). */
+export function simsForExam<T extends { subject_id: string; topic_ids: string[]; created_at: string }>(
+  sims: readonly T[], exam: Pick<ExamDate, 'id' | 'subject_id' | 'date' | 'topic_ids'>, exams: readonly Pick<ExamDate, 'id' | 'subject_id' | 'date'>[],
+): T[] {
+  const overlaps = (a: string[], b: string[]) => !a.length || !b.length || a.some((t) => b.includes(t));
+  const prev = exams.filter((e) => e.subject_id === exam.subject_id && e.id !== exam.id && e.date < exam.date).map((e) => e.date).sort().pop();
+  let lower: string;
+  if (prev) lower = `${prev}T23:59:59`;
+  else {
+    const [y, m, d] = exam.date.split('-').map(Number);
+    const at = new Date(y, m - 1, d - HORIZON_DAYS);
+    lower = `${at.getFullYear()}-${String(at.getMonth() + 1).padStart(2, '0')}-${String(at.getDate()).padStart(2, '0')}`;
+  }
+  return sims.filter((x) => x.subject_id === exam.subject_id && overlaps(exam.topic_ids, x.topic_ids) && x.created_at > lower);
+}
+
 /** El día del examen quieres recordar al menos un 90 %, aunque tu nivel sea «Mínimo» (80 %). */
 export const EXAM_DAY_TARGET = 0.9;
 
@@ -54,7 +82,7 @@ export const EXAM_DAY_TARGET = 0.9;
  * Se adelantan, las de menor probabilidad primero. FSRS no se toca: solo se adelanta la fecha de repaso.
  * Con `daysLeft` se reparte: hoy toca la parte que corresponde a los días que quedan (la víspera, todas).
  */
-export function finalReview(cards: readonly CardRow[], examDate: string, now: Date, level: Level, daysLeft = 0): CardRow[] {
+export function finalReview(cards: readonly CardRow[], examDate: string, now: Date, level: Level, daysLeft = 0, includeToday = false): CardRow[] {
   const [y, m, d] = examDate.split('-').map(Number);
   const at = new Date(y, m - 1, d, 9); // a las 9 de la mañana del día del examen
   const target = Math.max(LEVELS[level].retention, EXAM_DAY_TARGET);
@@ -62,12 +90,30 @@ export function finalReview(cards: readonly CardRow[], examDate: string, now: Da
   const today0 = new Date(now.getFullYear(), now.getMonth(), now.getDate());
   return cards
     // Lo que ya repasaste hoy no vuelve hoy: si no, puntuabas «2 días» y la tarjeta salía otra vez al reabrir el repaso.
-    .filter((c) => c.state !== 0 && new Date(c.due) > now && !(c.last_review && new Date(c.last_review) >= today0))
+    .filter((c) => c.state !== 0 && new Date(c.due) > now && (includeToday || !(c.last_review && new Date(c.last_review) >= today0)))
     .map((c) => ({ c, r: s.get_retrievability(toCard(c), at, false) }))
     .filter((x) => x.r < target)
     .sort((a, b) => a.r - b.r)
     .filter((_, i, all) => i < Math.ceil(all.length / Math.max(1, daysLeft)))
     .map((x) => x.c);
+}
+
+export interface KeyValue { get(key: string): string | null; set(key: string, value: string): void }
+
+/**
+ * El repaso final de HOY, con la cuota fija: la lista del día se calcula una sola vez (al abrir el repaso por primera vez)
+ * y se guarda por examen y día. Después solo se quitan las ya repasadas: abrir el repaso otra vez no trae tandas nuevas.
+ */
+export function finalToday(cards: readonly CardRow[], exam: Pick<ExamDate, 'id' | 'date'>, now: Date, level: Level, daysLeft: number, store: KeyValue): CardRow[] {
+  const key = `excelsior:final:${exam.id}:${now.getFullYear()}-${now.getMonth() + 1}-${now.getDate()}`;
+  let ids: Set<string> | null = null;
+  try { const raw = store.get(key); if (raw) ids = new Set(JSON.parse(raw) as string[]); } catch { ids = null; }
+  if (!ids) {
+    ids = new Set(finalReview(cards, exam.date, now, level, daysLeft, true).map((c) => c.id));
+    try { store.set(key, JSON.stringify([...ids])); } catch { /* sin almacenamiento: se recalcula */ }
+  }
+  const today0 = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  return cards.filter((c) => ids!.has(c.id) && c.state !== 0 && new Date(c.due) > now && !(c.last_review && new Date(c.last_review) >= today0));
 }
 
 // ---------- Plan día a día (método de los 3 simulacros) ----------
@@ -121,6 +167,8 @@ export interface PlanInput {
   /** Adaptación a ti (study/progress.ts): multiplica las nuevas al día y pone primero los temas flojos. */
   newFactor?: number;
   weak?: ReadonlySet<string>;
+  /** Nuevas que ya empezaste hoy en los temas del examen: se descuentan de la cuota de hoy. */
+  newDoneToday?: number;
   /** Dominio (0–100) de cada tema, o null si no hay datos. Con él, el plan reparte las actividades por nivel. */
   scores?: ReadonlyMap<string, number | null>;
 }
@@ -219,10 +267,10 @@ export function buildPlan(p: PlanInput): Plan {
   const { daysLeft, today, topics, secPerCard } = p;
   const when = simDays(daysLeft);
   const nSims = when.length;
-  const lastNewDay = 2; // a partir de D-2, nada nuevo
-  const newDays = Math.max(0, daysLeft - lastNewDay);
+  const lastNewDay = LAST_NEW_DAY; // a partir de D-2, nada nuevo
   const newLeft = [...p.newByTopic.values()].reduce((a, b) => a + b, 0);
-  const per = Math.max(Math.ceil(p.levelPerDay * (p.newFactor ?? 1)), pacedNewPerDay(newLeft, newDays));
+  const per = newQuota({ levelPerDay: p.levelPerDay, newFactor: p.newFactor, newLeft, daysLeft });
+  const doneToday = Math.max(0, p.newDoneToday ?? 0);
   const weak = p.weak ?? new Set<string>();
   const byWeak = <T extends { id: string }>(l: readonly T[]) => [...l].sort((a, b) => Number(weak.has(b.id)) - Number(weak.has(a.id)));
   const left = new Map(topics.map((t) => [t.id, p.newByTopic.get(t.id) ?? 0]));
@@ -272,7 +320,8 @@ export function buildPlan(p: PlanInput): Plan {
     if (f) items.push({ kind: 'fallos', text: `Rehaz los fallos del Simulacro ${f}`, sim: f, minutes: FALLOS_MIN });
     // Nuevas, por temas en orden, hasta D-3.
     if (rest > lastNewDay) {
-      let room = per;
+      let room = i === 0 ? Math.max(0, per - doneToday) : per;
+      if (i === 0 && doneToday > 0 && room === 0) items.push({ kind: 'nuevas', text: `Nuevas de hoy: ${doneToday} hechas`, done: true, minutes: 0 });
       for (const t of byWeak(topics)) {
         const n = Math.min(room, left.get(t.id) ?? 0);
         if (n <= 0) continue;
@@ -296,7 +345,7 @@ export function buildPlan(p: PlanInput): Plan {
     const cards = Math.max(0, Math.round(p.dueByDay[i] ?? 0));
     if (cards > 0) {
       const mins = Math.max(1, Math.round((cards * secPerCard) / 60));
-      items.push({ kind: 'repaso', text: `~${cards} ${cards === 1 ? 'tarjeta' : 'tarjetas'} de repaso · ${mins} min`, minutes: mins });
+      items.push({ kind: 'repaso', text: `${i === 0 ? 'hasta ' : '~'}${cards} ${cards === 1 ? 'tarjeta' : 'tarjetas'} de repaso · ${mins} min`, minutes: mins });
     } else if (i === 0) {
       items.push({ kind: 'repaso', text: 'Repasos de hoy', done: true, minutes: 0 });
     }

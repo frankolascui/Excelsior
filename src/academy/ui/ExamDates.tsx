@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
-import { countNew, createExamDate, deleteExamDate, listExamDates, listExams, listExercises, listReviewsSince, loadStarted, updateExamDate, type ExamSummary } from '../study/api';
+import { countNew, newTopicsToday, createExamDate, deleteExamDate, listExamDates, listExams, listExercises, listReviewsSince, loadStarted, updateExamDate, type ExamSummary } from '../study/api';
 import { adapt, topicProgress, trend, verdict, type Adaptation, type Trend, type TopicProgress, type Verdict } from '../study/progress';
-import { buildPlan, LEVEL_LABEL, examTopics, FINAL_DAYS, finalReview, upcoming, type PlanDay, type PlanItem, type PlanItemKind } from '../study/plan';
+import { buildPlan, LEVEL_LABEL, simsForExam, examTopics, FINAL_DAYS, finalReview, upcoming, type PlanDay, type PlanItem, type PlanItemKind } from '../study/plan';
 import { forecast, secondsPerCard } from '../study/stats';
 import { routeToHash } from '../study/logic';
 import { BlockAdd } from '../../block-add';
@@ -42,7 +42,7 @@ export function ExamDatesPanel({ subjectId, topics, level = 'equilibrado' }: { s
         <p className="empty-state">Sin exámenes a la vista. Añade la fecha y los temas que entran: la web repartirá las tarjetas nuevas hasta ese día y te dará un plan. También saldrá en tu calendario.</p>
       )}
       {next.map((e, i) => (
-        <ExamCard key={e.id} exam={e} topics={topics} level={level} perDay={LEVELS[level]?.newPerDay ?? 20} daysLeft={e.daysLeft} open={i === 0} topicIds={examTopics(e, () => topics.map((t) => t.id))}
+        <ExamCard key={e.id} exam={e} allExams={exams ?? []} topics={topics} level={level} perDay={LEVELS[level]?.newPerDay ?? 20} daysLeft={e.daysLeft} open={i === 0} topicIds={examTopics(e, () => topics.map((t) => t.id))}
           topicLabel={e.topic_ids.length ? `temas ${e.topic_ids.map((t) => num.get(t)).filter(Boolean).join(', ')}` : 'todos los temas'}
           onEdit={() => { setEditing(e); sfx.open(); }}
           onDelete={async () => {
@@ -65,13 +65,14 @@ const KIND_ICON: Record<PlanItemKind, IconName> = {
 };
 
 /** Lo que el plan necesita de tus datos: nuevas por tema, tarjetas que tocan cada día, tu ritmo y los simulacros. */
-async function loadPlanData(exam: ExamDate, topicIds: string[], level: Level) {
-  const [newByTopic, started, reviews, sims, sheets] = await Promise.all([
+async function loadPlanData(exam: ExamDate, topicIds: string[], level: Level, allExams: ExamDate[]) {
+  const [newByTopic, started, reviews, sims, sheets, startedToday] = await Promise.all([
     countNew(topicIds),
     loadStarted(topicIds),
     listReviewsSince(30).catch(() => []),
     listExams(exam.subject_id).catch(() => [] as ExamSummary[]),
     Promise.all(topicIds.map((id) => listExercises(id).then((l) => [id, l] as const).catch(() => [id, []] as const))),
+    newTopicsToday().catch(() => [] as string[]),
   ]);
   // Ejercicios por tema: las marcas de ahora; si no hay, la última vuelta cerrada.
   const exercises = new Map<string, { ok: number; fail: number }>();
@@ -84,19 +85,21 @@ async function loadPlanData(exam: ExamDate, topicIds: string[], level: Level) {
     }
     exercises.set(id, { ok, fail });
   }
-  const mine = sims.filter((x) => !exam.topic_ids.length || !x.topic_ids.length || x.topic_ids.some((t) => exam.topic_ids.includes(t)))
-    .sort((a, b) => a.created_at.localeCompare(b.created_at));
-  return { newByTopic, started, reviews, exercises, secPerCard: secondsPerCard(reviews), level,
+  // Solo cuentan los simulacros de ESTE examen: creados después del examen anterior de la asignatura.
+  const mine = simsForExam(sims, exam, allExams).sort((a, b) => a.created_at.localeCompare(b.created_at));
+  const set = new Set(topicIds);
+  const newDoneToday = startedToday.filter((t) => set.has(t)).length;
+  return { newByTopic, started, reviews, exercises, newDoneToday, secPerCard: secondsPerCard(reviews), level,
     simTopics: new Map(mine.map((x) => [x.id, x.topic_ids] as const)),
     sims: mine.map((x) => ({ id: x.id, title: x.title, grade: x.grade, finishedAt: x.finished_at })) };
 }
 
-function ExamCard({ exam, topics, level, perDay, daysLeft, open, topicIds, topicLabel, onEdit, onDelete }: {
-  exam: ExamDate; topics: Topic[]; level: Level; perDay: number; daysLeft: number; open: boolean; topicIds: string[]; topicLabel: string; onEdit: () => void; onDelete: () => void;
+function ExamCard({ exam, allExams, topics, level, perDay, daysLeft, open, topicIds, topicLabel, onEdit, onDelete }: {
+  exam: ExamDate; allExams: ExamDate[]; topics: Topic[]; level: Level; perDay: number; daysLeft: number; open: boolean; topicIds: string[]; topicLabel: string; onEdit: () => void; onDelete: () => void;
 }) {
   const [data, setData] = useState<Awaited<ReturnType<typeof loadPlanData>> | null>(null);
   const [blockFor, setBlockFor] = useState<string | null>(null);
-  useEffect(() => { loadPlanData(exam, topicIds, level).then(setData).catch(() => setData(null)); }, [topicIds.join(','), exam.id, exam.date]);
+  useEffect(() => { loadPlanData(exam, topicIds, level, allExams).then(setData).catch(() => setData(null)); }, [topicIds.join(','), exam.id, exam.date]);
   const newLeft = data ? [...data.newByTopic.values()].reduce((a, b) => a + b, 0) : 0;
   const insight = data ? (() => {
     const now = new Date();
@@ -116,13 +119,13 @@ function ExamCard({ exam, topics, level, perDay, daysLeft, open, topicIds, topic
     const now = new Date();
     const fc = forecast(data.started, daysLeft + 1, now).map((d) => d.n);
     // repaso final: lo que olvidarías el día del examen, repartido en la última semana
-    const final = finalReview(data.started, exam.date, now, data.level).length;
+    const final = finalReview(data.started, exam.date, now, data.level, 0, true).length;
     const finalDays = Math.min(FINAL_DAYS, daysLeft);
     const dueByDay = fc.map((n, i) => n + (daysLeft - i <= FINAL_DAYS && daysLeft - i > 0 && finalDays > 0 ? Math.ceil(final / finalDays) : 0));
     const order = new Map(topics.map((t, i) => [t.id, i]));
     const planTopics = [...topicIds].sort((a, b) => (order.get(a) ?? 0) - (order.get(b) ?? 0))
       .map((id) => ({ id, title: `Tema ${(order.get(id) ?? 0) + 1}` }));
-    return buildPlan({ daysLeft, today: now, topics: planTopics, newByTopic: data.newByTopic, levelPerDay: perDay, dueByDay, secPerCard: data.secPerCard, sims: data.sims, newFactor: insight?.ad.newFactor, weak: insight?.ad.weak, scores: insight ? new Map(insight.prog.map((t) => [t.id, t.score])) : undefined });
+    return buildPlan({ daysLeft, today: now, topics: planTopics, newByTopic: data.newByTopic, levelPerDay: perDay, dueByDay, secPerCard: data.secPerCard, sims: data.sims, newDoneToday: data.newDoneToday, newFactor: insight?.ad.newFactor, weak: insight?.ad.weak, scores: insight ? new Map(insight.prog.map((t) => [t.id, t.score])) : undefined });
   })() : null;
   const shown = plan?.days.slice(0, 15);
   const go = (it: PlanItem) => {

@@ -3,7 +3,7 @@
 // Nombre y día mandan en Academy: si cambian en el calendario, se suben; hora y color son solo del calendario.
 import type { AcademyLink, CalendarEvent, GameState, Quest } from './types';
 import type { Exam, ExamDate, Subject } from './academy/study/types';
-import { HORIZON_DAYS, simDay, simDays, upcoming } from './academy/study/plan';
+import { HORIZON_DAYS, simDay, simDays, simsForExam, upcoming } from './academy/study/plan';
 
 export const ACADEMY_EVENT_PREFIX = 'acad-';
 export const academyEventId = (examId: string) => `${ACADEMY_EVENT_PREFIX}${examId}`;
@@ -118,11 +118,10 @@ export function syncPlannedSims(
 ): GameState {
   const names = new Map(subjects.map((x) => [x.id, x.name]));
   const ignored = new Set(s.academyIgnored ?? []);
-  const overlaps = (a: string[], b: string[]) => !a.length || !b.length || a.some((t) => b.includes(t));
   const wanted = new Map<string, Quest>();
   for (const exam of upcoming(exams, today)) {
     if (exam.daysLeft > HORIZON_DAYS) continue;
-    const made = sims.filter((x) => x.subject_id === exam.subject_id && overlaps(exam.topic_ids, x.topic_ids)).length;
+    const made = simsForExam(sims, exam, exams).length; // solo los de este examen, no los de uno anterior
     const subject = names.get(exam.subject_id) ?? 'Academy';
     simDays(exam.daysLeft).forEach((_, i) => {
       const n = i + 1;
@@ -165,7 +164,7 @@ export function simDeadline(sim: SimSummary, allSims: SimSummary[], exams: ExamD
   const overlaps = (a: string[], b: string[]) => !a.length || !b.length || a.some((t) => b.includes(t));
   const exam = upcoming(exams.filter((e) => e.subject_id === sim.subject_id && overlaps(e.topic_ids, sim.topic_ids)), today)[0];
   if (!exam) return undefined;
-  const mine = allSims.filter((x) => x.subject_id === sim.subject_id && overlaps(exam.topic_ids, x.topic_ids))
+  const mine = simsForExam(allSims, exam, exams)
     .sort((a, b) => a.created_at.localeCompare(b.created_at));
   const n = mine.findIndex((x) => x.id === sim.id) + 1;
   return (n >= 1 ? simDay(exam.date, n, today) : undefined) ?? exam.date;

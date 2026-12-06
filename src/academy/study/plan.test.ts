@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildPlan, finalReview, pacedNewPerDay, simDay, topicPriority, upcoming, type PlanDay, type PlanInput } from './plan';
+import { buildPlan, finalReview, finalToday, newQuota, simsForExam, pacedNewPerDay, simDay, topicPriority, upcoming, type PlanDay, type PlanInput } from './plan';
 import type { CardRow, ExamDate } from './types';
 
 const today = new Date(2026, 10, 10, 12); // 10 nov 2026
@@ -89,7 +89,7 @@ describe('plan de examen', () => {
 
   it('minutos = tarjetas × segundos por tarjeta', () => {
     const p = buildPlan(input(12, { dueByDay: Array(13).fill(30), secPerCard: 12 }));
-    expect(p.days[0].items.find((x) => x.kind === 'repaso')).toMatchObject({ text: '~30 tarjetas de repaso · 6 min', minutes: 6 });
+    expect(p.days[0].items.find((x) => x.kind === 'repaso')).toMatchObject({ text: 'hasta 30 tarjetas de repaso · 6 min', minutes: 6 });
   });
 
   it('el día que el plan da a cada simulacro', () => {
@@ -172,5 +172,54 @@ describe('plan por nivel de dominio', () => {
     const it = p.days.flatMap((d) => d.items).find((x) => x.topicId === 't1')!;
     expect(it.level).toBe('a-fondo');
     expect(it.why).toMatch(/A fondo \(30 %\)/);
+  });
+});
+
+describe('arreglos de la revisión del plan', () => {
+  const NOW = new Date(2026, 10, 10, 12);
+  const exam = { id: 'e1', date: '2026-11-13' };
+  const card = (id: string, over: Partial<CardRow> = {}): CardRow => ({ id, topic_id: 't1', front: '', back: '', elapsed_days: 0, learning_steps: 0, reps: 3, lapses: 0, state: 2, created_at: '', stability: 1, difficulty: 6, scheduled_days: 2, due: '2026-11-12T10:00:00Z', last_review: '2026-11-08T09:00:00Z', ...over });
+  const mem = () => { const m = new Map<string, string>(); return { get: (k: string) => m.get(k) ?? null, set: (k: string, v: string) => void m.set(k, v) }; };
+
+  it('repaso final: abrir el repaso varias veces el mismo día no trae más tarjetas que la cuota', () => {
+    const all = Array.from({ length: 12 }, (_, i) => card(`c${i}`));
+    const store = mem();
+    const first = finalToday(all, exam, NOW, 'minimo', 3, store);
+    expect(first.length).toBe(4); // 12 tarjetas entre 3 días
+    // las repasas (ya no valen para hoy) y abres otra vez dos veces
+    const after = all.map((c) => (first.some((f) => f.id === c.id) ? { ...c, last_review: NOW.toISOString() } : c));
+    expect(finalToday(after, exam, NOW, 'minimo', 3, store)).toEqual([]);
+    expect(finalToday(after, exam, NOW, 'minimo', 3, store)).toEqual([]);
+    // otro día, otra cuota
+    expect(finalToday(after, exam, new Date(2026, 10, 11, 12), 'minimo', 2, store).length).toBeGreaterThan(0);
+  });
+
+  it('nuevas: plan y cola usan la misma cuenta, y desde D-2 no se empieza nada', () => {
+    expect(newQuota({ levelPerDay: 20, newLeft: 30, daysLeft: 2 })).toBe(0);
+    expect(newQuota({ levelPerDay: 10, newLeft: 100, daysLeft: 12 })).toBe(10);
+    expect(newQuota({ levelPerDay: 10, newLeft: 100, daysLeft: 6 })).toBe(25); // 100 en 4 días
+    expect(newQuota({ levelPerDay: 20, newFactor: 0.75, newLeft: 5, daysLeft: 10 })).toBe(15);
+  });
+
+  it('el plan de hoy resta las nuevas ya empezadas y se marca hecho al llegar a la cuota', () => {
+    const topics = [{ id: 't1', title: 'Tema 1' }];
+    const mk = (done: number) => buildPlan({ daysLeft: 8, today: NOW, topics, newByTopic: new Map([['t1', 100]]), levelPerDay: 10, dueByDay: Array(9).fill(0), secPerCard: 10, sims: [], newDoneToday: done });
+    const today = (p: ReturnType<typeof mk>) => p.days[0].items.filter((x) => x.kind === 'nuevas');
+    expect(today(mk(0))[0].text).toMatch(/^17 nuevas/); // 100 en 6 días = 17
+    expect(today(mk(10))[0].text).toMatch(/^7 nuevas/);
+    expect(today(mk(17))).toEqual([expect.objectContaining({ done: true })]);
+  });
+
+  it('simulacros viejos no cuentan para el examen nuevo', () => {
+    const exams = [{ id: 'viejo', subject_id: 's1', date: '2026-10-01' }, { id: 'nuevo', subject_id: 's1', date: '2026-11-20' }];
+    const sims = [
+      { id: 'a', subject_id: 's1', topic_ids: [], created_at: '2026-09-20T10:00:00Z' },
+      { id: 'b', subject_id: 's1', topic_ids: [], created_at: '2026-11-05T10:00:00Z' },
+      { id: 'c', subject_id: 's2', topic_ids: [], created_at: '2026-11-05T10:00:00Z' },
+    ];
+    expect(simsForExam(sims, { ...exams[1], topic_ids: [] }, exams).map((x) => x.id)).toEqual(['b']);
+    // sin examen anterior: los 35 días previos
+    expect(simsForExam(sims, { ...exams[1], topic_ids: [] }, [exams[1]]).map((x) => x.id)).toEqual(['b']);
+    expect(simsForExam([{ ...sims[0], created_at: '2026-10-01T00:00:00Z' }], { ...exams[1], topic_ids: [] }, [exams[1]])).toEqual([]);
   });
 });

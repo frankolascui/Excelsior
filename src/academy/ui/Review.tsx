@@ -3,9 +3,9 @@ import { countNew, deleteCard, hasCardExtras, listAllTopics, listExamDates, list
 import { ensureParams } from '../study/params';
 import { allocateNew, BUDGET_OPTIONS, dailyBudget, estimateMinutes } from '../study/budget';
 import { secondsPerCard } from '../study/stats';
-import { examTopics, FINAL_DAYS, finalReview, HORIZON_DAYS, pacedNewPerDay, topicPriority, upcoming } from '../study/plan';
+import { examTopics, FINAL_DAYS, finalToday, HORIZON_DAYS, newQuota, topicPriority, upcoming, type KeyValue } from '../study/plan';
 import { routeToHash } from '../study/logic';
-import { answer, buildQueue, countsFor, becomesLeech, GRADES, LEECH_LAPSES, newRoom, previewIntervals, requeueIndex, sessionSummary } from '../study/srs';
+import { answer, buildQueue, countsFor, becomesLeech, GRADES, LEECH_LAPSES, LEVELS, newRoom, previewIntervals, requeueIndex, sessionSummary } from '../study/srs';
 import type { CardRow, ExamDate, Level, Subject, Topic } from '../study/types';
 import type { Grade } from 'ts-fsrs';
 import { sfx } from '../sfx';
@@ -26,6 +26,9 @@ const Markdown = lazy(() => import('./Markdown').then((m) => ({ default: m.Markd
  *    las que hagan falta para verlas todas la víspera (pacedNewPerDay);
  * 4. todo ordenado por cercanía del examen e intercalado por temas.
  */
+/** Dónde se guarda la cuota del repaso final de cada día (solo ids). */
+const LOCAL_KV: KeyValue = { get: (k) => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch { /* sin almacenamiento */ } } };
+
 export async function loadQueue(subjectId?: string, topicIds?: string[]) {
   const [topics, subjects, startedToday, exams] = await Promise.all([
     listAllTopics(), listSubjects(), newTopicsToday(), ensureParams(),
@@ -55,7 +58,7 @@ export async function loadQueue(subjectId?: string, topicIds?: string[]) {
   const finals = [...nextExam.values()].filter((e) => e.daysLeft <= FINAL_DAYS);
   const finalLoads = finals.map(async (e) => {
     const ts = examTopics(e, topicsOfSubject).filter((t) => scope.has(t));
-    return finalReview(await loadStarted(ts), e.date, now, levelOf.get(e.subject_id) ?? 'equilibrado', e.daysLeft);
+    return finalToday(await loadStarted(ts), e, now, levelOf.get(e.subject_id) ?? 'equilibrado', e.daysLeft, LOCAL_KV);
   });
   const budgetMin = studyBridge.budgetMin;
   const [due, final, history, allDue] = await Promise.all([
@@ -90,7 +93,7 @@ export async function loadQueue(subjectId?: string, topicIds?: string[]) {
     const eTopics = new Set(examTopics(e, topicsOfSubject));
     const inExam = mine.filter((t) => eTopics.has(t));
     const left = inExam.reduce((n, t) => n + (newLeft.get(t) ?? 0), 0);
-    const need = Math.max(levelRoom, pacedNewPerDay(left, e.daysLeft) - (done.get(sid) ?? 0));
+    const need = Math.max(0, newQuota({ levelPerDay: LEVELS[levelOf.get(sid) ?? 'equilibrado'].newPerDay, newLeft: left, daysLeft: e.daysLeft }) - (done.get(sid) ?? 0));
     wants.push({ key: sid, want: need, examTopics: inExam, rest: mine.filter((t) => !eTopics.has(t)), levelRoom, days: e.daysLeft });
   }
   wants.sort((a, b) => a.days - b.days); // el examen más cercano primero
