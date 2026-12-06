@@ -1,3 +1,4 @@
+import { getUserId } from '../../cloud';
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { dueToRestore, leechNow } from '../study/undodue';
 import { countNew, deleteCard, hasCardExtras, listAllTopics, listExamDates, listReviewsSince, listSubjects, loadDue, loadNew, loadStarted, newTopicsToday, saveReview, undoReview, updateCard } from '../study/api';
@@ -425,14 +426,14 @@ type TodayData = {
  * «Hoy» sale al instante: se pinta lo último que se calculó (de hoy) y se refresca por detrás.
  * La cuenta tarda varias consultas a la base de datos; sin esto el panel aparecía con retraso y movía la estantería.
  */
-const TODAY_KEY = 'excelsior:acad-today';
+const todayKey = () => `excelsior:acad-today:${getUserId() ?? 'anon'}`; // por cuenta: otra persona en el mismo navegador no ve tu «Hoy»
 const localDay = () => { const d = new Date(); return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`; };
 let todayMem: { day: string; data: TodayData } | null = null;
 let todayLoad: Promise<TodayData> | null = null;
 
 function cachedToday(): TodayData | null {
   if (!todayMem) {
-    try { todayMem = JSON.parse(localStorage.getItem(TODAY_KEY) ?? 'null'); } catch { todayMem = null; }
+    try { todayMem = JSON.parse(localStorage.getItem(todayKey()) ?? 'null'); } catch { todayMem = null; }
   }
   return todayMem?.day === localDay() ? todayMem.data : null;
 }
@@ -441,7 +442,7 @@ function cachedToday(): TodayData | null {
 export function resetTodayCache() {
   todayMem = null;
   todayLoad = null;
-  try { localStorage.removeItem(TODAY_KEY); } catch { /* sin almacenamiento */ }
+  try { localStorage.removeItem(todayKey()); } catch { /* sin almacenamiento */ }
 }
 
 /** Empieza a calcular «Hoy» (la estantería lo llama al abrirse, a la vez que carga las asignaturas). */
@@ -455,7 +456,7 @@ export function prefetchToday(): Promise<TodayData> {
       const soon = exams.filter((e) => e.daysLeft <= 14).map((e) => ({ e, daysLeft: e.daysLeft, s: subjects.find((s) => s.id === e.subject_id) }));
       const data: TodayData = { total: countsFor(queue), bySubject, exams: soon, budget };
       todayMem = { day: localDay(), data };
-      try { localStorage.setItem(TODAY_KEY, JSON.stringify(todayMem)); } catch { /* sin espacio: solo memoria */ }
+      try { localStorage.setItem(todayKey(), JSON.stringify(todayMem)); } catch { /* sin espacio: solo memoria */ }
       return data;
     })
     .finally(() => { todayLoad = null; });

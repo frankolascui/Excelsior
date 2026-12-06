@@ -88,7 +88,9 @@ function highlightChildren(kids: PhrasingContent[]): PhrasingContent[] {
       if (i > 0) {
         if (open) {
           // Cierra: «====» o «== ==» sin nada dentro no es subrayado.
-          if (open.some((x) => x.type !== 'text' || x.value.trim())) out.push(mark(open) as unknown as PhrasingContent);
+          const a = open[0], z = open[open.length - 1];
+          const padded = (a?.type === 'text' && /^\s/.test(a.value)) || (z?.type === 'text' && /\s$/.test(z.value)); // «a == b == c» no es subrayado
+          if (!padded && open.some((x) => x.type !== 'text' || x.value.trim())) out.push(mark(open) as unknown as PhrasingContent);
           else out.push({ type: 'text', value: `==${open.map((x) => (x as Text).value).join('')}==` });
           open = null;
         } else open = [];

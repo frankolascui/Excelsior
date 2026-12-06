@@ -52,6 +52,11 @@ describe('subrayador ==texto==', () => {
     expect(p.children[0].children.map((c: any) => c.type)).toEqual(['text', 'strong', 'text']);
   });
 
+  it('«a == b == c» (con espacios dentro) no es subrayado', () => {
+    const p = run('si a == b == c entonces', remarkHighlight).children[0];
+    expect(p.children.some((c: any) => c.type === 'mark')).toBe(false);
+  });
+
   it('no toca el código ni los == sueltos', () => {
     const t = run('`a == b` y ==sin cerrar\n\n```\n==x==\n```', remarkHighlight);
     expect(t.children[0].children[0].type).toBe('inlineCode');
