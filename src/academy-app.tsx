@@ -124,7 +124,8 @@ export default function AcademyApp({ game }: { game: Game }) {
   }, [shiftKey]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Enlace de invitación a un grupo: espera en este navegador hasta que entres con tu cuenta.
-  if (route.view === 'unirse') rememberLink(route.token);
+  const joinToken = route.view === 'unirse' ? route.token : null;
+  useEffect(() => { if (joinToken) rememberLink(joinToken); }, [joinToken]); // en un efecto: no escribir al renderizar
   const waitingLink = pendingLink();
   useEffect(() => {
     if (cloud.userId && waitingLink && route.view === 'estanteria') location.replace(`#academy/unirse/${waitingLink}`);
