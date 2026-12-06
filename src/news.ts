@@ -31,8 +31,6 @@ export const NEWS: NewsEntry[] = [
       ] },
       { name: 'Tarjetas y examen', items: [
         'Corrige una tarjeta sin salir del repaso (tecla E) y busca o filtra en la lista de tarjetas.',
-        'Tarjetas nuevas: vuelven a los 10 minutos y luego al día siguiente, sin saltos tan grandes.',
-        '«Fácil» dos veces seguidas aparta la tarjeta como dominada. La recuperas en Apartadas.',
         'El repaso final ya no repite tarjetas que repasaste hoy.',
         '«¿Voy bien?»: semáforo por examen, dominio por tema y tendencia de dos semanas. El plan se adapta a ti y te dice por qué cambia.',
       ] },
