@@ -1,3 +1,4 @@
+import { insertLine } from '../study/insert';
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { getPage, getSubject, listTopics, replacePageContent, updatePage, uploadImage } from '../study/api';
@@ -106,9 +107,7 @@ export function PageView({ subjectId, topicId, pageId, edit: wantEdit }: Props) 
         names.push(name);
       }
       const text = names.map((n) => `![](${n})`).join('\n');
-      const before = content.slice(0, at);
-      const pad = before && !before.endsWith('\n') ? '\n' : '';
-      setContent(before + pad + text + '\n' + content.slice(at));
+      setContent((cur) => insertLine(cur, at, text)); // texto actual: no pisa lo escrito durante la subida
       setError(null);
       sfx.saved();
     } catch (err) { setError((err as Error).message); sfx.error(); }
