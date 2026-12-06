@@ -2,6 +2,12 @@
 // para no gastar espacio. Los SVG y las imágenes ya pequeñas se suben tal cual.
 const MAX = 1600;
 
+/** Sin WebP, un PNG no pasa a JPEG: perdería la transparencia (saldría con fondo negro). Se queda como está. */
+export function fallbackFormat(webpOk: boolean, srcType: string): 'webp' | 'jpeg' | 'keep' {
+  if (webpOk) return 'webp';
+  return srcType === 'image/png' ? 'keep' : 'jpeg';
+}
+
 export async function shrinkImage(file: Blob): Promise<Blob> {
   if (file.type === 'image/svg+xml' || file.type === 'image/gif') return file;
   let bmp: ImageBitmap;
@@ -15,7 +21,9 @@ export async function shrinkImage(file: Blob): Promise<Blob> {
   bmp.close();
   const as = (type: string) => new Promise<Blob | null>((ok) => canvas.toBlob(ok, type, 0.85));
   const webp = await as('image/webp');
-  const out = webp?.type === 'image/webp' ? webp : await as('image/jpeg');
+  const how = fallbackFormat(webp?.type === 'image/webp', file.type);
+  if (how === 'keep') return file;
+  const out = how === 'webp' ? webp : await as('image/jpeg');
   return out && out.size < file.size ? out : file;
 }
 
