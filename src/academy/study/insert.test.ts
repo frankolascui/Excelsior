@@ -17,3 +17,10 @@ describe('pickUpdateTargets (Binder)', () => {
     expect(pickUpdateTargets(['Tema 1', 'Tema 1', 'Otro'], ex, (t) => t.toLowerCase())).toEqual([{ id: 'p1' }, undefined, undefined]);
   });
 });
+
+import { cellValue } from './insert';
+describe('cellValue', () => {
+  it('sin cambios no devuelve nada', () => { expect(cellValue('1,33', '1,33')).toBeNull(); });
+  it('cambio válido (coma o punto)', () => { expect(cellValue('2,5', '1,33')).toBe(2.5); expect(cellValue('3.1', '1')).toBe(3.1); });
+  it('vacío o texto raro: nada', () => { expect(cellValue(' ', '1')).toBeNull(); expect(cellValue('abc', '1')).toBeNull(); });
+});

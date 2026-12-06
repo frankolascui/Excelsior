@@ -20,3 +20,10 @@ export function pickUpdateTargets<T extends { id: string }>(titles: string[], ex
     return hit;
   });
 }
+
+/** Texto de una celda → número, solo si lo cambiaste (salir de la celda sin tocar nada no mueve el punto al valor redondeado). */
+export function cellValue(typed: string, shown: string): number | null {
+  if (typed === shown || typed.trim() === '') return null;
+  const v = Number(typed.replace(/\s/g, '').replace(',', '.'));
+  return Number.isFinite(v) ? v : null;
+}
