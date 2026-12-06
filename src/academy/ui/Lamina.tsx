@@ -1,4 +1,4 @@
-import { useContext, useMemo, useState } from 'react';
+import { useContext, useEffect, useMemo, useState } from 'react';
 import { parseLamina, parsePinCard, pinCards, sameAnswer, type Lamina as LaminaData } from '../study/lamina';
 import { createCards, getPage, listCards } from '../study/api';
 import { getUserId } from '../../cloud';
@@ -30,9 +30,18 @@ function shuffled(n: number): number[] {
 export function PinQuestion({ code }: { code: string }) {
   const spec = useMemo(() => parsePinCard(code), [code]);
   const me = getUserId();
+  // La imagen vive en la carpeta del DUEÑO de la hoja (en una asignatura compartida no eres tú).
+  const [owner, setOwner] = useState<string | null>(null);
+  useEffect(() => {
+    if (!spec) return;
+    let alive = true;
+    getPage(spec.pageId).then((p) => alive && setOwner(p.user_id ?? me)).catch(() => alive && setOwner(me));
+    return () => { alive = false; };
+  }, [spec?.pageId]);
   if (!spec || !me) return <p className="muted small">Tarjeta de lámina con datos incorrectos.</p>;
+  if (!owner) return <span className="img-loading" />;
   return (
-    <PageImagesCtx.Provider value={{ ownerId: me, pageId: spec.pageId }}>
+    <PageImagesCtx.Provider value={{ ownerId: owner, pageId: spec.pageId }}>
       <PinImage image={spec.image} pins={spec.pins} />
     </PageImagesCtx.Provider>
   );
