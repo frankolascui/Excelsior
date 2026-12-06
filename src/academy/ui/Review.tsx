@@ -211,11 +211,10 @@ export function Review({ subjectId, topicIds }: { subjectId?: string; topicIds?:
     setLeech(null);
     shownAt.current = Date.now();
     sfx.undo();
-    const id = await last.reviewId;
     const { id: _id, topic_id: _t, front: _f, back: _b, created_at: _c, ...before } = last.card;
     const realDue = earlyDue.current.get(last.card.id);
     before.due = dueToRestore(before.due, realDue, new Date()); // no guardar el «ahora» falso del repaso final
-    if (id) undoReview(last.card.id, { ...before, suspended: last.card.suspended ?? false }, id).catch((e) => setError(`No se ha podido deshacer: ${friendly(e.message)}`));
+    undoReview(last.card.id, { ...before, suspended: last.card.suspended ?? false }, last.reviewId).catch((e) => setError(`No se ha podido deshacer: ${friendly(e.message)}`));
   }, []);
 
   /** Borrar la tarjeta que está en pantalla (con «¿Seguro?»): sale de la cola y de la base de datos. */

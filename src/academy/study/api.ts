@@ -9,6 +9,7 @@ import { getUserId } from '../../cloud';
  * Las consultas de «lo mío» (estantería, repaso, estadísticas, pausa) se quedan solo con tus filas.
  */
 const me = () => getUserId() ?? '00000000-0000-0000-0000-000000000000';
+import { inCardOrder } from './order';
 import type { CardRow, Exam, ExamDate, ExerciseSheet, Material, Page, Subject, Topic } from './types';
 
 function check<T>(res: { data: T | null; error: { message: string } | null }): T {
@@ -265,24 +266,34 @@ export async function loadNew(topicIds: string[], limit: number): Promise<CardRo
 }
 
 /** Guarda una respuesta: el nuevo estado de la tarjeta y una línea en el historial. Devuelve el id de esa línea (para deshacer). */
-export async function saveReview(
+/**
+ * Guarda una respuesta: primero la línea del historial y luego la tarjeta. Si la tarjeta no se puede guardar,
+ * se borra esa línea: no queda historial sin tarjeta (ni al revés).
+ */
+export function saveReview(
   cardId: string,
   update: Partial<CardRow>,
   log: { rating: number; state: number; scheduled_days: number; duration_ms: number },
 ): Promise<string> {
-  const [, review] = await Promise.all([
-    updateCard(cardId, update),
-    sb().from('study_reviews').insert({ card_id: cardId, ...log }).select('id').single().then(check) as Promise<{ id: string }>,
-  ]);
-  return review.id;
+  return inCardOrder(cardId, async () => {
+    const review = check(await sb().from('study_reviews').insert({ card_id: cardId, ...log }).select('id').single()) as { id: string };
+    try { await updateCard(cardId, update); }
+    catch (e) { await sb().from('study_reviews').delete().eq('id', review.id); throw e; }
+    return review.id;
+  });
 }
 
-/** Deshacer: la tarjeta vuelve a como estaba y se borra la línea del historial. */
-export async function undoReview(cardId: string, before: Partial<CardRow>, reviewId: string) {
-  await Promise.all([
-    updateCard(cardId, before),
-    sb().from('study_reviews').delete().eq('id', reviewId).then(check),
-  ]);
+/**
+ * Deshacer: la tarjeta vuelve a como estaba y se borra la línea del historial.
+ * Se pone en la cola de la tarjeta en el momento de pulsar (aunque el id de la respuesta aún no haya llegado).
+ */
+export function undoReview(cardId: string, before: Partial<CardRow>, reviewId: Promise<string | null> | string) {
+  return inCardOrder(cardId, async () => {
+    const id = await reviewId;
+    if (!id) return;
+    await updateCard(cardId, before);
+    check(await sb().from('study_reviews').delete().eq('id', id));
+  });
 }
 
 // ---------- Simulacros ----------
