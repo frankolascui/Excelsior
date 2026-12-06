@@ -75,12 +75,12 @@ export interface Trend {
 }
 
 const startOfDay = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate());
+const addDays = (d: Date, n: number) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n);
 
 /** Tu estudio de las dos últimas semanas: ¿crece o baja? Mira cuánto estudias y cuánto recuerdas. */
 export function trend(reviews: readonly ReviewLog[], today = new Date()): Trend {
-  const t0 = startOfDay(today).getTime();
-  const day = 86_400_000;
-  const wk = (from: number, to: number) => reviews.filter((r) => { const t = new Date(r.reviewed_at).getTime(); return t >= t0 - from * day && t < t0 - to * day; });
+  const edge = (n: number) => addDays(startOfDay(today), -n).getTime(); // días de calendario: un día de 23 o 25 h (cambio de hora) no corre la ventana
+  const wk = (from: number, to: number) => reviews.filter((r) => { const t = new Date(r.reviewed_at).getTime(); return t >= edge(from) && t < edge(to); });
   const a = wk(6, -1); // hoy y los 6 días anteriores
   const b = wk(13, 6);
   const ra = trueRetention(a);

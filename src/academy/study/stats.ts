@@ -35,7 +35,7 @@ export function forecast(cards: readonly CardStat[], days: number, now = new Dat
   const out = Array.from({ length: days }, (_, i) => ({ date: addDays(startOfDay(now), i), n: 0 }));
   for (const c of cards) {
     if (c.state === 0 || c.suspended) continue;
-    const i = Math.max(0, Math.floor((startOfDay(new Date(c.due)).getTime() - start) / 86_400_000));
+    const i = Math.max(0, Math.round((startOfDay(new Date(c.due)).getTime() - start) / 86_400_000));
     if (i < days) out[i].n++;
   }
   return out;
