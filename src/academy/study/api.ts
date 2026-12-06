@@ -144,6 +144,12 @@ export async function imageUrl(ownerId: string, pageId: string, name: string): P
   return data.signedUrl;
 }
 
+/** Pide otra dirección firmada: la anterior pudo caducar con la hoja abierta (10 min). */
+export function refreshImageUrl(ownerId: string, pageId: string, name: string): Promise<string> {
+  signed.delete(imagePath(ownerId, pageId, name));
+  return imageUrl(ownerId, pageId, name);
+}
+
 /** Sube (o reemplaza) una imagen de una hoja tuya. */
 export async function uploadImage(pageId: string, name: string, file: Blob): Promise<void> {
   const path = imagePath(me(), pageId, name);
