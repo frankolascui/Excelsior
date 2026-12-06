@@ -1,4 +1,5 @@
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
+import { dueToRestore } from '../study/undodue';
 import { countNew, deleteCard, hasCardExtras, listAllTopics, listExamDates, listReviewsSince, listSubjects, loadDue, loadNew, loadStarted, newTopicsToday, saveReview, undoReview, updateCard } from '../study/api';
 import { ensureParams } from '../study/params';
 import { allocateNew, BUDGET_OPTIONS, dailyBudget, estimateMinutes } from '../study/budget';
@@ -113,6 +114,7 @@ export async function loadQueue(subjectId?: string, topicIds?: string[]) {
   return {
     queue, topics, subjects, exams: upcoming(exams, now),
     earlyIds: new Set(early.map((c) => c.id)),
+    earlyDue: new Map(final.flat().map((c) => [c.id, c.due] as [string, string])),
     budget: budget && { ...budget, wanted, freshCount, examShort, estMin: estimateMinutes((allDue ?? due).length + early.length, freshCount, secPerCard) },
     levelOfTopic: (tid: string): Level => levelOf.get(subjectOf.get(tid) ?? '') ?? 'equilibrado',
   };
@@ -130,6 +132,7 @@ export function Review({ subjectId, topicIds }: { subjectId?: string; topicIds?:
   const [topics, setTopics] = useState<Map<string, Topic>>(new Map());
   const levelOf = useRef<(topicId: string) => Level>(() => 'equilibrado');
   const early = useRef<Set<string>>(new Set());
+  const earlyDue = useRef<Map<string, string>>(new Map()); // fecha real de las tarjetas del repaso final (la cola usa «ahora»)
   const [revealed, setRevealed] = useState(false);
   const [ratings, setRatings] = useState<number[]>([]);
   const [error, setError] = useState<string | null>(null);
@@ -154,7 +157,7 @@ export function Review({ subjectId, topicIds }: { subjectId?: string; topicIds?:
 
   useEffect(() => {
     loadQueue(subjectId, topicIds)
-      .then(({ queue, topics, levelOfTopic, earlyIds }) => { levelOf.current = levelOfTopic; early.current = earlyIds; setQueue(queue); setTopics(new Map(topics.map((t) => [t.id, t]))); shownAt.current = Date.now(); })
+      .then(({ queue, topics, levelOfTopic, earlyIds, earlyDue: realDue }) => { levelOf.current = levelOfTopic; early.current = earlyIds; earlyDue.current = realDue; setQueue(queue); setTopics(new Map(topics.map((t) => [t.id, t]))); shownAt.current = Date.now(); })
       .catch((e) => setError(friendly(e.message)));
   }, [subjectId, topicIds?.join(',')]);
 
@@ -210,6 +213,8 @@ export function Review({ subjectId, topicIds }: { subjectId?: string; topicIds?:
     sfx.undo();
     const id = await last.reviewId;
     const { id: _id, topic_id: _t, front: _f, back: _b, created_at: _c, ...before } = last.card;
+    const realDue = earlyDue.current.get(last.card.id);
+    before.due = dueToRestore(before.due, realDue, new Date()); // no guardar el «ahora» falso del repaso final
     if (id) undoReview(last.card.id, { ...before, suspended: last.card.suspended ?? false }, id).catch((e) => setError(`No se ha podido deshacer: ${friendly(e.message)}`));
   }, []);
 
