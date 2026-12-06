@@ -112,3 +112,65 @@ describe('plan de examen', () => {
     expect(finalReview([{ ...flojo, last_review: '2026-11-10T09:00:00Z' }], '2026-11-13', today, 'minimo')).toEqual([]);
   });
 });
+
+describe('plan por nivel de dominio', () => {
+  const topics = [{ id: 't1', title: 'Tema 1' }, { id: 't2', title: 'Tema 2' }, { id: 't3', title: 'Tema 3' }, { id: 't4', title: 'Tema 4' }];
+  const base = (daysLeft: number, scores: [string, number | null][], over: Partial<PlanInput> = {}): PlanInput => ({
+    daysLeft, today: new Date(2026, 10, 10, 12), topics, newByTopic: new Map(), levelPerDay: 0,
+    dueByDay: Array(daysLeft + 1).fill(7), secPerCard: 10, sims: [], scores: new Map(scores), ...over,
+  });
+  const forTopic = (p: { days: PlanDay[] }, id: string) => p.days.flatMap((d) => d.items.filter((x) => x.topicId === id).map((x) => ({ rest: d.daysLeft, kind: x.kind })));
+
+  it('tema al 100 %: solo un último repaso, sin tema del día ni ejercicios', () => {
+    const p = buildPlan(base(14, [['t1', 100], ['t2', 0]]));
+    const mine = forTopic(p, 't1');
+    expect(mine).toEqual([{ rest: 2, kind: 'ultimo' }]);
+  });
+
+  it('tema al 0 %: una actividad cada 2 días, nunca dos días seguidos y rota esquema, Compruébalo y ejercicios', () => {
+    const p = buildPlan(base(14, [['t1', 100], ['t2', 0]]));
+    const mine = forTopic(p, 't2');
+    expect(mine.length).toBeGreaterThanOrEqual(5);
+    const rests = mine.map((x) => x.rest).sort((a, b) => b - a);
+    for (let i = 1; i < rests.length; i++) expect(rests[i - 1] - rests[i]).toBeGreaterThanOrEqual(2);
+    expect(mine.some((x) => x.kind === 'ejercicios')).toBe(true);
+  });
+
+  it('mantener (70–89): una vez por semana; reforzar (50–69): más a menudo, con ejercicios', () => {
+    const p = buildPlan(base(14, [['t1', 80], ['t2', 60]]));
+    const m = forTopic(p, 't1').length;
+    const r = forTopic(p, 't2');
+    expect(m).toBeGreaterThanOrEqual(1);
+    expect(m).toBeLessThanOrEqual(2);
+    expect(r.length).toBeGreaterThan(m);
+    expect(r.some((x) => x.kind === 'ejercicios')).toBe(true);
+  });
+
+  it('las tarjetas de cada día no cambian (solo siguen FSRS) y ningún día pasa del tope de minutos extra', () => {
+    const sc: [string, number | null][] = [['t1', 100], ['t2', 0], ['t3', 40], ['t4', null]];
+    const a = buildPlan(base(14, sc));
+    const b = buildPlan({ ...base(14, sc), scores: undefined });
+    const cards = (p: { days: PlanDay[] }) => p.days.map((d) => d.items.find((x) => x.kind === 'repaso')?.text ?? '');
+    expect(cards(a)).toEqual(cards(b));
+    for (const d of a.days) {
+      const extra = d.items.filter((x) => x.kind === 'tema' || x.kind === 'ejercicios').reduce((n, x) => n + (x.minutes ?? 0), 0);
+      expect(extra).toBeLessThanOrEqual(40);
+    }
+    for (const id of ['t2', 't3', 't4']) {
+      const rests = forTopic(a, id).map((x) => x.rest).sort((x, y) => y - x);
+      for (let i = 1; i < rests.length; i++) expect(rests[i - 1] - rests[i]).toBeGreaterThanOrEqual(2);
+    }
+  });
+
+  it('con menos de 2 días, el último repaso va hoy', () => {
+    const p = buildPlan(base(1, [['t1', 95]]));
+    expect(forTopic(p, 't1')).toEqual([{ rest: 1, kind: 'ultimo' }]);
+  });
+
+  it('cada actividad lleva su nivel y su porqué', () => {
+    const p = buildPlan(base(10, [['t1', 30]]));
+    const it = p.days.flatMap((d) => d.items).find((x) => x.topicId === 't1')!;
+    expect(it.level).toBe('a-fondo');
+    expect(it.why).toMatch(/A fondo \(30 %\)/);
+  });
+});

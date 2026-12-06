@@ -1216,3 +1216,11 @@ html.wb-open .acad .reader { max-width: 860px; }
 /* Tarjeta de lámina en el repaso: imagen pequeña con todas las partes numeradas */
 .flashcard .lamina-stage.small img, .acad .lamina-stage.small img { max-height: 240px; }
 .lamina-pin.static { animation: none !important; pointer-events: none; width: 22px; height: 22px; font-size: 12px; }
+
+/* Plan por nivel de dominio */
+.acad .plan-level { margin-left: 6px; padding: 0 6px; border-radius: 99px; font-size: 11px; font-weight: 700; border: 1px solid var(--line); }
+.acad .plan-level.lv-dominado { color: #16a34a; border-color: #16a34a; }
+.acad .plan-level.lv-mantener { color: #2563eb; border-color: #2563eb; }
+.acad .plan-level.lv-reforzar { color: #d97706; border-color: #d97706; }
+.acad .plan-level.lv-a-fondo { color: #dc2626; border-color: #dc2626; }
+.acad .plan-why { display: block; flex-basis: 100%; grid-column: 1 / -1; margin-top: 2px; }

@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { countNew, createExamDate, deleteExamDate, listExamDates, listExams, listExercises, listReviewsSince, loadStarted, updateExamDate, type ExamSummary } from '../study/api';
 import { adapt, topicProgress, trend, verdict, type Adaptation, type Trend, type TopicProgress, type Verdict } from '../study/progress';
-import { buildPlan, examTopics, FINAL_DAYS, finalReview, upcoming, type PlanDay, type PlanItem, type PlanItemKind } from '../study/plan';
+import { buildPlan, LEVEL_LABEL, examTopics, FINAL_DAYS, finalReview, upcoming, type PlanDay, type PlanItem, type PlanItemKind } from '../study/plan';
 import { forecast, secondsPerCard } from '../study/stats';
 import { routeToHash } from '../study/logic';
 import { BlockAdd } from '../../block-add';
@@ -61,7 +61,7 @@ export function ExamDatesPanel({ subjectId, topics, level = 'equilibrado' }: { s
 }
 
 const KIND_ICON: Record<PlanItemKind, IconName> = {
-  nuevas: 'plus', repaso: 'cards', tema: 'page', simulacro: 'exam', fallos: 'undo', examen: 'exam', descanso: 'clock',
+  nuevas: 'plus', repaso: 'cards', tema: 'page', ejercicios: 'pen', ultimo: 'star', simulacro: 'exam', fallos: 'undo', examen: 'exam', descanso: 'clock',
 };
 
 /** Lo que el plan necesita de tus datos: nuevas por tema, tarjetas que tocan cada día, tu ritmo y los simulacros. */
@@ -122,13 +122,14 @@ function ExamCard({ exam, topics, level, perDay, daysLeft, open, topicIds, topic
     const order = new Map(topics.map((t, i) => [t.id, i]));
     const planTopics = [...topicIds].sort((a, b) => (order.get(a) ?? 0) - (order.get(b) ?? 0))
       .map((id) => ({ id, title: `Tema ${(order.get(id) ?? 0) + 1}` }));
-    return buildPlan({ daysLeft, today: now, topics: planTopics, newByTopic: data.newByTopic, levelPerDay: perDay, dueByDay, secPerCard: data.secPerCard, sims: data.sims, newFactor: insight?.ad.newFactor, weak: insight?.ad.weak });
+    return buildPlan({ daysLeft, today: now, topics: planTopics, newByTopic: data.newByTopic, levelPerDay: perDay, dueByDay, secPerCard: data.secPerCard, sims: data.sims, newFactor: insight?.ad.newFactor, weak: insight?.ad.weak, scores: insight ? new Map(insight.prog.map((t) => [t.id, t.score])) : undefined });
   })() : null;
   const shown = plan?.days.slice(0, 15);
   const go = (it: PlanItem) => {
     if (it.kind === 'simulacro') location.hash = it.examId ? routeToHash({ view: 'simulacro', subjectId: exam.subject_id, examId: it.examId }) : routeToHash({ view: 'simulacros', subjectId: exam.subject_id });
     else if (it.kind === 'fallos') location.hash = routeToHash({ view: 'simulacros', subjectId: exam.subject_id });
-    else if (it.kind === 'repaso' || it.kind === 'tema' || it.kind === 'nuevas') location.hash = routeToHash({ view: 'repasar', subjectId: exam.subject_id, topicIds: it.topicId ? [it.topicId] : topicIds });
+    else if (it.kind === 'tema' || it.kind === 'ejercicios' || it.kind === 'ultimo') location.hash = routeToHash({ view: 'asignatura', subjectId: exam.subject_id, topicId: it.topicId });
+    else if (it.kind === 'repaso' || it.kind === 'nuevas') location.hash = routeToHash({ view: 'repasar', subjectId: exam.subject_id, topicIds: it.topicId ? [it.topicId] : topicIds });
     else return;
     sfx.page();
   };
@@ -164,9 +165,9 @@ function ExamCard({ exam, topics, level, perDay, daysLeft, open, topicIds, topic
                   {d.items.map((it, k) => {
                     const clickable = it.kind !== 'examen' && it.kind !== 'descanso';
                     const cls = `plan-item k-${it.kind}${it.kind === 'simulacro' ? ' sim' : ''}${it.done ? ' done' : ''}`;
-                    const body = <><Icon name={it.done ? 'check' : KIND_ICON[it.kind]} size={14} /> {it.text}</>;
+                    const body = <><Icon name={it.done ? 'check' : KIND_ICON[it.kind]} size={14} /> {it.text}{it.level && <span className={`plan-level lv-${it.level}`}>{LEVEL_LABEL[it.level]}</span>}</>;
                     return clickable
-                      ? <button key={k} type="button" className={cls} onClick={() => go(it)}>{body}</button>
+                      ? <button key={k} type="button" className={cls} title={it.why} onClick={() => go(it)}>{body}</button>
                       : <span key={k} className={cls}>{body}</span>;
                   })}
                   {d.daysLeft > 0 && studyBridge.addBlock && (
@@ -175,6 +176,7 @@ function ExamCard({ exam, topics, level, perDay, daysLeft, open, topicIds, topic
                     </button>
                   )}
                 </span>
+                {d.items.some((x) => x.why) && <span className="plan-why muted small">{[...new Set(d.items.filter((x) => x.why).map((x) => x.why))].join(' · ')}</span>}
                 {blockFor === day && studyBridge.addBlock && (
                   <BlockAdd name={blockTitle(d)} initialDay={day} minutes={Math.max(30, Math.ceil(d.minutes / 15) * 15)}
                     onAdd={(w) => { studyBridge.addBlock?.(blockTitle(d), w); setBlockFor(null); }} onClose={() => setBlockFor(null)} />

@@ -72,7 +72,15 @@ export function finalReview(cards: readonly CardRow[], examDate: string, now: Da
 
 // ---------- Plan día a día (método de los 3 simulacros) ----------
 
-export type PlanItemKind = 'nuevas' | 'repaso' | 'tema' | 'simulacro' | 'fallos' | 'examen' | 'descanso';
+export type PlanItemKind = 'nuevas' | 'repaso' | 'tema' | 'ejercicios' | 'ultimo' | 'simulacro' | 'fallos' | 'examen' | 'descanso';
+
+/** Nivel de un tema según su dominio (0–100): decide cuántas actividades extra lleva el plan. */
+export type TopicLevel = 'dominado' | 'mantener' | 'reforzar' | 'a-fondo';
+export const LEVEL_LABEL: Record<TopicLevel, string> = { dominado: 'Dominado', mantener: 'Mantener', reforzar: 'Reforzar', 'a-fondo': 'A fondo' };
+export const levelOfScore = (score: number | null | undefined): TopicLevel =>
+  score === null || score === undefined ? 'a-fondo' : score >= 90 ? 'dominado' : score >= 70 ? 'mantener' : score >= 50 ? 'reforzar' : 'a-fondo';
+/** Minutos como máximo de actividades extra (sin tarjetas) en un día. */
+export const EXTRA_MIN_PER_DAY = 40;
 
 export interface PlanItem {
   kind: PlanItemKind;
@@ -86,6 +94,9 @@ export interface PlanItem {
   sim?: number;
   minutes?: number;
   done?: boolean;
+  /** Nivel del tema y el porqué de la actividad (una línea). */
+  level?: TopicLevel;
+  why?: string;
 }
 
 export interface PlanDay { date: Date; daysLeft: number; items: PlanItem[]; minutes: number }
@@ -110,6 +121,8 @@ export interface PlanInput {
   /** Adaptación a ti (study/progress.ts): multiplica las nuevas al día y pone primero los temas flojos. */
   newFactor?: number;
   weak?: ReadonlySet<string>;
+  /** Dominio (0–100) de cada tema, o null si no hay datos. Con él, el plan reparte las actividades por nivel. */
+  scores?: ReadonlyMap<string, number | null>;
 }
 
 export interface Plan {
@@ -134,6 +147,72 @@ export function simDays(daysLeft: number): number[] {
   if (daysLeft >= 4) return [daysLeft, 2];
   if (daysLeft >= 1) return [daysLeft];
   return [];
+}
+
+
+type Extra = { topicId: string; kind: 'tema' | 'ejercicios' | 'ultimo'; text: string; minutes: number; level: TopicLevel; why: string };
+
+/**
+ * Actividades extra por tema según su nivel (sin tarjetas: las tarjetas siguen SOLO las fechas FSRS).
+ * - Dominado (≥90): ninguna, salvo un «último repaso» cerca del examen.
+ * - Mantener (70–89): tema del día 1 vez por semana.
+ * - Reforzar (50–69): tema del día cada 3–4 días y ejercicios 1 vez por semana.
+ * - A fondo (<50 o sin datos): una actividad cada 2 días, rotando esquema sin mirar, Compruébalo y ejercicios.
+ * Nunca el mismo tema dos días seguidos y con tope de minutos por día.
+ */
+export function extraActivities(p: Pick<PlanInput, 'daysLeft' | 'topics' | 'scores'>, blocked: ReadonlySet<number>): Map<number, Extra[]> {
+  const { daysLeft, topics } = p;
+  const out = new Map<number, Extra[]>(); // días que faltan → actividades
+  const used = new Map<number, number>(); // minutos por día
+  const taken = new Map<string, number[]>(); // días en que ya hay una actividad de cada tema
+  const name = (id: string) => topics.find((t) => t.id === id)?.title || id;
+  // Días en que cabe una actividad: no el examen, no la víspera, no los de simulacro.
+  const free = new Set(Array.from({ length: Math.max(0, daysLeft - 1) }, (_, i) => daysLeft - i).filter((r) => r > 1 && !blocked.has(r)));
+  const place = (e: Extra, want: number) => {
+    // El día que toca o, si no cabe, uno antes o uno después. Nunca pegado a otra actividad del mismo tema.
+    for (const r of [want, want - 1, want + 1]) {
+      if (!free.has(r)) continue;
+      if ((taken.get(e.topicId) ?? []).some((d) => Math.abs(d - r) < 2)) continue;
+      if ((used.get(r) ?? 0) + e.minutes > EXTRA_MIN_PER_DAY) continue;
+      (out.get(r) ?? out.set(r, []).get(r)!).push(e);
+      used.set(r, (used.get(r) ?? 0) + e.minutes);
+      taken.set(e.topicId, [...(taken.get(e.topicId) ?? []), r]);
+      return;
+    }
+  };
+  topics.forEach((t, ti) => {
+    const score = p.scores?.get(t.id) ?? null;
+    const level = levelOfScore(score);
+    const tag = score === null ? 'sin datos' : `${score} %`;
+    if (level === 'dominado') {
+      // Último repaso: D-2 (o el día no bloqueado más cercano), u hoy si faltan menos de 2 días.
+      const r = daysLeft >= 2 ? [2, 3, 4, 5].find((x) => x <= daysLeft && !blocked.has(x)) : undefined;
+      const e: Extra = { topicId: t.id, kind: 'ultimo', text: `Último repaso de ${name(t.id)}: esquema sin mirar (3 min) y solo lo marcado con ★`, minutes: 10, level, why: `Dominado (${tag}): solo un último repaso antes del examen` };
+      if (r !== undefined) (out.get(r) ?? out.set(r, []).get(r)!).push(e);
+      else if (daysLeft >= 1) (out.get(daysLeft) ?? out.set(daysLeft, []).get(daysLeft)!).push(e);
+      return;
+    }
+    const step = level === 'mantener' ? 7 : level === 'reforzar' ? 3 : 2;
+    let n = 0;
+    for (let off = ti % step; off < daysLeft; off += step) {
+      const rest = daysLeft - off; // el plan empieza con rest = daysLeft
+      let kind: Extra['kind'] = 'tema';
+      let text = `${name(t.id)}: esquema sin mirar (3 min)`;
+      let minutes = 3;
+      if (level === 'reforzar' && n > 0 && n % 3 === 2) { kind = 'ejercicios'; text = `${name(t.id)}: haz sus ejercicios`; minutes = 15; }
+      if (level === 'a-fondo') {
+        const c = n % 3;
+        if (c === 1) { text = `${name(t.id)}: Compruébalo de la hoja, sin mirar`; minutes = 10; }
+        if (c === 2) { kind = 'ejercicios'; text = `${name(t.id)}: haz sus ejercicios`; minutes = 15; }
+      }
+      n++;
+      const why = level === 'mantener' ? `Mantener (${tag}): una vez por semana`
+        : level === 'reforzar' ? `Reforzar (${tag}): tema cada 3 días y ejercicios`
+        : `A fondo (${tag}): una actividad cada 2 días`;
+      place({ topicId: t.id, kind, text, minutes, level, why }, rest);
+    }
+  });
+  return out;
 }
 
 export function buildPlan(p: PlanInput): Plan {
@@ -164,6 +243,8 @@ export function buildPlan(p: PlanInput): Plan {
   });
 
   let topicTurn = 0;
+  // Con dominio por tema, las actividades se reparten por nivel; sin él, el reparto por turnos de siempre.
+  const extras = p.scores ? extraActivities({ daysLeft, topics, scores: p.scores }, new Set(when)) : null;
   const days: PlanDay[] = [];
   for (let i = 0; i <= daysLeft; i++) {
     const rest = daysLeft - i;
@@ -201,12 +282,16 @@ export function buildPlan(p: PlanInput): Plan {
         if (room <= 0) break;
       }
     }
+    if (extras) {
+      for (const e of extras.get(rest) ?? []) items.push({ kind: e.kind, text: e.text, topicId: e.topicId, minutes: e.minutes, level: e.level, why: e.why });
+    } else {
     // Tema del día, por turnos, los días sin simulacro (primero los que aún tienen nuevas).
-    if (k < 0 && topics.length > 0 && rest > 1) {
-      const order = byWeak(topics).sort((a, b) => Number(weak.has(b.id)) - Number(weak.has(a.id)) || Number((left.get(b.id) ?? 0) > 0) - Number((left.get(a.id) ?? 0) > 0));
-      const t = order[topicTurn % order.length];
-      topicTurn++;
-      items.push({ kind: 'tema', text: `${name.get(t.id)}: esquema sin mirar (3 min) y repasa solo sus tarjetas`, topicId: t.id, minutes: 3 });
+      if (k < 0 && topics.length > 0 && rest > 1) {
+        const order = byWeak(topics).sort((a, b) => Number(weak.has(b.id)) - Number(weak.has(a.id)) || Number((left.get(b.id) ?? 0) > 0) - Number((left.get(a.id) ?? 0) > 0));
+        const t = order[topicTurn % order.length];
+        topicTurn++;
+        items.push({ kind: 'tema', text: `${name.get(t.id)}: esquema sin mirar (3 min) y repasa solo sus tarjetas`, topicId: t.id, minutes: 3 });
+      }
     }
     const cards = Math.max(0, Math.round(p.dueByDay[i] ?? 0));
     if (cards > 0) {
