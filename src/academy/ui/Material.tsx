@@ -1,6 +1,6 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import {
-  createDoc, createPage, deleteMaterial, getMaterial, listMaterials, listPages, materialBlob, materialUrl, updateMaterial, uploadMaterial,
+  createDoc, createPage, deleteMaterial, getMaterial as fetchMaterial, listMaterials, listPages, materialBlob, materialUrl, updateMaterial, uploadMaterial,
 } from '../study/api';
 import { byPosition, nextPosition, swapWithNeighbour } from '../study/logic';
 import { tidyText } from '../study/format';
@@ -11,6 +11,13 @@ import { askConfirm, askText } from './Dialog';
 import { Icon, type IconName } from './Icon';
 import { DropZone, Menu, Modal } from './Kit';
 import { ZoomLayer } from './Zoom';
+import { flushDoc } from '../study/docsave';
+
+/** Lee un documento después de guardar lo pendiente: al reabrir, copiar o descargar sale siempre lo último escrito. */
+async function getMaterial(id: string): Promise<Material> {
+  await flushDoc(id);
+  return fetchMaterial(id);
+}
 
 const DocEditor = lazy(() => import('./DocEditor'));
 
@@ -48,7 +55,14 @@ export function MaterialPanel({ topicId, topicTitle }: { topicId: string; topicT
   const [openDoc, setOpenDoc] = useState<Material | null>(null);
   const [viewing, setViewing] = useState<{ m: Material; url: string } | null>(null);
 
-  const reload = () => listMaterials(topicId).then((l) => { setItems(l); setError(null); }).catch((e) => { setItems([]); setError(e.message); });
+  // Si cambias de tema mientras carga, la respuesta del tema anterior se descarta.
+  const current = useRef(topicId);
+  current.current = topicId;
+  const reload = () => {
+    const t = topicId;
+    return listMaterials(t).then((l) => { if (current.current === t) { setItems(l); setError(null); } })
+      .catch((e) => { if (current.current === t) { setItems([]); setError(e.message); } });
+  };
   useEffect(() => { setOpenDoc(null); reload(); }, [topicId]);
 
   async function act(fn: () => Promise<unknown>, sound: () => void = sfx.drop) {
@@ -128,7 +142,7 @@ export function MaterialPanel({ topicId, topicTitle }: { topicId: string; topicT
   }
 
   if (openDoc) {
-    return <DocView doc={openDoc} topicId={topicId} onBack={() => { setOpenDoc(null); reload(); sfx.page(); }} onError={setError} error={error} />;
+    return <DocView doc={openDoc} topicId={topicId} onBack={() => { const id = openDoc.id; setOpenDoc(null); sfx.page(); void flushDoc(id).finally(reload); }} onError={setError} error={error} />;
   }
 
   return (
@@ -206,10 +220,21 @@ function DocView({ doc, topicId, onBack, onError, error }: { doc: Material; topi
   const [title, setTitle] = useState(doc.title);
   const titleTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const latest = useRef(doc.content);
+  const titleNow = useRef<string | null>(null);
+  const saveTitle = () => {
+    if (titleTimer.current) { clearTimeout(titleTimer.current); titleTimer.current = null; }
+    const t = titleNow.current;
+    if (t === null) return;
+    titleNow.current = null;
+    updateMaterial(doc.id, { title: t.trim().slice(0, 200) || 'Sin título' }).catch((e) => onError(e.message));
+  };
+  // Al salir, el título pendiente se guarda ya.
+  useEffect(() => saveTitle, []); // eslint-disable-line react-hooks/exhaustive-deps
   function onTitle(t: string) {
     setTitle(t);
+    titleNow.current = t;
     if (titleTimer.current) clearTimeout(titleTimer.current);
-    titleTimer.current = setTimeout(() => { updateMaterial(doc.id, { title: t.trim().slice(0, 200) || 'Sin título' }).catch((e) => onError(e.message)); }, 700);
+    titleTimer.current = setTimeout(saveTitle, 700);
   }
   async function toSheet() {
     try {
@@ -230,7 +255,7 @@ function DocView({ doc, topicId, onBack, onError, error }: { doc: Material; topi
         </span>
       </div>
       <Suspense fallback={<p className="muted">Abriendo documento…</p>}>
-        <DocEditor id={doc.id} title={title} content={doc.content} onTitle={onTitle} />
+        <DocEditor id={doc.id} title={title} content={doc.content} version={doc.updated_at} onTitle={onTitle} />
       </Suspense>
       {error && <p className={/^Copiado/.test(error) ? 'muted small' : 'error'}>{error}</p>}
     </div>

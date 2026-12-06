@@ -1022,7 +1022,9 @@ html.wb-open .acad .reader { max-width: 860px; }
 .acad .doc-btn mark { background: #fde047; color: #111; padding: 0 3px; border-radius: 3px; }
 .acad .doc-sep { width: 1px; height: 20px; background: var(--line); margin: 0 4px; }
 .acad .doc-state { margin-left: auto; font-size: 13px; color: var(--muted); }
-.acad .doc-state.error { color: #ef4444; }
+.acad .doc-state.error, .acad .doc-state.conflicto { color: #ef4444; }
+.acad .doc-conflict { display: grid; gap: 8px; padding: 10px 14px; border: 1px solid #ef4444; border-radius: 10px; }
+.acad .doc-conflict p { margin: 0; }
 .acad .doc-page .doc-body { min-height: 60vh; padding: clamp(18px, 4vw, 48px); border-radius: 14px; background: #fdfcf8; color: #1f2937; max-width: none; font-size: 17px; }
 .acad .doc-page .doc-body:focus { outline: 2px solid color-mix(in srgb, var(--spine) 60%, transparent); outline-offset: 2px; }
 .acad .doc-page .doc-body h1, .acad .doc-page .doc-body h2, .acad .doc-page .doc-body h3 { color: #111827; }

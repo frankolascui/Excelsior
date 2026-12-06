@@ -446,8 +446,20 @@ export async function createDoc(topicId: string, title: string, position: number
   if (res.error) throw new Error(materialError(res.error.message));
   return res.data as Material;
 }
+/**
+ * Guarda el texto de un documento solo si nadie lo cambió desde `base` (su updated_at al leerlo).
+ * Devuelve la versión nueva, o null si otro dispositivo lo cambió antes (no se pisa).
+ */
+export async function saveDocContent(id: string, content: string, base: string): Promise<string | null> {
+  // Reloj atrasado: la versión siempre avanza.
+  const next = new Date(Math.max(Date.now(), new Date(base).getTime() + 1)).toISOString();
+  const res = await sb().from('study_materials').update({ content, updated_at: next }).eq('id', id).eq('updated_at', base).select('updated_at');
+  if (res.error) throw new Error(materialError(res.error.message));
+  return res.data?.length ? (res.data[0] as { updated_at: string }).updated_at : null;
+}
+/** Título y orden no cambian la versión del texto (updated_at = última edición del contenido). */
 export async function updateMaterial(id: string, patch: Partial<Pick<Material, 'title' | 'content' | 'position'>>) {
-  const res = await sb().from('study_materials').update({ ...patch, updated_at: new Date().toISOString() }).eq('id', id);
+  const res = await sb().from('study_materials').update('content' in patch ? { ...patch, updated_at: new Date().toISOString() } : patch).eq('id', id);
   if (res.error) throw new Error(materialError(res.error.message));
 }
 /** Sube un archivo del profesor (o tuyo) y crea su fila. */
