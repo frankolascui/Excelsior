@@ -38,6 +38,9 @@ function writeLocal(storageKey: string, b: LocalBoard): boolean {
  */
 export function saveLocal(storageKey: string, data: BoardData, view: View): boolean {
   const prev = readLocal(storageKey);
+  const me = getUserId();
+  // La copia era de otra cuenta de este navegador: lo que ves ahora es de esta cuenta y se guarda como suyo.
+  if (me && prev.uid && prev.uid !== me) return writeLocal(storageKey, { ...drawing(data), view, uid: me, dirty: !isEmpty(data) });
   const changed = !sameDrawing(prev, data);
   return writeLocal(storageKey, { ...drawing(data), view, uid: prev.uid, ver: prev.ver, dirty: prev.dirty || changed });
 }
