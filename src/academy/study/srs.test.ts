@@ -53,6 +53,14 @@ describe('FSRS', () => {
   });
 });
 
+describe('cola de hoy: nuevas con hermanas', () => {
+  it('las nuevas que se cuentan son las de la cola, ya sin hermanas enterradas', () => {
+    const a = { ...card({ id: 'x1' }), note_key: 'n' } as never, b = { ...card({ id: 'x2' }), note_key: 'n' } as never;
+    const q = buildQueue([a, b], now, 0, Infinity);
+    expect(countsFor(q).nuevas).toBe(1);
+  });
+});
+
 describe('cola de hoy', () => {
   it('primero las atrasadas, luego las nuevas hasta el límite', () => {
     const viejaAtrasada = card({ id: 'a', state: 2, due: '2026-11-01T00:00:00Z' });

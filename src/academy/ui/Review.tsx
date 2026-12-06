@@ -109,7 +109,7 @@ export async function loadQueue(subjectId?: string, topicIds?: string[]) {
   }));
   // El límite de nuevas ya se ha aplicado al pedirlas: aquí solo se ordena e intercala.
   const queue = buildQueue([...due, ...early, ...fresh.flat()], now, 0, Infinity, priority);
-  const freshCount = fresh.reduce((n, f) => n + f.length, 0);
+  const freshCount = countsFor(queue).nuevas; // las de verdad en la cola: ya sin hermanas enterradas
   // Si alguna asignatura con examen no recibe las nuevas que necesita para llegar, se avisa.
   const examShort = !!budget && wants.some((w) => w.examTopics && (share.get(w.key) ?? 0) < w.want && w.days <= HORIZON_DAYS);
   return {
