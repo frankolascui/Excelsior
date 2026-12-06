@@ -12,7 +12,12 @@ const LETTERED = /^(\s*)([a-zA-Z])\)\s+/;
  * viñetas raras → "- ", "1)" → "1.", tabuladores → sangría, y como mucho una línea en blanco seguida.
  */
 export function tidyText(text: string): string {
+  let fence = '';
   const lines = text.replace(/\r\n?/g, '\n').replace(/ /g, ' ').split('\n').map((raw) => {
+    // Dentro de un bloque de código (``` o ~~~) no se toca nada.
+    const f = raw.match(/^\s*(```|~~~)/);
+    if (fence) { if (f && f[1] === fence) fence = ''; return raw === '' ? '\u0000' : raw; } // \u0000 = línea en blanco protegida
+    if (f) { fence = f[1]; return raw.replace(/\s+$/, ''); }
     const line = raw.replace(/\t/g, '  ').replace(/\s+$/, '');
     if (/^\s*[-*]\s*[-*]\s*[-*][-*\s]*$/.test(line)) return '---'; // línea separadora
     const b = line.match(BULLET);
@@ -23,11 +28,12 @@ export function tidyText(text: string): string {
     if (l) return `${indent(l[1])}- **${l[2]})** ${line.slice(l[0].length)}`;
     return line;
   });
-  return lines.join('\n').replace(/\n{3,}/g, '\n\n').trim() + '\n';
+  return lines.join('\n').replace(/\n{3,}/g, '\n\n').trim().replace(/\u0000/g, '') + '\n';
 }
 
 /** Sangría de lista: cada 2-4 espacios de antes cuentan como un nivel (2 espacios en Markdown). */
 function indent(spaces: string): string {
+  if (!spaces.includes('\t') && spaces.length % 2 === 0) return spaces; // ya es Markdown válido: no se resta sangría
   const level = Math.round(spaces.length / 3);
   return '  '.repeat(level);
 }
@@ -43,7 +49,11 @@ const isMarkdownLine = (l: string) => /^\s*(#|[-*+]\s|\d+\.\s|>|\||```|\$\$|---)
  */
 export function smartFormat(text: string): string {
   const lines = tidyText(text).split('\n');
+  let fence = '';
   const out = lines.map((line, i) => {
+    const f = line.match(/^\s*(```|~~~)/);
+    if (fence) { if (f && f[1] === fence) fence = ''; return line; }
+    if (f) { fence = f[1]; return line; }
     const t = line.trim();
     if (!t || isMarkdownLine(line) || /\*\*/.test(t)) return line;
     const letters = t.replace(/[^A-Za-zÁÉÍÓÚÜÑáéíóúüñ]/g, '');
