@@ -1,5 +1,5 @@
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
-import { dueToRestore } from '../study/undodue';
+import { dueToRestore, leechNow } from '../study/undodue';
 import { countNew, deleteCard, hasCardExtras, listAllTopics, listExamDates, listReviewsSince, listSubjects, loadDue, loadNew, loadStarted, newTopicsToday, saveReview, undoReview, updateCard } from '../study/api';
 import { ensureParams } from '../study/params';
 import { allocateNew, BUDGET_OPTIONS, dailyBudget, estimateMinutes } from '../study/budget';
@@ -170,7 +170,7 @@ export function Review({ subjectId, topicIds }: { subjectId?: string; topicIds?:
     const now = new Date();
     const next: Partial<CardRow> & ReturnType<typeof answer> = answer(card, grade, now, levelOf.current(card.topic_id));
     // Sanguijuela: al fallarla por 8.ª vez se aparta de los repasos (si ya existe la columna).
-    const becameLeech = grade === 1 && becomesLeech(next.lapses) && hasCardExtras();
+    const becameLeech = leechNow(grade, card.lapses ?? 0, next.lapses ?? 0, becomesLeech) && hasCardExtras();
     if (becameLeech) next.suspended = true;
     const rest = queue.slice(1);
     // Si vuelve en pocos minutos (pasos de aprendizaje), se queda en esta sesión.

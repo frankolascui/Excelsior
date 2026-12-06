@@ -5,3 +5,8 @@
 export function dueToRestore(shown: string, realDue: string | undefined, now: Date): string {
   return realDue && new Date(shown).getTime() <= now.getTime() ? realDue : shown;
 }
+
+/** Sanguijuela: solo si ESTE fallo sumó un olvido (con 8 olvidos, un fallo en aprendizaje no la aparta otra vez). */
+export function leechNow(grade: number, lapsesBefore: number, lapsesAfter: number, isLeechCount: (n: number) => boolean): boolean {
+  return grade === 1 && lapsesAfter > lapsesBefore && isLeechCount(lapsesAfter);
+}

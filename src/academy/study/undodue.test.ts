@@ -13,3 +13,13 @@ describe('dueToRestore', () => {
     expect(dueToRestore('2026-12-05T00:00:00Z', undefined, now)).toBe('2026-12-05T00:00:00Z');
   });
 });
+
+import { leechNow } from './undodue';
+import { becomesLeech } from './srs';
+describe('leechNow', () => {
+  it('solo cuenta si el fallo sumó un olvido', () => {
+    expect(leechNow(1, 7, 8, becomesLeech)).toBe(true);
+    expect(leechNow(1, 8, 8, becomesLeech)).toBe(false); // fallo en aprendizaje: no suma
+    expect(leechNow(3, 7, 8, becomesLeech)).toBe(false);
+  });
+});
