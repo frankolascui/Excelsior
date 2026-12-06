@@ -34,7 +34,12 @@ export function ExamView({ subjectId, examId }: { subjectId: string; examId: str
     if (!exam) return false;
     const before = exam;
     setExam({ ...exam, ...p });
-    try { await updateExam(exam.id, p); sound?.(); return true; }
+    try {
+      await updateExam(exam.id, p);
+      // El calendario y las misiones se enteran antes de completar la misión (si no, la «hacían» otra vez).
+      if ('finished_at' in p || 'title' in p) studyBridge.onSimPatch?.(exam.id, { ...('finished_at' in p ? { finished_at: p.finished_at ?? null } : {}), ...('title' in p && p.title ? { title: p.title } : {}) });
+      sound?.(); return true;
+    }
     catch (e) { setExam(before); setError((e as Error).message); sfx.error(); return false; } // si falla, la pantalla vuelve a lo guardado
   }
   const examLabel = () => (subject ? `${subject.name} · ${exam?.title ?? ''}` : exam?.title ?? 'Simulacro');

@@ -21,6 +21,18 @@ let subjects: Pick<Subject, 'id' | 'name'>[] | null = null;
 let exams: ExamDate[] | null = null;
 let sims: SimSummary[] | null = null;
 let version = 0;
+/**
+ * Escrituras de aquí (crear, renombrar, mover, borrar, entregar): una lectura que empezó antes de que
+ * terminen trae datos viejos y no debe pisar la caché. `writes` cambia con cada escritura; `inflight` cuenta las que siguen en curso.
+ */
+let writes = 0;
+let inflight = 0;
+async function localWrite<T>(fn: () => Promise<T>): Promise<T> {
+  inflight++; writes++;
+  try { return await fn(); } finally { inflight--; writes++; }
+}
+/** Simulacros cuya misión ya intentó marcarlos como hechos en Academy (una vez por sesión: sin bucles). */
+const markedDone = new Set<string>();
 const listeners = new Set<() => void>();
 function setCache(patch: { subjects?: typeof subjects; exams?: typeof exams; sims?: typeof sims }) {
   if ('subjects' in patch) subjects = patch.subjects!;
@@ -40,8 +52,11 @@ const AGAIN_MS = 10 * 60_000;
 async function pull(force = false) {
   if (!active || (!force && Date.now() - lastPull < AGAIN_MS)) return;
   lastPull = Date.now();
+  const w = writes;
   try {
     const [ex, subs, sm] = await Promise.all([listExamDates(), listSubjects(), listAllExams().catch(() => null)]);
+    // Si mientras tanto hubo una escritura de aquí, esta lectura es vieja: se descarta y se lee de nuevo.
+    if (w !== writes || inflight > 0) { if (active) setTimeout(() => void pull(true), 1500); return; }
     if (active) setCache({ exams: ex, subjects: subs.map((x) => ({ id: x.id, name: x.name })), ...(sm ? { sims: sm } : {}) });
   } catch {
     /* sin tabla de exámenes, sin red o sin Academy: el calendario sigue con lo que tenía */
@@ -66,6 +81,10 @@ export function useAcademyExamsSync(game: Game) {
       if (!list || !sims) return void pull(true);
       setCache({ sims: [...sims.filter((x) => x.subject_id !== subjectId), ...list] });
     };
+    studyBridge.onSimPatch = (id, p) => {
+      writes++;
+      if (sims) setCache({ sims: sims.map((x) => (x.id === id ? { ...x, ...p } : x)) });
+    };
     studyBridge.addBlock = (title, when) => {
       gameRef.current.act((s) => addEvent(s, { title, kind: 'bloque', ...when }, Date.now()));
       sfx.place();
@@ -78,6 +97,7 @@ export function useAcademyExamsSync(game: Game) {
       document.removeEventListener('visibilitychange', onVisible);
       studyBridge.onExamDates = null;
       studyBridge.onSims = null;
+      studyBridge.onSimPatch = null;
       studyBridge.addBlock = null;
       active = false;
       setCache({ exams: null, subjects: null, sims: null });
@@ -89,11 +109,12 @@ export function useAcademyExamsSync(game: Game) {
     // Una misión de simulacro completada aquí (a mano) = simulacro hecho en papel en Academy.
     if (sm) {
       for (const q of game.state.quests) {
-        const sim = q.academy && q.completedAt ? sm.find((x) => x.id === q.academy!.simId && !x.finished_at) : undefined;
+        const sim = q.academy && q.completedAt ? sm.find((x) => x.id === q.academy!.simId && !x.finished_at && !markedDone.has(x.id)) : undefined;
         if (!sim) continue;
+        markedDone.add(sim.id); // un intento por sesión: si falla, no se reintenta en bucle
         const at = new Date(q.completedAt!).toISOString();
         setCache({ sims: sm.map((x) => (x.id === sim.id ? { ...x, finished_at: at } : x)) });
-        void updateExam(sim.id, { finished_at: at }).catch(() => pull(true));
+        void localWrite(() => updateExam(sim.id, { finished_at: at })).catch(() => pull(true));
         return; // el efecto vuelve a pasar con la caché nueva
       }
     }
@@ -110,7 +131,7 @@ export function useAcademyExamsSync(game: Game) {
 /** Nuevo examen desde el calendario: se crea en Academy y su evento, aquí. Devuelve el error, si lo hay. */
 export async function createAcademyExam(game: Game, f: { subjectId: string; title: string; day: string } & Pick<CalendarEvent, 'time' | 'end' | 'color'>): Promise<string | null> {
   try {
-    const exam = await createExamDate({ subject_id: f.subjectId, title: f.title.trim(), date: f.day, topic_ids: [] });
+    const exam = await localWrite(() => createExamDate({ subject_id: f.subjectId, title: f.title.trim(), date: f.day, topic_ids: [] }));
     if (exams) setCache({ exams: [...exams, exam] });
     const name = subjects?.find((x) => x.id === f.subjectId)?.name ?? 'Academy';
     game.act((s) => addAcademyEvent(s, exam, name, { time: f.time, end: f.end, color: f.color }, Date.now()));
@@ -127,7 +148,7 @@ export async function pushAcademyExam(ev: Pick<CalendarEvent, 'academy' | 'title
     const id = ev.academy.examId, patch = { title: ev.title.trim(), date: ev.day };
     // Primero aquí, para que el calendario no lo devuelva a como estaba mientras se guarda.
     if (exams) setCache({ exams: exams.map((x) => (x.id === id ? { ...x, ...patch } : x)) });
-    await updateExamDate(id, patch);
+    await localWrite(() => updateExamDate(id, patch));
     return null;
   } catch (e) {
     void pull(true);
@@ -137,7 +158,7 @@ export async function pushAcademyExam(ev: Pick<CalendarEvent, 'academy' | 'title
 
 export async function deleteAcademyExam(examId: string): Promise<string | null> {
   try {
-    await deleteExamDate(examId);
+    await localWrite(() => deleteExamDate(examId));
     if (exams) setCache({ exams: exams.filter((x) => x.id !== examId) });
     return null;
   } catch (e) {
