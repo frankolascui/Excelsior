@@ -46,3 +46,13 @@ describe('simulacros', () => {
     expect(t.indexOf('## 1. Pregunta')).toBeLessThan(t.indexOf('Mi respuesta'));
   });
 });
+
+describe('lectura de nota y duración (D)', () => {
+  it('«anota 5» no es una nota', () => { expect(gradeFromCorrection('Te anota 5 cosas')).toBeNull(); });
+  it('«Nota: 8,3 / 10» sigue valiendo', () => { expect(gradeFromCorrection('**Nota: 8,3 / 10.**')).toBe(8.3); });
+  it('lee «1h30» y busca más allá del primer «Tiempo»', () => {
+    expect(timeLimitFromStatement('Duración: 1h30')).toBe(90);
+    expect(timeLimitFromStatement('Tiempo medio por pregunta: variable.\nDuración: 50 min')).toBe(50);
+    expect(timeLimitFromStatement('Tiempo: 1 h 30 min')).toBe(90);
+  });
+});
