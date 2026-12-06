@@ -9,3 +9,11 @@ describe('insertLine', () => {
   });
   it('posición fuera de rango no rompe', () => { expect(insertLine('ab', 99, 'X')).toBe('ab\nX\n'); });
 });
+
+import { pickUpdateTargets } from './insert';
+describe('pickUpdateTargets (Binder)', () => {
+  it('dos archivos con el mismo título: solo el primero actualiza la hoja', () => {
+    const ex = new Map([['tema 1', { id: 'p1' }]]);
+    expect(pickUpdateTargets(['Tema 1', 'Tema 1', 'Otro'], ex, (t) => t.toLowerCase())).toEqual([{ id: 'p1' }, undefined, undefined]);
+  });
+});
