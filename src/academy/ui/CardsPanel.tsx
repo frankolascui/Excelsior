@@ -39,10 +39,16 @@ export function CardsPanel({ subjectId, topicId, onTopicsChanged, access = 'owne
   const [drafts, setDrafts] = useState<Draft[]>(() => loadDrafts(topicId));
   useEffect(() => { setDrafts(loadDrafts(topicId)); }, [topicId]);
   const keepDrafts = (next: Draft[]) => { saveDrafts(topicId, next); setDrafts(next); };
+  const approving = useRef(false);
   async function approve(list: Draft[]) {
     if (!list.length) return;
     const ids = new Set(list.map((d) => d.id));
-    await act(() => createCards(list.map((d) => ({ topic_id: topicId, front: d.front.trim(), back: d.back.trim() }))), sfx.reward);
+    if (approving.current) return;
+    approving.current = true;
+    try {
+      const ok = await act(() => createCards(list.map((d) => ({ topic_id: topicId, front: d.front.trim(), back: d.back.trim() }))), sfx.reward);
+      if (!ok) return; // si falló, los borradores se quedan para reintentar
+    } finally { approving.current = false; }
     keepDrafts(loadDrafts(topicId).filter((d) => !ids.has(d.id)));
   }
   const [error, setError] = useState<string | null>(null);
@@ -55,8 +61,8 @@ export function CardsPanel({ subjectId, topicId, onTopicsChanged, access = 'owne
   const reload = () => api.list(topicId).then(setCards).catch((e) => setError(friendly(e.message)));
   useEffect(() => { reload(); }, [topicId]);
 
-  async function act(fn: () => Promise<unknown>, sound: () => void = sfx.drop) {
-    try { setError(null); await fn(); sound(); await reload(); } catch (err) { setError(friendly((err as Error).message)); sfx.error(); }
+  async function act(fn: () => Promise<unknown>, sound: () => void = sfx.drop): Promise<boolean> {
+    try { setError(null); await fn(); sound(); await reload(); return true; } catch (err) { setError(friendly((err as Error).message)); sfx.error(); return false; }
   }
 
   function add(e?: React.FormEvent) {
