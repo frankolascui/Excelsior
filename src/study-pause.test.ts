@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   createProfile, currentStudyPause, dayKey, emptyState, endStudyPause, habitAtRisk, habitStreak, markPauseShifted,
-  pausesToShift, shiftDay, startStudyPause, studyPausedOn,
+  pauseSinceIso, pausesToShift, shiftDay, startStudyPause, studyPausedOn,
 } from './game';
 import { foundAcademy, ACADEMY_HABIT_ID } from './academy-game';
 import { shieldableDay } from './economy';
@@ -81,5 +81,14 @@ describe('pausa de las tarjetas', () => {
     const id = s.habits[0].id;
     s = { ...s, habitCompletions: [-8, -7, -6].map((n) => ({ id: `c${n}`, habitId: id, day: day(n), at: shiftDay(NOW, n) })), studyPauses: [{ id: 'p', from: day(-5), until: day(-1) }] };
     expect(habitStreak(s, id, NOW)).toBe(0);
+  });
+});
+
+describe('pauseSinceIso (A8)', () => {
+  it('cuenta como «repasada en la pausa» solo desde el final del primer día: lo repasado ese día antes de pausar sí se mueve', () => {
+    const since = new Date(pauseSinceIso('2026-12-10'));
+    expect(since.getTime()).toBe(new Date(2026, 11, 11).getTime());
+    expect(new Date(2026, 11, 10, 9).getTime()).toBeLessThan(since.getTime()); // repasada a las 9 del primer día → se mueve
+    expect(new Date(2026, 11, 12, 9).getTime()).toBeGreaterThan(since.getTime()); // repasada en plena pausa → no
   });
 });

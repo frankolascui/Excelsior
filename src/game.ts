@@ -310,6 +310,15 @@ export function pausesToShift(s: GameState, now: number): { pause: StudyPause; d
   });
 }
 
+/**
+ * Desde cuándo una tarjeta cuenta como «repasada durante la pausa» (y no se mueve): el final del primer día de pausa.
+ * Así, lo que repasaste el mismo día antes de pausar sí se mueve (su fecha caía dentro de la pausa).
+ */
+export function pauseSinceIso(fromDay: string): string {
+  const [y, m, d] = fromDay.split('-').map(Number);
+  return new Date(y, m - 1, d + 1).toISOString();
+}
+
 export function markPauseShifted(s: GameState, id: string, days: number): GameState {
   return { ...s, studyPauses: (s.studyPauses ?? []).map((p) => (p.id === id ? { ...p, shifted: days } : p)) };
 }

@@ -387,13 +387,18 @@ export async function listAllReviews(): Promise<import('./optimize').RawReview[]
 /**
  * Al terminar una pausa, las fechas de repaso de las tarjetas ya empezadas se mueven `days` días hacia delante,
  * como si el tiempo se hubiera parado: al volver no hay una montaña de repasos atrasados.
- * Las que repasaste durante la pausa (last_review desde `fromIso`) ya tienen su fecha nueva y no se tocan.
- * Se escriben en tandas de 500 con upsert (una sola petición por tanda). Devuelve cuántas se movieron.
+ * Las que repasaste después de `sinceIso` ya tienen su fecha nueva y no se tocan.
+ * Lo hace el servidor en una sola operación y apunta la pausa (supabase/13-pausa.sql): aunque se corte la red
+ * o la abran dos dispositivos a la vez, cada pausa se aplica una sola vez. Devuelve cuántas movió (0 si ya estaba hecha).
+ * Sin ese SQL, lo hace el navegador como antes (en tandas de 500), con el riesgo de mover dos veces si se corta.
  */
-export async function shiftDueForPause(fromIso: string, days: number, onProgress?: (done: number, total: number) => void): Promise<number> {
+export async function shiftDueForPause(pauseId: string, sinceIso: string, days: number, onProgress?: (done: number, total: number) => void): Promise<number> {
   if (days <= 0) return 0;
+  const rpc = await sb().rpc('study_shift_pause', { p_pause_id: pauseId, p_since: sinceIso, p_days: days });
+  if (!rpc.error) return Math.max(0, Number(rpc.data ?? 0));
+  if (!/study_shift_pause|function|schema cache|does not exist|PGRST202/i.test(`${rpc.error.message} ${rpc.error.code ?? ''}`)) throw new Error(rpc.error.message);
   const cards = await selectCards((cols) => paged(() => sb().from('study_cards').select(cols).eq('user_id', me()).neq('state', 0)
-    .or(`last_review.is.null,last_review.lt."${fromIso}"`).order('id')));
+    .or(`last_review.is.null,last_review.lt."${sinceIso}"`).order('id')));
   const ms = days * 86_400_000;
   const rows = cards.map((c) => ({ ...c, due: new Date(new Date(c.due).getTime() + ms).toISOString() }));
   for (let i = 0; i < rows.length; i += 500) {

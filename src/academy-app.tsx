@@ -9,7 +9,7 @@ import { Icon } from './icons';
 import { InfoTip } from './infotip';
 import { confetti } from './confetti';
 import { academyFounded, cardsToday, foundAcademy, recordExam, recordStudy, STUDY_RULES } from './academy-game';
-import { currentStudyPause, dayKey, habitStreak, markPauseShifted, pausesToShift, studyPausedOn } from './game';
+import { currentStudyPause, dayKey, habitStreak, markPauseShifted, pauseSinceIso, pausesToShift, studyPausedOn } from './game';
 import { StudyPauseControl } from './study-pause-ui';
 import { shiftDueForPause } from './academy/study/api';
 import { resetTodayCache } from './academy/ui/Review';
@@ -113,8 +113,7 @@ export default function AcademyApp({ game }: { game: Game }) {
     setShifting({ done: 0, total: 0 });
     (async () => {
       for (const { pause, days } of toShift) {
-        const fromIso = new Date(`${pause.from}T00:00:00`).toISOString();
-        await shiftDueForPause(fromIso, days, (done, total) => setShifting({ done, total }));
+        await shiftDueForPause(pause.id, pauseSinceIso(pause.from), days, (done, total) => setShifting({ done, total }));
         act((s) => markPauseShifted(s, pause.id, days));
       }
       resetTodayCache();
