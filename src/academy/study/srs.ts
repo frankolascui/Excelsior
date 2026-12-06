@@ -7,7 +7,7 @@ import type { CardRow, Level } from './types';
  * Ajustes del algoritmo.
  * - request_retention 0.9: busca que recuerdes el 90 % de las tarjetas cuando te las pregunta (el valor por defecto de Anki con FSRS).
  * - enable_fuzz: mueve un poco las fechas para que las tarjetas creadas juntas no vuelvan todas el mismo día.
- * - learning_steps: 10 min y 1 día (Nicolas, 2026-12-05: el salto de 15 min a 2 días era demasiado grande); después, `spread` deja los 4 botones claramente separados.
+ * - learning_steps: un solo paso de 10 min; después, `spread` deja los 4 botones claramente separados.
  */
 export const NEW_PER_DAY = 20;
 
@@ -38,7 +38,7 @@ export const userParams = () => userW;
 export function schedulerFor(level: Level = 'equilibrado') {
   let s = schedulers.get(level);
   if (!s) {
-    s = fsrs(generatorParameters({ request_retention: LEVELS[level].retention, enable_fuzz: true, learning_steps: ['10m', '1d'], relearning_steps: ['10m'], ...(userW ? { w: [...userW] } : {}) }));
+    s = fsrs(generatorParameters({ request_retention: LEVELS[level].retention, enable_fuzz: true, learning_steps: ['10m'], relearning_steps: ['10m'], ...(userW ? { w: [...userW] } : {}) }));
     schedulers.set(level, s);
   }
   return s;
