@@ -18,7 +18,8 @@ export { cleanDocHtml };
 
 const TEXT_COLORS = ['#111827', '#dc2626', '#ea580c', '#16a34a', '#2563eb', '#7c3aed'];
 const MARK_COLORS = ['#fde047', '#fdba74', '#86efac', '#93c5fd', '#d8b4fe', '#fda4af'];
-const MAX_IMG = 900_000; // bytes por imagen: el documento entero se guarda en una fila.
+export const MAX_IMG = 300_000; // bytes por imagen (base64 pesa 4/3): el documento entero cabe en 500 000 caracteres.
+export const MAX_DOC_CHARS = 500_000; // mismo límite que el check de supabase/11-material.sql
 
 const readDataUrl = (b: Blob) => new Promise<string>((ok, no) => {
   const r = new FileReader(); r.onload = () => ok(String(r.result)); r.onerror = () => no(r.error); r.readAsDataURL(b);
@@ -42,8 +43,13 @@ export default function DocEditor({ id, title, content, onTitle, onSaved }: {
     if (html === null) return;
     pending.current = null;
     setState('guardando');
-    try { await updateMaterial(id, { content: cleanDocHtml(html) }); setState('guardado'); setErr(null); onSaved?.(); }
-    catch (e) { setState('error'); setErr((e as Error).message); pending.current = html; }
+    const clean = cleanDocHtml(html);
+    if (clean.length > MAX_DOC_CHARS) {
+      setState('error'); setErr('El documento es demasiado grande para guardarse (máx. 500 000 caracteres). Quita imágenes o divídelo en dos.');
+      pending.current = pending.current ?? html; return;
+    }
+    try { await updateMaterial(id, { content: clean }); setState('guardado'); setErr(null); onSaved?.(); }
+    catch (e) { setState('error'); setErr((e as Error).message); if (pending.current === null) pending.current = html; }
   }
 
   const editor = useEditor({
@@ -83,7 +89,7 @@ export default function DocEditor({ id, title, content, onTitle, onSaved }: {
   async function putImage(file: File) {
     try {
       const small = await shrinkImage(file);
-      if (small.size > MAX_IMG) { setErr('La imagen pesa demasiado (máx. 900 KB tras comprimir). Usa una más pequeña.'); return; }
+      if (small.size > MAX_IMG) { setErr('La imagen pesa demasiado (máx. 300 KB tras comprimir). Usa una más pequeña.'); return; }
       const src = await readDataUrl(small);
       setErr(null);
       editor?.chain().focus().setImage({ src, alt: file.name.replace(/\.[^.]+$/, '') }).run();
