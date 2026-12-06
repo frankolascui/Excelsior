@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { listAllTopics, listCardStats, listReviewsSince, listSubjects } from '../study/api';
+import { ensureParams } from '../study/params';
 import { routeToHash } from '../study/logic';
 import { LEVELS } from '../study/srs';
 import { dailyCounts, estimatedRetention, forecast, loadWarning, mastery, MASTERED_DAYS, secondsPerCard, streak, trueRetention, weakTopics, type CardStat, type ReviewLog } from '../study/stats';
@@ -27,7 +28,7 @@ export function Stats({ subjectId }: { subjectId?: string }) {
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    Promise.all([listReviewsSince(STREAK_DAYS), listCardStats(), listAllTopics(), listSubjects()])
+    Promise.all([listReviewsSince(STREAK_DAYS), listCardStats(), listAllTopics(), listSubjects(), ensureParams()]) // sin tus parámetros de FSRS la retención estimada saldría con los de fábrica
       .then(([reviews, cards, topics, subjects]) => setData({ reviews, cards, topics, subjects }))
       .catch((e) => setError(friendly(e.message)));
   }, []);
