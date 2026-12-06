@@ -70,3 +70,11 @@ describe('retención estimada (FSRS)', () => {
     expect(estimatedRetention([{ ...base, state: 0, stability: 0, last_review: null }], now).pct).toBeNull();
   });
 });
+
+describe('streak más larga de 30 días (B15)', () => {
+  it('cuenta 60 días seguidos si hay repasos de 60 días', () => {
+    const today = new Date(2026, 11, 6, 12);
+    const reviews = Array.from({ length: 60 }, (_, i) => ({ rating: 3, state: 2, reviewed_at: new Date(2026, 11, 6 - i, 9).toISOString(), duration_ms: 1000, topic_id: 't' }));
+    expect(streak(reviews, today)).toBe(60);
+  });
+});

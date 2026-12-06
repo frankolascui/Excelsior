@@ -99,7 +99,7 @@ function ExamCard({ exam, allExams, topics, level, perDay, daysLeft, open, topic
 }) {
   const [data, setData] = useState<Awaited<ReturnType<typeof loadPlanData>> | null>(null);
   const [blockFor, setBlockFor] = useState<string | null>(null);
-  useEffect(() => { loadPlanData(exam, topicIds, level, allExams).then(setData).catch(() => setData(null)); }, [topicIds.join(','), exam.id, exam.date]);
+  useEffect(() => { loadPlanData(exam, topicIds, level, allExams).then(setData).catch(() => setData(null)); }, [topicIds.join(','), exam.id, exam.date, level]);
   const newLeft = data ? [...data.newByTopic.values()].reduce((a, b) => a + b, 0) : 0;
   const insight = data ? (() => {
     const now = new Date();

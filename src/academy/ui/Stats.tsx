@@ -20,12 +20,14 @@ const fmtDay = (d: Date) => d.toLocaleDateString('es-ES', { day: 'numeric', mont
 const fmtWeekday = (d: Date) => d.toLocaleDateString('es-ES', { weekday: 'short', day: 'numeric' });
 
 /** Estadísticas: cómo vas, qué te espera y dónde fallas. Se puede filtrar por asignatura. */
+const STREAK_DAYS = 120; // la racha puede ser mayor de 30 días
+
 export function Stats({ subjectId }: { subjectId?: string }) {
   const [data, setData] = useState<{ reviews: ReviewLog[]; cards: CardStat[]; topics: Topic[]; subjects: Subject[] } | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    Promise.all([listReviewsSince(30), listCardStats(), listAllTopics(), listSubjects()])
+    Promise.all([listReviewsSince(STREAK_DAYS), listCardStats(), listAllTopics(), listSubjects()])
       .then(([reviews, cards, topics, subjects]) => setData({ reviews, cards, topics, subjects }))
       .catch((e) => setError(friendly(e.message)));
   }, []);
@@ -34,7 +36,8 @@ export function Stats({ subjectId }: { subjectId?: string }) {
     if (!data) return null;
     const subjectOf = new Map(data.topics.map((t) => [t.id, t.subject_id]));
     const inSubject = (tid: string | null) => !subjectId || (tid !== null && subjectOf.get(tid) === subjectId);
-    const reviews = data.reviews.filter((r) => inSubject(r.topic_id));
+    const since30 = Date.now() - 30 * 86_400_000; // las cifras de 30 días no cambian; solo la racha mira más atrás
+    const reviews = data.reviews.filter((r) => inSubject(r.topic_id) && new Date(r.reviewed_at).getTime() >= since30);
     const cards = data.cards.filter((c) => inSubject(c.topic_id));
     const next = forecast(cards, 14);
     return {
