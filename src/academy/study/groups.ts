@@ -86,8 +86,13 @@ export async function listGroups(): Promise<(Group & { role: GroupRole; members:
 export async function createGroup(name: string): Promise<Group> {
   return check(await sb().from('study_groups').insert({ name }).select('id, name, owner_id, created_at').single()) as Group;
 }
-export async function renameGroup(id: string, name: string) { check(await sb().from('study_groups').update({ name }).eq('id', id)); }
-export async function deleteGroup(id: string) { check(await sb().from('study_groups').delete().eq('id', id)); }
+/** Una escritura que RLS rechaza no da error: devuelve 0 filas. Eso no es «hecho»; se avisa. */
+function changed(res: { data: unknown; error: { message: string } | null }): void {
+  const rows = check(res as never) as unknown;
+  if (Array.isArray(rows) && rows.length === 0) throw new Error('No tienes permiso para hacer este cambio.');
+}
+export async function renameGroup(id: string, name: string) { changed(await sb().from('study_groups').update({ name }).eq('id', id).select()); }
+export async function deleteGroup(id: string) { changed(await sb().from('study_groups').delete().eq('id', id).select()); }
 
 export async function getGroup(id: string): Promise<Group | null> {
   return check(await sb().from('study_groups').select('id, name, owner_id, created_at').eq('id', id).maybeSingle()) as Group | null;
@@ -111,10 +116,10 @@ async function profilesOf(ids: string[]): Promise<Record<string, Friend>> {
 }
 
 export async function setMemberRole(groupId: string, userId: string, role: LinkRole) {
-  check(await sb().from('study_group_members').update({ role }).eq('group_id', groupId).eq('user_id', userId));
+  changed(await sb().from('study_group_members').update({ role }).eq('group_id', groupId).eq('user_id', userId).select());
 }
 export async function removeMember(groupId: string, userId: string) {
-  check(await sb().from('study_group_members').delete().eq('group_id', groupId).eq('user_id', userId));
+  changed(await sb().from('study_group_members').delete().eq('group_id', groupId).eq('user_id', userId).select());
 }
 export const leaveGroup = (groupId: string) => removeMember(groupId, uid());
 
@@ -168,7 +173,7 @@ export async function shareSubject(groupId: string, subjectId: string) {
   check(await sb().from('study_group_subjects').insert({ group_id: groupId, subject_id: subjectId }));
 }
 export async function unshareSubject(groupId: string, subjectId: string) {
-  check(await sb().from('study_group_subjects').delete().eq('group_id', groupId).eq('subject_id', subjectId));
+  changed(await sb().from('study_group_subjects').delete().eq('group_id', groupId).eq('subject_id', subjectId).select());
 }
 /** Copia la asignatura (temas, hojas y tarjetas sin empezar) a tu estantería. Devuelve la nueva. */
 export async function copySubject(subjectId: string): Promise<string> {
