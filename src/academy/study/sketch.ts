@@ -9,6 +9,7 @@
 //   texto(6, 5, "Ácido + pepsina")
 //
 // Las medidas van en cuadros: x hacia la derecha, y hacia ABAJO (como se lee una hoja).
+import { stripComment } from './comments';
 
 export type SketchFn = 'caja' | 'circulo' | 'elipse' | 'rombo' | 'texto' | 'linea' | 'flecha' | 'trazo';
 
@@ -89,7 +90,7 @@ export function parseSketch(code: string): Sketch {
   code.split('\n').forEach((raw, i) => {
     const line = i + 1;
     // Comentarios con // o # (fuera de comillas basta con mirar si hay comillas antes).
-    const text = raw.replace(/\s*(?:\/\/|#)(?=(?:[^"]*"[^"]*")*[^"]*$).*$/, '').trim();
+    const text = stripComment(raw).trim();
     if (!text) return;
     if (/^-{3,}$/.test(text)) { if (items.some((c) => c.step === step)) step++; return; }
     if (deaccent(text).toLowerCase() === 'claro') { light = true; return; }

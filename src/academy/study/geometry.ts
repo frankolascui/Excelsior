@@ -10,6 +10,7 @@
 //   c2 = circulo(B, A) discontinua color=verde
 //   ---
 //   m = mediatriz(A, B) color=rojo nombre="Mediatriz"
+import { stripComment } from './comments';
 
 export type GeoArg = { kind: 'num'; value: number } | { kind: 'ref'; name: string } | { kind: 'str'; value: string };
 
@@ -185,7 +186,7 @@ export function parseGeometry(code: string): Geometry {
   const sliders = new Set<string>();
   code.split('\n').forEach((raw, i) => {
     const line = i + 1;
-    const text = raw.replace(/\s*(\/\/|#).*$/, '').trim(); // comentarios con // o #
+    const text = stripComment(raw).trim(); // comentarios con // o #
     if (!text) return;
     if (/^-{3,}$/.test(text)) { if (commands.some((c) => c.step === step)) step++; return; }
     const flag = deaccent(text).toLowerCase();
