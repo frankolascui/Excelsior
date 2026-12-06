@@ -32,8 +32,10 @@ export function ExamView({ subjectId, examId }: { subjectId: string; examId: str
   /** Cambia el simulacro en pantalla y en la base de datos. */
   async function patch(p: Partial<Exam>, sound?: () => void): Promise<boolean> {
     if (!exam) return false;
+    const before = exam;
     setExam({ ...exam, ...p });
-    try { await updateExam(exam.id, p); sound?.(); return true; } catch (e) { setError((e as Error).message); sfx.error(); return false; }
+    try { await updateExam(exam.id, p); sound?.(); return true; }
+    catch (e) { setExam(before); setError((e as Error).message); sfx.error(); return false; } // si falla, la pantalla vuelve a lo guardado
   }
   const examLabel = () => (subject ? `${subject.name} · ${exam?.title ?? ''}` : exam?.title ?? 'Simulacro');
 
@@ -106,6 +108,7 @@ function Doing({ exam, onFinish, onError }: { exam: Exam; onFinish: (answers: st
   const [now, setNow] = useState(Date.now());
   const latest = useRef(answers);
   latest.current = answers;
+  const lastSaved = useRef(exam.answers); // lo último que sabemos que está en la base de datos
 
   // El reloj cuenta desde started_at (guardado en la base de datos): si recargas la página, no se pierde.
   useEffect(() => { const t = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(t); }, []);
@@ -113,9 +116,11 @@ function Doing({ exam, onFinish, onError }: { exam: Exam; onFinish: (answers: st
   useEffect(() => {
     if (answers === exam.answers && saved) return;
     setSaved(false);
-    const t = setTimeout(() => updateExam(exam.id, { answers: latest.current }).then(() => setSaved(true)).catch((e) => onError(e.message)), 1500);
+    const t = setTimeout(() => { const a = latest.current; updateExam(exam.id, { answers: a }).then(() => { lastSaved.current = a; setSaved(true); }).catch((e) => onError(e.message)); }, 1500);
     return () => clearTimeout(t);
   }, [answers]);
+  // Al salir de la pantalla (o entregar) con texto sin guardar, se guarda ya: no se pierde lo de los últimos 1,5 s.
+  useEffect(() => () => { if (latest.current !== lastSaved.current) void updateExam(exam.id, { answers: latest.current }).catch(() => {}); }, []);
 
   const elapsed = (now - new Date(exam.started_at!).getTime()) / 1000;
   const limit = exam.time_limit_min ? exam.time_limit_min * 60 : null;
