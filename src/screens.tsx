@@ -257,12 +257,11 @@ export function Dashboard({
         )}
       </section>
 
-      <AcademyPanel state={state} now={now} />
-
       {healthFounded(state) && <SleepClockCard onRecord={() => openSystemHabit('health')} />}
 
       <div className={state.habits.length > 0 ? 'columns' : 'columns one'}>
         <div className="col-stack">
+        <AcademyPanel state={state} now={now} />
         {(pending.length > 0 || !fresh) && <TomorrowPanel game={game} now={now} />}
         <RemindersPanel game={game} now={now} />
         {/* en escritorio llena el hueco bajo los recordatorios; en el móvil baja tras los hábitos (CSS) */}
