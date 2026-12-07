@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { countNew, newTopicsToday, createExamDate, deleteExamDate, listExamDates, listExams, listExercises, listReviewsSince, loadStarted, updateExamDate, type ExamSummary } from '../study/api';
 import { adapt, topicProgress, trend, verdict, type Adaptation, type Trend, type TopicProgress, type Verdict } from '../study/progress';
-import { buildPlan, LEVEL_LABEL, simsForExam, examTopics, FINAL_DAYS, finalReview, upcoming, type PlanDay, type PlanItem, type PlanItemKind } from '../study/plan';
+import { buildPlan, LEVEL_LABEL, levelOfScore, saveDominated, simsForExam, examTopics, FINAL_DAYS, finalReview, upcoming, type PlanDay, type PlanItem, type PlanItemKind } from '../study/plan';
 import { forecast, secondsPerCard } from '../study/stats';
 import { routeToHash } from '../study/logic';
 import { BlockAdd } from '../../block-add';
@@ -113,6 +113,7 @@ function ExamCard({ exam, allExams, topics, level, perDay, daysLeft, open, topic
     const tr = trend(data.reviews, now);
     const graded = data.sims.filter((x) => x.grade !== null);
     const ad = adapt(prog, tr, { target: LEVELS[data.level]?.retention ?? 0.85, newLeft, daysLeft, lastGrade: graded.length ? graded[graded.length - 1].grade : null });
+    saveDominated(exam.id, prog.filter((t) => levelOfScore(t.score) === 'dominado').map((t) => t.id), now);
     return { prog, tr, ad, v: verdict(prog, daysLeft) };
   })() : null;
   const plan = data ? (() => {

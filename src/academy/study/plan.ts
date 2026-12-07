@@ -57,6 +57,29 @@ export function newQuota(o: { levelPerDay: number; newFactor?: number; newLeft: 
   return Math.max(Math.ceil(o.levelPerDay * (o.newFactor ?? 1)), pacedNewPerDay(o.newLeft, o.daysLeft - LAST_NEW_DAY));
 }
 
+/**
+ * Temas dominados (≥90 %) de los exámenes cercanos: sus tarjetas nuevas esperan a después del examen
+ * (Nicolas, 2026-12-07: un tema dominado solo lleva su último repaso). El plan los calcula y los guarda aquí
+ * para que la cola de repaso haga lo mismo sin volver a calcular el dominio. Solo vale para hoy.
+ */
+const DOMINATED_KEY = 'excelsior:acad-dominated';
+const todayKey = (d = new Date()) => `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`;
+export function saveDominated(examId: string, topicIds: readonly string[], now = new Date()) {
+  try {
+    const raw = JSON.parse(localStorage.getItem(DOMINATED_KEY) ?? 'null') as { day: string; byExam: Record<string, string[]> } | null;
+    const byExam = raw && raw.day === todayKey(now) ? raw.byExam : {};
+    byExam[examId] = [...topicIds];
+    localStorage.setItem(DOMINATED_KEY, JSON.stringify({ day: todayKey(now), byExam }));
+  } catch { /* sin almacenamiento */ }
+}
+export function loadDominated(now = new Date()): Set<string> {
+  try {
+    const raw = JSON.parse(localStorage.getItem(DOMINATED_KEY) ?? 'null') as { day: string; byExam: Record<string, string[]> } | null;
+    if (!raw || raw.day !== todayKey(now)) return new Set();
+    return new Set(Object.values(raw.byExam).flat());
+  } catch { return new Set(); }
+}
+
 /** Simulacros que cuentan para un examen: de su asignatura y sus temas, y creados después del examen anterior (o, si no hay, en los 35 días previos). */
 export function simsForExam<T extends { subject_id: string; topic_ids: string[]; created_at: string }>(
   sims: readonly T[], exam: Pick<ExamDate, 'id' | 'subject_id' | 'date' | 'topic_ids'>, exams: readonly Pick<ExamDate, 'id' | 'subject_id' | 'date'>[],
@@ -268,12 +291,14 @@ export function buildPlan(p: PlanInput): Plan {
   const when = simDays(daysLeft);
   const nSims = when.length;
   const lastNewDay = LAST_NEW_DAY; // a partir de D-2, nada nuevo
-  const newLeft = [...p.newByTopic.values()].reduce((a, b) => a + b, 0);
+  // Un tema dominado solo lleva su último repaso: sus nuevas esperan a después del examen.
+  const dominated = new Set(p.scores ? topics.filter((t) => levelOfScore(p.scores!.get(t.id)) === 'dominado').map((t) => t.id) : []);
+  const newLeft = topics.reduce((a, t) => a + (dominated.has(t.id) ? 0 : p.newByTopic.get(t.id) ?? 0), 0);
   const per = newQuota({ levelPerDay: p.levelPerDay, newFactor: p.newFactor, newLeft, daysLeft });
   const doneToday = Math.max(0, p.newDoneToday ?? 0);
   const weak = p.weak ?? new Set<string>();
   const byWeak = <T extends { id: string }>(l: readonly T[]) => [...l].sort((a, b) => Number(weak.has(b.id)) - Number(weak.has(a.id)));
-  const left = new Map(topics.map((t) => [t.id, p.newByTopic.get(t.id) ?? 0]));
+  const left = new Map(topics.map((t) => [t.id, dominated.has(t.id) ? 0 : p.newByTopic.get(t.id) ?? 0]));
   const name = new Map(topics.map((t, i) => [t.id, t.title || `Tema ${i + 1}`]));
 
   // Días de fallos: el siguiente a cada simulacro (dos si la nota fue baja); si el siguiente es el examen, el mismo día.

@@ -127,6 +127,13 @@ describe('plan por nivel de dominio', () => {
     expect(mine).toEqual([{ rest: 2, kind: 'ultimo' }]);
   });
 
+  it('tema dominado con tarjetas nuevas: solo su último repaso, sin «nuevas» (esperan a después del examen)', () => {
+    const p = buildPlan(base(14, [['t1', 95], ['t2', 0]], { levelPerDay: 10, newByTopic: new Map([['t1', 30], ['t2', 20]]) }));
+    expect(forTopic(p, 't1')).toEqual([{ rest: 2, kind: 'ultimo' }]);
+    expect(forTopic(p, 't2').some((x) => x.kind === 'nuevas')).toBe(true);
+    expect(p.warn).toBeUndefined(); // las nuevas del tema dominado no cuentan como «no da tiempo»
+  });
+
   it('tema al 0 %: una actividad cada 2 días, nunca dos días seguidos y rota esquema, Compruébalo y ejercicios', () => {
     const p = buildPlan(base(14, [['t1', 100], ['t2', 0]]));
     const mine = forTopic(p, 't2');

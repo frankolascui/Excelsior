@@ -5,7 +5,7 @@ import { countNew, deleteCard, hasCardExtras, listAllTopics, listExamDates, list
 import { ensureParams } from '../study/params';
 import { allocateNew, BUDGET_OPTIONS, dailyBudget, estimateMinutes } from '../study/budget';
 import { secondsPerCard } from '../study/stats';
-import { examTopics, FINAL_DAYS, finalToday, HORIZON_DAYS, newQuota, topicPriority, upcoming, type KeyValue } from '../study/plan';
+import { examTopics, FINAL_DAYS, finalToday, HORIZON_DAYS, loadDominated, newQuota, topicPriority, upcoming, type KeyValue } from '../study/plan';
 import { routeToHash } from '../study/logic';
 import { answer, buildQueue, countsFor, becomesLeech, GRADES, LEECH_LAPSES, LEVELS, newRoom, previewIntervals, requeueIndex, sessionSummary } from '../study/srs';
 import type { CardRow, ExamDate, Level, Subject, Topic } from '../study/types';
@@ -87,13 +87,15 @@ export async function loadQueue(subjectId?: string, topicIds?: string[]) {
   // Nuevas que quiere cada asignatura: el límite de su nivel o, con examen cerca, las que hagan falta.
   type Want = { key: string; want: number; examTopics: string[] | null; rest: string[]; levelRoom: number; days: number };
   const wants: Want[] = [];
+  const dominated = loadDominated(now);
   for (const [sid, levelRoom] of room) {
     const mine = scopeTopics.filter((t) => subjectOf.get(t) === sid);
     if (!mine.length) continue;
     const e = nextExam.get(sid);
     if (!e) { wants.push({ key: sid, want: levelRoom, examTopics: null, rest: mine, levelRoom, days: Infinity }); continue; }
     const eTopics = new Set(examTopics(e, topicsOfSubject));
-    const inExam = mine.filter((t) => eTopics.has(t));
+    // Temas dominados del examen: sus nuevas esperan a después del examen (ni en el examen ni en «el resto»).
+    const inExam = mine.filter((t) => eTopics.has(t) && !dominated.has(t));
     const left = inExam.reduce((n, t) => n + (newLeft.get(t) ?? 0), 0);
     const need = Math.max(0, newQuota({ levelPerDay: LEVELS[levelOf.get(sid) ?? 'equilibrado'].newPerDay, newLeft: left, daysLeft: e.daysLeft }) - (done.get(sid) ?? 0));
     wants.push({ key: sid, want: need, examTopics: inExam, rest: mine.filter((t) => !eTopics.has(t)), levelRoom, days: e.daysLeft });
