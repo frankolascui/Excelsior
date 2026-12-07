@@ -16,6 +16,28 @@ export interface NewsEntry {
 /** La más nueva primero. Al publicar una versión, añade su entrada arriba y sube APP_VERSION en version.ts. */
 export const NEWS: NewsEntry[] = [
   {
+    version: '4.0', date: '2026-12-07', title: 'Estudio a tu medida',
+    groups: [
+      { name: 'Plan de estudio', items: [
+        'Plan semanal por dominio de cada tema: Dominado, Mantener, Reforzar o A fondo, con el porqué de cada cambio.',
+        'Un tema dominado solo lleva su último repaso, y sus tarjetas se agrupan en sus días de repaso.',
+        'Minutos de siempre y minutos de periodo de exámenes (3 exámenes en 7 días o 5 en 14). El Repaso y el plan se ajustan solos.',
+        'El plan te pide subir minutos si no caben las sesiones o vas atrasado.',
+        'Los simulacros van aparte de los minutos al día.',
+      ] },
+      { name: 'Hoy', items: [
+        'Panel de Academy en Hoy, solo si usas Academy: tarjetas y tareas del plan pendientes (esquemas, ejercicios, simulacros y último repaso).',
+      ] },
+      { name: 'Arreglos de Academy', items: [
+        'El Material se guarda sin perder lo último y sin pisar otro dispositivo.',
+        'La pausa de tarjetas mueve las fechas una sola vez.',
+        'Grupos de estudio más seguros: un cambio que no se permite ya no parece hecho.',
+        'El calendario no vuelve atrás al crear o mover un examen, y un simulacro entregado no se reescribe.',
+        'Muchos arreglos pequeños en imágenes, tablas, tarjetas, estadísticas y deshacer.',
+      ] },
+    ],
+  },
+  {
     version: '3.9', date: '2026-12-05', title: 'Academy cerrada',
     groups: [
       { name: 'Toda la app', items: [
