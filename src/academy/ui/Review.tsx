@@ -5,7 +5,7 @@ import { countNew, deleteCard, hasCardExtras, listAllTopics, listExamDates, list
 import { ensureParams } from '../study/params';
 import { allocateNew, BUDGET_OPTIONS, dailyBudget, estimateMinutes } from '../study/budget';
 import { secondsPerCard } from '../study/stats';
-import { examTopics, FINAL_DAYS, finalToday, HORIZON_DAYS, loadDominated, newQuota, topicPriority, upcoming, type KeyValue } from '../study/plan';
+import { examTopics, FINAL_DAYS, finalToday, holdFor, HORIZON_DAYS, loadDominated, newQuota, topicPriority, upcoming, type KeyValue } from '../study/plan';
 import { routeToHash } from '../study/logic';
 import { answer, buildQueue, countsFor, becomesLeech, GRADES, LEECH_LAPSES, LEVELS, newRoom, previewIntervals, requeueIndex, sessionSummary } from '../study/srs';
 import type { CardRow, ExamDate, Level, Subject, Topic } from '../study/types';
@@ -63,16 +63,28 @@ export async function loadQueue(subjectId?: string, topicIds?: string[]) {
     return finalToday(await loadStarted(ts), e, now, levelOf.get(e.subject_id) ?? 'equilibrado', e.daysLeft, LOCAL_KV);
   });
   const budgetMin = studyBridge.budgetMin;
-  const [due, final, history, allDue] = await Promise.all([
+  // Temas dominados con examen: sus tarjetas se agrupan en sus días de repaso del plan (Nicolas, 2026-12-07).
+  const holds = new Map(topics.map((t) => [t.id, holdFor(t.id, now)] as const).filter(([, h]) => h));
+  const waits = (c: CardRow) => { const h = holds.get(c.topic_id); return !!h && !h.until; };
+  const heldToday = [...holds].filter(([t, h]) => h!.until && scope.has(t));
+  const [dueAll, finalAll, history, allDueAll, heldCards] = await Promise.all([
     scopeTopics.length ? loadDue(inScope) : Promise.resolve([]),
     Promise.all(finalLoads),
     budgetMin ? listReviewsSince(30).catch(() => []) : Promise.resolve([]),
     // El presupuesto es de todo el día: con un solo tema abierto, también cuentan los repasos de los demás.
     budgetMin && inScope ? loadDue(null) : Promise.resolve(null),
+    heldToday.length ? loadStarted(heldToday.map(([t]) => t)).catch(() => [] as CardRow[]) : Promise.resolve([] as CardRow[]),
   ]);
+  const due = dueAll.filter((c) => !waits(c));
+  const allDue = allDueAll && allDueAll.filter((c) => !waits(c));
+  // El repaso final de un tema agrupado va en su último día de repaso, no repartido.
+  const final = finalAll.map((l) => l.filter((c) => !holds.has(c.topic_id)));
+  // Día de repaso de un tema agrupado: también las que vencen antes del siguiente (se adelantan).
+  const heldEarly = heldCards.filter((c) => c.state !== 0 && !c.suspended && new Date(c.due) > now && new Date(c.due) < holds.get(c.topic_id)!.until!);
   // Las del repaso final se tratan como si ya tocaran (due = ahora), sin repetir ninguna.
   const seen = new Set(due.map((c) => c.id));
-  const early = final.flat().filter((c) => !seen.has(c.id) && seen.add(c.id)).map((c) => ({ ...c, due: now.toISOString() }));
+  const earlySrc = [...final.flat(), ...heldEarly];
+  const early = earlySrc.filter((c) => !seen.has(c.id) && seen.add(c.id)).map((c) => ({ ...c, due: now.toISOString() }));
 
   // Minutos al día: los repasos que tocan nunca se esconden; lo que no cabe son las nuevas.
   const today0 = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
@@ -117,7 +129,7 @@ export async function loadQueue(subjectId?: string, topicIds?: string[]) {
   return {
     queue, topics, subjects, exams: upcoming(exams, now),
     earlyIds: new Set(early.map((c) => c.id)),
-    earlyDue: new Map(final.flat().map((c) => [c.id, c.due] as [string, string])),
+    earlyDue: new Map(earlySrc.map((c) => [c.id, c.due] as [string, string])),
     budget: budget && { ...budget, wanted, freshCount, examShort, estMin: estimateMinutes((allDue ?? due).length + early.length, freshCount, secPerCard) },
     levelOfTopic: (tid: string): Level => levelOf.get(subjectOf.get(tid) ?? '') ?? 'equilibrado',
   };

@@ -454,3 +454,77 @@ export function simDay(examDate: string, n: number, today = new Date(), zone: Ex
   const at = new Date(y, m - 1, d - rest, 12);
   return `${at.getFullYear()}-${String(at.getMonth() + 1).padStart(2, '0')}-${String(at.getDate()).padStart(2, '0')}`;
 }
+
+/**
+ * Días de repaso (días que faltan) de cada tema dominado: los de mantenimiento y el último. Las tarjetas de esos temas
+ * se agrupan en esos días (Nicolas, 2026-12-07): con el tema dominado, FSRS no te pide una tarjeta suelta cada día.
+ */
+export function reviewDaysOf(p: Pick<PlanInput, 'daysLeft' | 'topics' | 'scores' | 'target'>, zone: ExamZone): Map<string, number[]> {
+  const out = new Map<string, number[]>();
+  if (!p.scores) return out;
+  const target = p.target ?? 90;
+  const held = new Set(p.topics.filter((t) => levelOfScore(p.scores!.get(t.id), target) === 'dominado').map((t) => t.id));
+  if (!held.size) return out;
+  for (const [r, list] of extraActivities(p, new Set(simDays(p.daysLeft, zone)))) {
+    for (const e of list) if (held.has(e.topicId)) out.set(e.topicId, [...(out.get(e.topicId) ?? []), r]);
+  }
+  for (const [t, rs] of out) out.set(t, [...new Set(rs)].sort((a, b) => b - a)); // de hoy hacia el examen
+  return out;
+}
+
+/**
+ * Día (índice desde hoy) en que se repasa una tarjeta de tema agrupado que vence el día `due`: el último día de repaso
+ * que no pasa de su fecha (se adelanta un poco) o, si vence antes del primero, el primero (espera unos días).
+ */
+export function heldBucket(due: number, reviews: readonly number[]): number {
+  const sorted = [...reviews].sort((a, b) => a - b);
+  let at = sorted[0];
+  for (const r of sorted) if (r <= due) at = r;
+  return at;
+}
+
+/** Días de repaso guardados por examen (fechas YYYY-MM-DD) para que Repaso agrupe igual que el plan. */
+const HOLD_KEY = 'excelsior:acad-hold';
+type HoldStore = Record<string, { until: string; topics: Record<string, string[]> }>;
+const ymd = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+function readHold(): HoldStore {
+  try { return (JSON.parse(localStorage.getItem(HOLD_KEY) ?? 'null') as HoldStore | null) ?? {}; } catch { return {}; }
+}
+export function saveHold(examId: string, examDate: string, days: ReadonlyMap<string, readonly number[]>) {
+  try {
+    const all = readHold();
+    const [y, m, d] = examDate.split('-').map(Number);
+    const topics: Record<string, string[]> = {};
+    for (const [t, rs] of days) topics[t] = rs.map((r) => ymd(new Date(y, m - 1, d - r)));
+    if (Object.keys(topics).length) all[examId] = { until: examDate, topics };
+    else delete all[examId];
+    localStorage.setItem(HOLD_KEY, JSON.stringify(all));
+  } catch { /* sin almacenamiento: Repaso como siempre */ }
+}
+export function forgetHold(examId: string) {
+  try { const all = readHold(); delete all[examId]; localStorage.setItem(HOLD_KEY, JSON.stringify(all)); } catch { /* nada */ }
+}
+
+/**
+ * Qué hacer hoy con las tarjetas de un tema agrupado: `null` si el tema no está agrupado; si no, `until` = hasta qué
+ * momento entran sus tarjetas hoy (las que vencen antes del siguiente día de repaso, o del examen) o `null` si hoy
+ * no es su día y esperan.
+ */
+export function holdFor(topicId: string, now = new Date(), store: HoldStore = readHold()): { until: Date | null } | null {
+  const today = ymd(now);
+  let found = false;
+  let until: Date | null = null;
+  for (const ex of Object.values(store)) {
+    if (ex.until < today) continue;
+    const dates = ex.topics[topicId];
+    if (!dates) continue;
+    found = true;
+    if (!dates.includes(today)) continue;
+    const next = [...dates].sort().find((x) => x > today) ?? ex.until;
+    const [y, m, d] = next.split('-').map(Number);
+    // Hasta el principio del siguiente día de repaso; el último incluye el día del examen.
+    const end = next === ex.until ? new Date(y, m - 1, d + 1) : new Date(y, m - 1, d);
+    if (!until || end > until) until = end;
+  }
+  return found ? { until } : null;
+}

@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { countNew, newTopicsToday, createExamDate, deleteExamDate, listExamDates, listExams, listExercises, listReviewsSince, loadStarted, updateExamDate, type ExamSummary } from '../study/api';
 import { adapt, topicProgress, trend, verdict, type Adaptation, type Trend, type TopicProgress, type Verdict } from '../study/progress';
-import { buildPlan, examZone, LEVEL_LABEL, levelOfScore, savePlanState, targetOf, simsForExam, examTopics, FINAL_DAYS, finalReview, upcoming, type PlanDay, type PlanItem, type PlanItemKind } from '../study/plan';
+import { buildPlan, examZone, forgetHold, heldBucket, reviewDaysOf, saveHold, LEVEL_LABEL, levelOfScore, savePlanState, targetOf, simsForExam, examTopics, FINAL_DAYS, finalReview, upcoming, type PlanDay, type PlanItem, type PlanItemKind } from '../study/plan';
 import { forecast, secondsPerCard } from '../study/stats';
 import { routeToHash } from '../study/logic';
 import { BlockAdd } from '../../block-add';
@@ -47,7 +47,7 @@ export function ExamDatesPanel({ subjectId, topics, level = 'equilibrado' }: { s
           onEdit={() => { setEditing(e); sfx.open(); }}
           onDelete={async () => {
             if (await askConfirm({ title: `¿Borrar «${e.title}»?`, message: 'Solo se borra la fecha; tus tarjetas y simulacros se quedan.', confirmLabel: 'Borrar', danger: true })) {
-              try { await deleteExamDate(e.id); sfx.remove(); reload(); } catch (err) { setError((err as Error).message); }
+              try { await deleteExamDate(e.id); forgetHold(e.id); sfx.remove(); reload(); } catch (err) { setError((err as Error).message); }
             }
           }} />
       ))}
@@ -119,15 +119,30 @@ function ExamCard({ exam, allExams, topics, level, perDay, daysLeft, open, topic
   })() : null;
   const plan = data ? (() => {
     const now = new Date();
-    const fc = forecast(data.started, daysLeft + 1, now).map((d) => d.n);
-    // repaso final: lo que olvidarías el día del examen, repartido en la última semana
-    const final = finalReview(data.started, exam.date, now, data.level, 0, true).length;
-    const finalDays = Math.min(FINAL_DAYS, daysLeft);
-    const dueByDay = fc.map((n, i) => n + (daysLeft - i <= FINAL_DAYS && daysLeft - i > 0 && finalDays > 0 ? Math.ceil(final / finalDays) : 0));
     const order = new Map(topics.map((t, i) => [t.id, i]));
     const planTopics = [...topicIds].sort((a, b) => (order.get(a) ?? 0) - (order.get(b) ?? 0))
       .map((id) => ({ id, title: `Tema ${(order.get(id) ?? 0) + 1}` }));
-    return buildPlan({ daysLeft, today: now, topics: planTopics, newByTopic: data.newByTopic, levelPerDay: perDay, dueByDay, secPerCard: data.secPerCard, sims: data.sims, newDoneToday: data.newDoneToday, newFactor: insight?.ad.newFactor, weak: insight?.ad.weak, scores: insight ? new Map(insight.prog.map((t) => [t.id, t.score])) : undefined, target: targetOf(data.level) });
+    const scores = insight ? new Map(insight.prog.map((t) => [t.id, t.score])) : undefined;
+    const target = targetOf(data.level);
+    // Temas dominados: sus tarjetas se agrupan en sus días de repaso (y Repaso hace lo mismo).
+    const held = scores ? reviewDaysOf({ daysLeft, topics: planTopics, scores, target }, examZone(planTopics.map((t) => scores.get(t.id) ?? null), target)) : new Map<string, number[]>();
+    saveHold(exam.id, exam.date, held);
+    const free = data.started.filter((c) => !held.has(c.topic_id));
+    const fc = forecast(free, daysLeft + 1, now).map((d) => d.n);
+    const today0 = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+    for (const c of data.started) {
+      const rs = held.get(c.topic_id);
+      if (!rs || c.state === 0 || c.suspended) continue;
+      const i = Math.max(0, Math.round((new Date(new Date(c.due).setHours(0, 0, 0, 0)).getTime() - today0) / 86_400_000));
+      if (i > daysLeft) continue;
+      const at = heldBucket(i, rs.map((r) => daysLeft - r));
+      if (at >= 0 && at <= daysLeft) fc[at]++;
+    }
+    // repaso final: lo que olvidarías el día del examen, repartido en la última semana
+    const final = finalReview(free, exam.date, now, data.level, 0, true).length;
+    const finalDays = Math.min(FINAL_DAYS, daysLeft);
+    const dueByDay = fc.map((n, i) => n + (daysLeft - i <= FINAL_DAYS && daysLeft - i > 0 && finalDays > 0 ? Math.ceil(final / finalDays) : 0));
+    return buildPlan({ daysLeft, today: now, topics: planTopics, newByTopic: data.newByTopic, levelPerDay: perDay, dueByDay, secPerCard: data.secPerCard, sims: data.sims, newDoneToday: data.newDoneToday, newFactor: insight?.ad.newFactor, weak: insight?.ad.weak, scores, target });
   })() : null;
   // Los días sin nada que hacer no salen (Nicolas, 2026-12-07). El día del examen, siempre.
   const busy = plan?.days.filter((d) => d.daysLeft === 0 || d.items.some((x) => !x.done));

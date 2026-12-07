@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { buildPlan, finalReview, finalToday, newQuota, simsForExam, pacedNewPerDay, simDay, topicPriority, upcoming, type PlanDay, type PlanInput } from './plan';
+import { heldBucket, holdFor, reviewDaysOf } from './plan';
 import type { CardRow, ExamDate } from './types';
 
 const today = new Date(2026, 10, 10, 12); // 10 nov 2026
@@ -249,5 +250,33 @@ describe('arreglos de la revisión del plan', () => {
     // sin examen anterior: los 35 días previos
     expect(simsForExam(sims, { ...exams[1], topic_ids: [] }, [exams[1]]).map((x) => x.id)).toEqual(['b']);
     expect(simsForExam([{ ...sims[0], created_at: '2026-10-01T00:00:00Z' }], { ...exams[1], topic_ids: [] }, [exams[1]])).toEqual([]);
+  });
+});
+
+describe('tarjetas agrupadas de temas dominados', () => {
+  it('un tema dominado repasa sus tarjetas solo en sus días de repaso', () => {
+    const rs = reviewDaysOf({ daysLeft: 13, topics: [{ id: 'a', title: 'Tema 1' }], scores: new Map([['a', 97]]), target: 90 }, 'verde');
+    const days = rs.get('a')!;
+    expect(days.length).toBeGreaterThanOrEqual(2);
+    expect(days.length).toBeLessThanOrEqual(3);
+    expect(Math.min(...days)).toBeGreaterThanOrEqual(2);
+  });
+  it('un tema sin dominar no se agrupa', () => {
+    const rs = reviewDaysOf({ daysLeft: 13, topics: [{ id: 'a', title: 'Tema 1' }], scores: new Map([['a', 60]]), target: 90 }, 'rojo');
+    expect(rs.size).toBe(0);
+  });
+  it('cada tarjeta va al último día de repaso que no pasa de su fecha, o al primero', () => {
+    expect(heldBucket(0, [4, 11])).toBe(4);
+    expect(heldBucket(3, [4, 11])).toBe(4);
+    expect(heldBucket(5, [4, 11])).toBe(4);
+    expect(heldBucket(12, [4, 11])).toBe(11);
+  });
+  it('Repaso: fuera de su día espera; en su día entra hasta el siguiente', () => {
+    const store = { e1: { until: '2026-12-20', topics: { a: ['2026-12-11', '2026-12-18'] } } };
+    expect(holdFor('b', new Date(2026, 11, 8, 10), store)).toBeNull();
+    expect(holdFor('a', new Date(2026, 11, 8, 10), store)).toEqual({ until: null });
+    expect(holdFor('a', new Date(2026, 11, 11, 10), store)!.until).toEqual(new Date(2026, 11, 18));
+    expect(holdFor('a', new Date(2026, 11, 18, 10), store)!.until).toEqual(new Date(2026, 11, 21));
+    expect(holdFor('a', new Date(2026, 11, 21, 10), store)).toBeNull();
   });
 });
