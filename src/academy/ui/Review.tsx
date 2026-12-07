@@ -5,7 +5,7 @@ import { countNew, deleteCard, hasCardExtras, listAllTopics, listExamDates, list
 import { ensureParams } from '../study/params';
 import { allocateNew, BUDGET_OPTIONS, dailyBudget, estimateMinutes, EXAM_BUDGET_OPTIONS, minutesFor, periodOn } from '../study/budget';
 import { secondsPerCard } from '../study/stats';
-import { examTopics, FINAL_DAYS, finalToday, holdFor, HORIZON_DAYS, loadDominated, newQuota, topicPriority, upcoming, type KeyValue } from '../study/plan';
+import { examTopics, FINAL_DAYS, finalToday, holdFor, tasksToday, type DayTask, HORIZON_DAYS, loadDominated, newQuota, topicPriority, upcoming, type KeyValue } from '../study/plan';
 import { routeToHash } from '../study/logic';
 import { answer, buildQueue, countsFor, becomesLeech, GRADES, LEECH_LAPSES, LEVELS, newRoom, previewIntervals, requeueIndex, sessionSummary } from '../study/srs';
 import type { CardRow, ExamDate, Level, Subject, Topic } from '../study/types';
@@ -92,7 +92,11 @@ export async function loadQueue(subjectId?: string, topicIds?: string[]) {
   // Minutos al día: los repasos que tocan nunca se esconden; lo que no cabe son las nuevas.
   const today0 = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
   const secPerCard = secondsPerCard(history);
+  // Tareas del plan de hoy (esquemas, ejercicios, simulacros…): cuentan en tus minutos.
+  const tasks = tasksToday(now, undefined, new Set(exams.map((e) => e.id))).filter((t) => !subjectId || t.subjectId === subjectId);
+  const planMin = tasks.reduce((a, t) => a + t.minutes, 0);
   const budget = dailyBudget({
+    planMin,
     budgetMin,
     dueCards: (allDue ?? due).length + early.length,
     secPerCard,
@@ -130,10 +134,10 @@ export async function loadQueue(subjectId?: string, topicIds?: string[]) {
   // Si alguna asignatura con examen no recibe las nuevas que necesita para llegar, se avisa.
   const examShort = !!budget && wants.some((w) => w.examTopics && (share.get(w.key) ?? 0) < w.want && w.days <= HORIZON_DAYS);
   return {
-    queue, topics, subjects, exams: upcoming(exams, now), period,
+    queue, topics, subjects, exams: upcoming(exams, now), period, tasks,
     earlyIds: new Set(early.map((c) => c.id)),
     earlyDue: new Map(earlySrc.map((c) => [c.id, c.due] as [string, string])),
-    budget: budget && { ...budget, wanted, freshCount, examShort, estMin: estimateMinutes((allDue ?? due).length + early.length, freshCount, secPerCard) },
+    budget: budget && { ...budget, wanted, freshCount, examShort, estMin: estimateMinutes((allDue ?? due).length + early.length, freshCount, secPerCard) + planMin, planMin },
     levelOfTopic: (tid: string): Level => levelOf.get(subjectOf.get(tid) ?? '') ?? 'equilibrado',
   };
 }
@@ -437,6 +441,7 @@ type TodayData = {
   total: ReturnType<typeof countsFor>; bySubject: { s: Subject; n: number }[];
   exams: { e: ExamDate; daysLeft: number; s?: Subject }[]; budget: Awaited<ReturnType<typeof loadQueue>>['budget'];
   period?: { from: string; until: string } | null;
+  tasks?: DayTask[];
 };
 
 /**
@@ -465,13 +470,14 @@ export function resetTodayCache() {
 /** Empieza a calcular «Hoy» (la estantería lo llama al abrirse, a la vez que carga las asignaturas). */
 export function prefetchToday(): Promise<TodayData> {
   todayLoad ??= Promise.all([loadQueue(), listSubjects()])
-    .then(([{ queue, topics, exams, budget, period }, subjects]) => {
+    .then(([{ queue, topics, exams, budget, period, tasks }, subjects]) => {
       const subjectOf = new Map(topics.map((t) => [t.id, t.subject_id]));
       const bySubject = subjects
         .map((s) => ({ s, n: queue.filter((c) => subjectOf.get(c.topic_id) === s.id).length }))
         .filter((x) => x.n > 0);
       const soon = exams.filter((e) => e.daysLeft <= 14).map((e) => ({ e, daysLeft: e.daysLeft, s: subjects.find((s) => s.id === e.subject_id) }));
-      const data: TodayData = { total: countsFor(queue), bySubject, exams: soon, budget, period };
+      const named = (tasks ?? []).map((t) => { const s = subjects.find((x) => x.id === t.subjectId); return { ...t, subjectName: s?.name, color: s?.color }; });
+      const data: TodayData = { total: countsFor(queue), bySubject, exams: soon, budget, period, tasks: named };
       todayMem = { day: localDay(), data };
       try { localStorage.setItem(todayKey(), JSON.stringify(todayMem)); } catch { /* sin espacio: solo memoria */ }
       return data;
@@ -534,13 +540,17 @@ export function TodayPanel() {
     </div>
   );
   const sum = data.total.nuevas + data.total.aprendiendo + data.total.repaso;
+  const tasks = data.tasks ?? [];
+  const taskHref = (t: DayTask) => t.kind === 'simulacro' && t.examId ? routeToHash({ view: 'simulacro', subjectId: t.subjectId, examId: t.examId })
+    : t.kind === 'simulacro' || t.kind === 'fallos' ? routeToHash({ view: 'simulacros', subjectId: t.subjectId })
+    : routeToHash({ view: 'asignatura', subjectId: t.subjectId, topicId: t.topicId });
 
   return (
     <div className="today panel">
       <div className="today-main">
         <div>
           <p className="eyebrow">Hoy</p>
-          <p className="today-num">{sum === 0 ? 'Todo repasado' : `${sum} tarjetas`}</p>
+          <p className="today-num">{sum === 0 ? (tasks.length ? `${tasks.length} ${tasks.length === 1 ? 'tarea' : 'tareas'} del plan` : 'Todo repasado') : `${sum} tarjetas`}</p>
           {sum > 0 && (
             <p className="small">
               <span className="pill new">{data.total.nuevas} nuevas</span>{' '}
@@ -552,6 +562,19 @@ export function TodayPanel() {
         {sum > 0 && <a className="primary" href={routeToHash({ view: 'repasar' })} onClick={() => sfx.open()}><Icon name="play" /> Repasar todo</a>}
       </div>
       <BudgetLine budget={data.budget} budgetMin={budgetMin} examBudget={examBudget} period={data.period ?? null} editing={editBudget} onEdit={() => { setEditBudget(!editBudget); sfx.tick(); }} onPick={pickBudget} onPickExam={pickExamBudget} />
+      {tasks.length > 0 && (
+        <ul className="today-list" data-testid="today-tasks">
+          {tasks.map((t, i) => {
+            return (
+              <li key={i} style={{ '--spine': t.color ?? 'var(--c2)' } as React.CSSProperties}>
+                <a href={taskHref(t)} onClick={() => sfx.open()}>
+                  <span className="dot" /> {t.subjectName ? `${t.subjectName}: ` : ''}{t.text} <span className="muted small">· {t.minutes} min</span>
+                </a>
+              </li>
+            );
+          })}
+        </ul>
+      )}
       {data.exams.length > 0 && (
         <ul className="today-exams">
           {data.exams.map(({ e, daysLeft, s }) => (

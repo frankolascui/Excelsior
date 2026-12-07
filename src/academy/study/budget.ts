@@ -25,11 +25,12 @@ export interface DailyBudget {
 const round1 = (n: number) => Math.round(n * 10) / 10;
 
 /** Cuánto te queda hoy y cuántas nuevas caben. Sin presupuesto (null) devuelve null: sin límite. */
-export function dailyBudget(o: { budgetMin: number | null; dueCards: number; secPerCard: number; doneSec: number }): DailyBudget | null {
+export function dailyBudget(o: { budgetMin: number | null; dueCards: number; secPerCard: number; doneSec: number; planMin?: number }): DailyBudget | null {
   if (!o.budgetMin || o.budgetMin <= 0) return null;
   const doneMin = o.doneSec / 60;
   const dueMin = (o.dueCards * o.secPerCard) / 60;
-  const left = o.budgetMin - doneMin - dueMin;
+  // Las tareas del plan de hoy (esquemas, ejercicios, simulacros) también gastan tus minutos.
+  const left = o.budgetMin - doneMin - dueMin - (o.planMin ?? 0);
   return {
     budgetMin: o.budgetMin,
     doneMin: round1(doneMin),

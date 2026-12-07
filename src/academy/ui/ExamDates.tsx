@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { countNew, newTopicsToday, createExamDate, deleteExamDate, listExamDates, listExams, listExercises, listReviewsSince, loadStarted, updateExamDate, type ExamSummary } from '../study/api';
 import { adapt, topicProgress, trend, verdict, type Adaptation, type Trend, type TopicProgress, type Verdict } from '../study/progress';
-import { buildPlan, examZone, forgetHold, heldBucket, reviewDaysOf, saveHold, LEVEL_LABEL, levelOfScore, savePlanState, targetOf, simsForExam, examTopics, FINAL_DAYS, finalReview, upcoming, type PlanDay, type PlanItem, type PlanItemKind } from '../study/plan';
+import { buildPlan, examZone, forgetDayPlan, forgetHold, saveDayPlan, heldBucket, reviewDaysOf, saveHold, LEVEL_LABEL, levelOfScore, savePlanState, targetOf, simsForExam, examTopics, FINAL_DAYS, finalReview, upcoming, type PlanDay, type PlanItem, type PlanItemKind } from '../study/plan';
 import { forecast, secondsPerCard } from '../study/stats';
 import { BUDGET_OPTIONS, EXAM_BUDGET_OPTIONS, examShare, minutesFor, periodOn } from '../study/budget';
 import { routeToHash } from '../study/logic';
@@ -50,7 +50,7 @@ export function ExamDatesPanel({ subjectId, topics, level = 'equilibrado' }: { s
           onEdit={() => { setEditing(e); sfx.open(); }}
           onDelete={async () => {
             if (await askConfirm({ title: `¿Borrar «${e.title}»?`, message: 'Solo se borra la fecha; tus tarjetas y simulacros se quedan.', confirmLabel: 'Borrar', danger: true })) {
-              try { await deleteExamDate(e.id); forgetHold(e.id); sfx.remove(); reload(); } catch (err) { setError((err as Error).message); }
+              try { await deleteExamDate(e.id); forgetHold(e.id); forgetDayPlan(e.id); sfx.remove(); reload(); } catch (err) { setError((err as Error).message); }
             }
           }} />
       ))}
@@ -155,6 +155,7 @@ function ExamCard({ exam, allExams, everyDate, topics, level, perDay, daysLeft, 
     return buildPlan({ daysLeft, today: now, topics: planTopics, newByTopic: data.newByTopic, levelPerDay: perDay, dueByDay, secPerCard: data.secPerCard, sims: data.sims, newDoneToday: data.newDoneToday, newFactor: insight?.ad.newFactor, weak: insight?.ad.weak, scores, target, dayMin });
   };
   const plan = makePlan(studyBridge.budgetMin, studyBridge.examBudgetMin, true);
+  if (plan) saveDayPlan(exam, plan.days);
   // Si con tus minutos no caben las sesiones que necesitas (o las nuevas), el plan te dice cuántos subir.
   const more = (() => {
     if (!plan || !data || (studyBridge.budgetMin === null && studyBridge.examBudgetMin === null)) return null;

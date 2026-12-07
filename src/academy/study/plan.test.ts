@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { buildPlan, finalReview, finalToday, newQuota, simsForExam, pacedNewPerDay, simDay, topicPriority, upcoming, type PlanDay, type PlanInput } from './plan';
-import { heldBucket, holdFor, reviewDaysOf } from './plan';
+import { heldBucket, holdFor, reviewDaysOf, tasksToday } from './plan';
 import type { CardRow, ExamDate } from './types';
 
 const today = new Date(2026, 10, 10, 12); // 10 nov 2026
@@ -289,5 +289,16 @@ describe('tarjetas agrupadas de temas dominados', () => {
     expect(holdFor('a', new Date(2026, 11, 11, 10), store)!.until).toEqual(new Date(2026, 11, 18));
     expect(holdFor('a', new Date(2026, 11, 18, 10), store)!.until).toEqual(new Date(2026, 11, 21));
     expect(holdFor('a', new Date(2026, 11, 21, 10), store)).toBeNull();
+  });
+});
+
+describe('tareas del plan en «Hoy»', () => {
+  it('suma las tareas de hoy de los exámenes vivos', () => {
+    const store = {
+      e1: { until: '2026-12-20', days: { '2026-12-07': [{ subjectId: 's', examTitle: 'X', kind: 'ultimo' as const, text: 'Último repaso', minutes: 10 }] } },
+      e2: { until: '2026-12-01', days: { '2026-12-07': [{ subjectId: 's', examTitle: 'Y', kind: 'tema' as const, text: 'viejo', minutes: 5 }] } },
+    };
+    expect(tasksToday(new Date(2026, 11, 7, 15), store).map((t) => t.minutes)).toEqual([10]);
+    expect(tasksToday(new Date(2026, 11, 7, 15), store, new Set(['e2']))).toEqual([]);
   });
 });

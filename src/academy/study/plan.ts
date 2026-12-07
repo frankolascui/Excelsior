@@ -539,3 +539,37 @@ export function holdFor(topicId: string, now = new Date(), store: HoldStore = re
   }
   return found ? { until } : null;
 }
+
+/**
+ * Tareas del plan (sin tarjetas) de cada día, guardadas al calcular el plan de un examen. «Hoy» las suma a sus
+ * minutos aunque hoy no hayas abierto ese plan (vale lo último calculado, hasta el examen).
+ */
+const DAYPLAN_KEY = 'excelsior:acad-dayplan';
+export type DayTask = { subjectName?: string; color?: string; subjectId: string; examTitle: string; kind: PlanItemKind; text: string; minutes: number; topicId?: string; examId?: string };
+type DayPlanStore = Record<string, { until: string; days: Record<string, DayTask[]> }>;
+const TASK_KINDS: ReadonlySet<PlanItemKind> = new Set(['tema', 'ejercicios', 'ultimo', 'simulacro', 'fallos']);
+const ymdDay = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+function readDayPlan(): DayPlanStore {
+  try { return (JSON.parse(localStorage.getItem(DAYPLAN_KEY) ?? 'null') as DayPlanStore | null) ?? {}; } catch { return {}; }
+}
+export function saveDayPlan(exam: Pick<ExamDate, 'id' | 'date' | 'subject_id' | 'title'>, days: readonly PlanDay[]) {
+  try {
+    const all = readDayPlan();
+    const out: Record<string, DayTask[]> = {};
+    for (const d of days) {
+      const tasks = d.items.filter((x) => TASK_KINDS.has(x.kind) && !x.done)
+        .map((x) => ({ subjectId: exam.subject_id, examTitle: exam.title, kind: x.kind, text: x.text, minutes: x.minutes ?? 0, topicId: x.topicId, examId: x.examId }));
+      if (tasks.length) out[ymdDay(d.date)] = tasks;
+    }
+    all[exam.id] = { until: exam.date, days: out };
+    localStorage.setItem(DAYPLAN_KEY, JSON.stringify(all));
+  } catch { /* sin almacenamiento */ }
+}
+export function forgetDayPlan(examId: string) {
+  try { const all = readDayPlan(); delete all[examId]; localStorage.setItem(DAYPLAN_KEY, JSON.stringify(all)); } catch { /* nada */ }
+}
+/** Tareas del plan para hoy, de todos los exámenes que aún no han pasado. */
+export function tasksToday(now = new Date(), store: DayPlanStore = readDayPlan(), live?: ReadonlySet<string>): DayTask[] {
+  const k = ymdDay(now);
+  return Object.entries(store).filter(([id, x]) => x.until >= k && (!live || live.has(id))).flatMap(([, x]) => x.days[k] ?? []);
+}
