@@ -3,7 +3,7 @@ import { countNew, newTopicsToday, createExamDate, deleteExamDate, listExamDates
 import { adapt, topicProgress, trend, verdict, type Adaptation, type Trend, type TopicProgress, type Verdict } from '../study/progress';
 import { buildPlan, examZone, forgetHold, heldBucket, reviewDaysOf, saveHold, LEVEL_LABEL, levelOfScore, savePlanState, targetOf, simsForExam, examTopics, FINAL_DAYS, finalReview, upcoming, type PlanDay, type PlanItem, type PlanItemKind } from '../study/plan';
 import { forecast, secondsPerCard } from '../study/stats';
-import { examShare, minutesFor } from '../study/budget';
+import { BUDGET_OPTIONS, EXAM_BUDGET_OPTIONS, examShare, minutesFor, periodOn } from '../study/budget';
 import { routeToHash } from '../study/logic';
 import { BlockAdd } from '../../block-add';
 import { LEVELS } from '../study/srs';
@@ -120,7 +120,8 @@ function ExamCard({ exam, allExams, everyDate, topics, level, perDay, daysLeft, 
     savePlanState(exam.id, { dominated: prog.filter((t) => levelOfScore(t.score, target) === 'dominado').map((t) => t.id), zone: examZone(prog.map((t) => t.score), target) }, now);
     return { prog, tr, ad, v: verdict(prog, daysLeft) };
   })() : null;
-  const plan = data ? (() => {
+  const makePlan = (normal: number | null, examB: number | null, save: boolean) => {
+    if (!data) return null;
     const now = new Date();
     const order = new Map(topics.map((t, i) => [t.id, i]));
     const planTopics = [...topicIds].sort((a, b) => (order.get(a) ?? 0) - (order.get(b) ?? 0))
@@ -129,13 +130,13 @@ function ExamCard({ exam, allExams, everyDate, topics, level, perDay, daysLeft, 
     const target = targetOf(data.level);
     // Tus minutos (los de siempre o los del periodo de exámenes) y la parte de este examen cada día.
     const [ey, em, ed] = exam.date.split('-').map(Number);
-    const dayMin = studyBridge.budgetMin === null && studyBridge.examBudgetMin === null ? undefined : (r: number) => {
+    const dayMin = normal === null && examB === null ? undefined : (r: number) => {
       const day = new Date(ey, em - 1, ed - r);
-      return examShare(day, exam.date, everyDate, minutesFor(day, { normal: studyBridge.budgetMin, exam: studyBridge.examBudgetMin, dates: everyDate }));
+      return examShare(day, exam.date, everyDate, minutesFor(day, { normal, exam: examB, dates: everyDate }));
     };
     // Temas dominados: sus tarjetas se agrupan en sus días de repaso (y Repaso hace lo mismo).
     const held = scores ? reviewDaysOf({ daysLeft, topics: planTopics, scores, target, dayMin }, examZone(planTopics.map((t) => scores.get(t.id) ?? null), target)) : new Map<string, number[]>();
-    saveHold(exam.id, exam.date, held);
+    if (save) saveHold(exam.id, exam.date, held);
     const free = data.started.filter((c) => !held.has(c.topic_id));
     const fc = forecast(free, daysLeft + 1, now).map((d) => d.n);
     const today0 = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
@@ -152,7 +153,27 @@ function ExamCard({ exam, allExams, everyDate, topics, level, perDay, daysLeft, 
     const finalDays = Math.min(FINAL_DAYS, daysLeft);
     const dueByDay = fc.map((n, i) => n + (daysLeft - i <= FINAL_DAYS && daysLeft - i > 0 && finalDays > 0 ? Math.ceil(final / finalDays) : 0));
     return buildPlan({ daysLeft, today: now, topics: planTopics, newByTopic: data.newByTopic, levelPerDay: perDay, dueByDay, secPerCard: data.secPerCard, sims: data.sims, newDoneToday: data.newDoneToday, newFactor: insight?.ad.newFactor, weak: insight?.ad.weak, scores, target, dayMin });
-  })() : null;
+  };
+  const plan = makePlan(studyBridge.budgetMin, studyBridge.examBudgetMin, true);
+  // Si con tus minutos no caben las sesiones que necesitas (o las nuevas), el plan te dice cuántos subir.
+  const more = (() => {
+    if (!plan || !data || (studyBridge.budgetMin === null && studyBridge.examBudgetMin === null)) return null;
+    const acts = (p: NonNullable<typeof plan>) => p.days.reduce((a, d) => a + d.items.filter((x) => x.kind === 'tema' || x.kind === 'ejercicios' || x.kind === 'ultimo').length, 0);
+    const full = makePlan(null, null, false)!;
+    const short = (p: NonNullable<typeof plan>) => acts(p) < acts(full) || (!!p.warn && !full.warn);
+    // Progreso frente a los días que quedan: atrasado (rojo), o justo y además estudiando menos que la semana pasada.
+    const v = insight?.v, dir = insight?.tr.direction;
+    const behind = !!v && v.score !== null && (v.light === 'rojo' || (v.light === 'amarillo' && dir === 'baja'));
+    const tight = short(plan);
+    if (!tight && !behind) return null;
+    const inPeriod = !!periodOn(everyDate, new Date());
+    const cur = inPeriod ? minutesFor(new Date(), { normal: studyBridge.budgetMin, exam: studyBridge.examBudgetMin, dates: everyDate }) ?? 0 : studyBridge.budgetMin ?? 0;
+    const opts = (inPeriod ? EXAM_BUDGET_OPTIONS : BUDGET_OPTIONS).filter((m) => m > cur);
+    // Lo justo para que quepa el plan; si ya cabe pero vas atrasado, un escalón más.
+    const ok = tight ? opts.find((m) => !short(inPeriod ? makePlan(studyBridge.budgetMin, m, false)! : makePlan(m, studyBridge.examBudgetMin, false)!)) : opts[0];
+    const why = behind && v ? `Vas por ${v.score} % y a ${daysLeft} días deberías ir por ${v.expected} %${dir === 'baja' ? ', y estudias menos que la semana pasada' : ''}.` : 'Con tus minutos no caben las sesiones que necesitas.';
+    return { inPeriod, cur, to: ok ?? null, why };
+  })();
   // Los días sin nada que hacer no salen (Nicolas, 2026-12-07). El día del examen, siempre.
   const busy = plan?.days.filter((d) => d.daysLeft === 0 || d.items.some((x) => !x.done));
   const shown = busy?.slice(0, 15);
@@ -183,6 +204,14 @@ function ExamCard({ exam, allExams, everyDate, topics, level, perDay, daysLeft, 
       {insight && <Progress v={insight.v} prog={insight.prog} tr={insight.tr} ad={insight.ad} />}
       {plan && (plan.note || plan.warn) && (
         <p className="plan-flags">{plan.note && <span className="plan-flag">{plan.note}</span>}{plan.warn && <span className="plan-flag warn">{plan.warn}</span>}</p>
+      )}
+      {more && (
+        <div className="warn-note" role="status" data-testid="plan-more-minutes">
+          <Icon name="clock" />
+          <p>{more.to
+            ? <><strong>{more.why}</strong> Sube de {more.cur} a {more.to} min{more.inPeriod ? ' en periodo de exámenes' : ' en días normales'} (en Repaso, «Cambiar»).</>
+            : <><strong>{more.why}</strong> Ni con el máximo de minutos llegas a tu objetivo. Pasa la asignatura a un nivel más bajo o deja fuera algún tema.</>}</p>
+        </div>
       )}
       {!plan && <p className="muted small plan-note">Preparando el plan…</p>}
       {shown && (
