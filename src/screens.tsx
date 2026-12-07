@@ -37,7 +37,7 @@ import { RemindersPanel } from './agenda-ui';
 import { AchievementsPanel } from './achievements-ui';
 import { Inventory } from './inventory';
 import { Icon } from './icons';
-import { TodayStrip } from './today';
+import { AcademyPanel, TodayStrip } from './today';
 import { QuestNode } from './tree-ui';
 import { effectiveDeadline, hasOpenChildren, pathLabel, treeProgress } from './tree';
 import { addSubQuest, rootsInOrder, splitIntoSessions } from './tree-actions';
@@ -163,6 +163,7 @@ export function Dashboard({
       <WeeklyChronicle game={game} guide={guide} now={now} go={go} />
       <ReviewBanner state={state} now={now} guide={guide} />
       <UpcomingEvents state={state} now={now} />
+      <AcademyPanel state={state} now={now} />
       <section className="now" aria-labelledby="now-h" data-tour="now">
         <div className="now-top">
           <p className="eyebrow" id="now-h">
