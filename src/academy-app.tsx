@@ -9,7 +9,7 @@ import { Icon } from './icons';
 import { InfoTip } from './infotip';
 import { confetti } from './confetti';
 import { academyFounded, cardsToday, foundAcademy, recordExam, recordStudy, STUDY_RULES } from './academy-game';
-import { currentStudyPause, dayKey, habitStreak, markPauseShifted, pausesToShift, studyPausedOn } from './game';
+import { currentStudyPause, dayKey, habitStreak, markPauseShifted, pauseSinceIso, pausesToShift, studyPausedOn } from './game';
 import { StudyPauseControl } from './study-pause-ui';
 import { shiftDueForPause } from './academy/study/api';
 import { resetTodayCache } from './academy/ui/Review';
@@ -88,6 +88,11 @@ export default function AcademyApp({ game }: { game: Game }) {
     const { academyBudgetMin: _old, ...rest } = s;
     return min ? { ...rest, academyBudgetMin: min } : rest;
   });
+  studyBridge.examBudgetMin = game.state.academyExamBudgetMin ?? null;
+  studyBridge.setExamBudget = (min) => actRef.current((s) => {
+    const { academyExamBudgetMin: _old, ...rest } = s;
+    return min ? { ...rest, academyExamBudgetMin: min } : rest;
+  });
   studyBridge.onExam = (r) => {
     actRef.current((s) => recordExam(s, r, Date.now()), undefined, { sound: 'reward' });
   };
@@ -113,8 +118,7 @@ export default function AcademyApp({ game }: { game: Game }) {
     setShifting({ done: 0, total: 0 });
     (async () => {
       for (const { pause, days } of toShift) {
-        const fromIso = new Date(`${pause.from}T00:00:00`).toISOString();
-        await shiftDueForPause(fromIso, days, (done, total) => setShifting({ done, total }));
+        await shiftDueForPause(pause.id, pauseSinceIso(pause.from), days, (done, total) => setShifting({ done, total }));
         act((s) => markPauseShifted(s, pause.id, days));
       }
       resetTodayCache();
@@ -124,7 +128,8 @@ export default function AcademyApp({ game }: { game: Game }) {
   }, [shiftKey]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Enlace de invitación a un grupo: espera en este navegador hasta que entres con tu cuenta.
-  if (route.view === 'unirse') rememberLink(route.token);
+  const joinToken = route.view === 'unirse' ? route.token : null;
+  useEffect(() => { if (joinToken) rememberLink(joinToken); }, [joinToken]); // en un efecto: no escribir al renderizar
   const waitingLink = pendingLink();
   useEffect(() => {
     if (cloud.userId && waitingLink && route.view === 'estanteria') location.replace(`#academy/unirse/${waitingLink}`);

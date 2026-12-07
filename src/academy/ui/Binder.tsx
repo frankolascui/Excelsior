@@ -1,3 +1,4 @@
+import { pickUpdateTargets } from '../study/insert';
 import { useEffect, useState } from 'react';
 import {
   createPage, createTopic, getPage, replacePageContent, uploadImage, updateSubject, deletePage, deleteTopic, getSubject, listPages, listTopics,
@@ -221,13 +222,14 @@ function TopicPanel({ subjectId, topic, subject, access, onMove, onRename, onDel
         ? { title: `Ya tienes una hoja «${same[0].title}»`, message: '¿La actualizo con este archivo? Si te arrepientes, en la hoja tienes ⋯ › Volver a la versión anterior.', confirmLabel: 'Actualizar', cancelLabel: 'Crear otra' }
         : { title: `Ya tienes ${same.length} de estas hojas`, message: `${same.map((r) => `«${r.title}»`).join(', ')}. ¿Las actualizo con estos archivos? Si te arrepientes, en cada hoja tienes ⋯ › Volver a la versión anterior.`, confirmLabel: 'Actualizar', cancelLabel: 'Crear otras' });
     }
+    const targets = pickUpdateTargets(read.map((r) => r.title), byKey, titleKey);
     let undoMissing = false;
     const used = new Set<string>();
     const notes: string[] = [];
     await act(async () => {
       let pos = nextPosition(pages);
-      for (const r of read) {
-        const old = update ? byKey.get(titleKey(r.title)) : undefined;
+      for (const [i, r] of read.entries()) {
+        const old = update ? targets[i] : undefined;
         let pageId: string;
         if (old) {
           pageId = old.id;

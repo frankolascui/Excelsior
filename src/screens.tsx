@@ -37,7 +37,7 @@ import { RemindersPanel } from './agenda-ui';
 import { AchievementsPanel } from './achievements-ui';
 import { Inventory } from './inventory';
 import { Icon } from './icons';
-import { TodayStrip } from './today';
+import { AcademyPanel, TodayStrip } from './today';
 import { QuestNode } from './tree-ui';
 import { effectiveDeadline, hasOpenChildren, pathLabel, treeProgress } from './tree';
 import { addSubQuest, rootsInOrder, splitIntoSessions } from './tree-actions';
@@ -261,6 +261,7 @@ export function Dashboard({
 
       <div className={state.habits.length > 0 ? 'columns' : 'columns one'}>
         <div className="col-stack">
+        <AcademyPanel state={state} now={now} />
         {(pending.length > 0 || !fresh) && <TomorrowPanel game={game} now={now} />}
         <RemindersPanel game={game} now={now} />
         {/* en escritorio llena el hueco bajo los recordatorios; en el móvil baja tras los hábitos (CSS) */}

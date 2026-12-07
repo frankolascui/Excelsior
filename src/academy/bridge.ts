@@ -29,12 +29,17 @@ export const studyBridge: {
   /** Minutos al día para Academy (null = sin límite). Vive en la partida del RPG, así viaja entre dispositivos. */
   budgetMin: number | null;
   setBudget: ((min: number | null) => void) | null;
+  /** Minutos al día en periodo de exámenes (null = 90 si tienes minutos de siempre). */
+  examBudgetMin: number | null;
+  setExamBudget: ((min: number | null) => void) | null;
   /** Pausa de las tarjetas en curso (vacaciones): «Hoy» lo dice en vez de contar repasos. `until` null = sin fecha de fin. */
   pause: { until: string | null } | null;
   /** Academy leyó sus exámenes con fecha (todos): el calendario del RPG se pone al día con esa lista. */
   onExamDates: ((exams: ExamDate[]) => void) | null;
   /** Academy leyó los simulacros de una asignatura (o, con null, creó uno): sus misiones se ponen al día. */
   onSims: ((subjectId: string, sims: ExamSummaryLike[] | null) => void) | null;
+  /** Un simulacro cambió aquí (entregado, título): la caché del calendario se pone al día sin volver a leer. */
+  onSimPatch: ((id: string, patch: { finished_at?: string | null; title?: string }) => void) | null;
   /** Reservar un bloque de tiempo en el calendario del RPG (lo rellena App). */
   addBlock: ((title: string, when: { day: string; time: string; end: string }) => void) | null;
-} = { onStudy: null, onExam: null, budgetMin: null, setBudget: null, pause: null, onExamDates: null, onSims: null, addBlock: null };
+} = { onStudy: null, onExam: null, budgetMin: null, setBudget: null, examBudgetMin: null, setExamBudget: null, pause: null, onExamDates: null, onSims: null, onSimPatch: null, addBlock: null };

@@ -16,7 +16,7 @@ export function examStatus(e: Pick<Exam, 'started_at' | 'finished_at' | 'grade'>
  * Devuelve null si no la encuentra o no está entre 0 y 10.
  */
 export function gradeFromCorrection(text: string): number | null {
-  const m = text.match(/nota(?:\s+final)?\s*[:=]?\s*\**\s*(\d{1,2}(?:[.,]\d{1,2})?)\s*(?:\/\s*10|sobre\s+10)?/i);
+  const m = text.match(/\bnota(?:\s+final)?\s*[:=]?\s*\**\s*(\d{1,2}(?:[.,]\d{1,2})?)\s*(?:\/\s*10|sobre\s+10)?/i);
   if (!m) return null;
   const n = Number(m[1].replace(',', '.'));
   return n >= 0 && n <= 10 ? n : null;
@@ -24,10 +24,12 @@ export function gradeFromCorrection(text: string): number | null {
 
 /** Minutos de duración si el enunciado los dice («Duración: 50 min», «Tiempo: 1 h 30 min»). */
 export function timeLimitFromStatement(text: string): number | null {
-  const m = text.match(/(?:duraci[oó]n|tiempo)\s*(?:m[aá]ximo)?\s*[:=]?\s*\**\s*(?:(\d+)\s*h(?:oras?)?)?\s*(?:y\s*)?(?:(\d+)\s*min)?/i);
-  if (!m || (!m[1] && !m[2])) return null;
-  const total = Number(m[1] ?? 0) * 60 + Number(m[2] ?? 0);
-  return total > 0 && total <= 600 ? total : null;
+  const re = /(?:duraci[oó]n|tiempo)\s*(?:m[aá]ximo)?\s*[:=]?\s*\**\s*(?:(\d+)\s*h(?:oras?)?(?:\s*(?:y\s*)?(\d+)(?:\s*min\w*)?)?|(\d+)\s*min)/gi;
+  for (const m of text.matchAll(re)) { // el primer «Tiempo:» puede no llevar cifras («Tiempo medio: lo que sea»): se sigue buscando
+    const total = Number(m[1] ?? 0) * 60 + Number(m[2] ?? 0) + Number(m[3] ?? 0);
+    if (total > 0 && total <= 600) return total;
+  }
+  return null;
 }
 
 /** 8.3 → «8,3». */

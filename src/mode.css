@@ -50,7 +50,6 @@
 :root[data-mode='light'] .acad-zoom { background: rgba(246, 244, 251, 0.96); }
 :root[data-mode='light'] .acad-zoom .zoom-close { background: #fff; color: #17141f; border-color: var(--line); }
 :root[data-mode='light'] .acad-zoom .zoom-hint { color: #5f5a73; }
-:root[data-mode='light'] .acad-zoom .zoom-content .svg-box:not(.claro), :root[data-mode='light'] .acad-zoom .geo-board:not(.claro) { background: #fff; color: #17141f; border-color: var(--line); }
 
 /* ---------- Dibujos (svg, geometría, pizarra a mano) ----------
    Un dibujo «claro» está pensado en papel blanco; uno normal, en fondo oscuro. Sin importar cómo se
@@ -62,7 +61,8 @@
   filter: invert(1) hue-rotate(180deg);
 }
 :root[data-mode='light'] .acad .svg-box:not(.claro), :root[data-mode='light'] .acad .geo-board:not(.claro),
-:root[data-mode='light'] .acad .sketch-board:not(.claro), :root[data-mode='light'] .acad-zoom .sketch-board:not(.claro) {
+:root[data-mode='light'] .acad .sketch-board:not(.claro), :root[data-mode='light'] .acad-zoom .sketch-board:not(.claro),
+:root[data-mode='light'] .acad-zoom .svg-box:not(.claro), :root[data-mode='light'] .acad-zoom .geo-board:not(.claro) {
   filter: invert(1) hue-rotate(180deg); background: #0b0b11; color: #eee; border-color: #24242f;
 }
 :root[data-mode='light'] .acad .sketch-board:not(.claro) { --sk-bg: #1b2420; }

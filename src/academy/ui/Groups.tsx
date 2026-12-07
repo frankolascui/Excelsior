@@ -364,7 +364,7 @@ export function JoinView({ token }: { token: string }) {
       if (!p) forgetLink();
       // Ya estás dentro con ese papel (o uno mejor): directo al grupo.
       else if (p.already && (p.already !== 'reader' || p.role === 'reader')) { forgetLink(); location.replace(routeToHash({ view: 'grupo', groupId: p.group_id })); }
-    }).catch((e) => { setError(e.message); setPeek(null); });
+    }).catch((e) => { forgetLink(); setError(e.message); setPeek(null); }); // enlace roto: no se vuelve a abrir solo
   }, [token]);
 
   async function join() {
@@ -386,7 +386,7 @@ export function JoinView({ token }: { token: string }) {
           <>
             <h2 className="section-title small-title"><Icon name="link" /> Enlace no válido</h2>
             <p className="muted">{error ?? 'Este enlace ya no sirve: puede que lo hayan cambiado o desactivado. Pide uno nuevo a quien te lo pasó.'}</p>
-            <div className="row"><a className="secondary" href="#academy/">Ir a mi estantería</a></div>
+            <div className="row"><a className="secondary" href="#academy/" onClick={() => forgetLink()}>Ir a mi estantería</a></div>
           </>
         ) : (
           <>

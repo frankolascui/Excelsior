@@ -7,7 +7,8 @@ import TextAlign from '@tiptap/extension-text-align';
 import Image from '@tiptap/extension-image';
 import { TaskList, TaskItem } from '@tiptap/extension-list';
 import { TextStyle, Color } from '@tiptap/extension-text-style';
-import { updateMaterial } from '../study/api';
+import { getMaterial, saveDocContent } from '../study/api';
+import { DocSaver, flushAllDocs, registerDoc, type SaveState } from '../study/docsave';
 import { cleanDocHtml } from '../study/docclean';
 import { shrinkImage } from './images';
 import { askText } from './Dialog';
@@ -18,7 +19,8 @@ export { cleanDocHtml };
 
 const TEXT_COLORS = ['#111827', '#dc2626', '#ea580c', '#16a34a', '#2563eb', '#7c3aed'];
 const MARK_COLORS = ['#fde047', '#fdba74', '#86efac', '#93c5fd', '#d8b4fe', '#fda4af'];
-const MAX_IMG = 900_000; // bytes por imagen: el documento entero se guarda en una fila.
+export const MAX_IMG = 300_000; // bytes por imagen (base64 pesa 4/3): el documento entero cabe en 500 000 caracteres.
+export const MAX_DOC_CHARS = 500_000; // mismo límite que el check de supabase/11-material.sql
 
 const readDataUrl = (b: Blob) => new Promise<string>((ok, no) => {
   const r = new FileReader(); r.onload = () => ok(String(r.result)); r.onerror = () => no(r.error); r.readAsDataURL(b);
@@ -28,22 +30,51 @@ const readDataUrl = (b: Blob) => new Promise<string>((ok, no) => {
  * Editor tipo Docs para tus apuntes: escribes con formato (títulos, negrita, listas, subrayado) sin ver Markdown.
  * Se guarda solo, un momento después de dejar de escribir. Pegar desde Word o Google Docs conserva el formato.
  */
-export default function DocEditor({ id, title, content, onTitle, onSaved }: {
-  id: string; title: string; content: string; onTitle: (t: string) => void; onSaved?: () => void;
+export default function DocEditor({ id, title, content, version, onTitle, onSaved }: {
+  id: string; title: string; content: string; version: string; onTitle: (t: string) => void; onSaved?: () => void;
 }) {
-  const [state, setState] = useState<'guardado' | 'cambios' | 'guardando' | 'error'>('guardado');
+  const [state, setState] = useState<SaveState>('guardado');
   const [err, setErr] = useState<string | null>(null);
-  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const pending = useRef<string | null>(null);
+  const [saveErr, setSaveErr] = useState<string | null>(null);
+  // Un solo guardado a la vez, con versión: no pisa lo de otro dispositivo (study/docsave.ts).
+  const saver = useRef<DocSaver | null>(null);
+  if (!saver.current) {
+    saver.current = new DocSaver(version, async (html, base) => {
+      const clean = cleanDocHtml(html);
+      if (clean.length > MAX_DOC_CHARS) throw new Error('El documento es demasiado grande para guardarse (máx. 500 000 caracteres). Quita imágenes o divídelo en dos.');
+      const v = await saveDocContent(id, clean, base);
+      if (v) onSaved?.();
+      return v;
+    }, (s) => { setState(s.state); setSaveErr(s.error); });
+  }
+  useEffect(() => {
+    const s = saver.current!;
+    const off = registerDoc(id, s);
+    // Al ocultar o cerrar la pestaña, se guarda ya lo pendiente.
+    const hide = () => { if (document.visibilityState === 'hidden') void flushAllDocs(); };
+    const leave = () => { void flushAllDocs(); };
+    document.addEventListener('visibilitychange', hide);
+    window.addEventListener('pagehide', leave);
+    // Aviso del navegador si cierras con cambios sin guardar.
+    const warn = (e: BeforeUnloadEvent) => { if (s.dirty) { void s.flush(); e.preventDefault(); } };
+    window.addEventListener('beforeunload', warn);
+    return () => {
+      document.removeEventListener('visibilitychange', hide);
+      window.removeEventListener('pagehide', leave);
+      window.removeEventListener('beforeunload', warn);
+      // Al salir, se guarda lo que quede; se puede esperar desde fuera (flushDoc) hasta que termine.
+      void s.flush().finally(off);
+    };
+  }, [id]);
 
-  async function flush() {
-    if (timer.current) { clearTimeout(timer.current); timer.current = null; }
-    const html = pending.current;
-    if (html === null) return;
-    pending.current = null;
-    setState('guardando');
-    try { await updateMaterial(id, { content: cleanDocHtml(html) }); setState('guardado'); setErr(null); onSaved?.(); }
-    catch (e) { setState('error'); setErr((e as Error).message); pending.current = html; }
+  /** Conflicto: quedarse con la versión del otro dispositivo o guardar la de aquí encima. */
+  async function resolve(mine: boolean) {
+    try {
+      const fresh = await getMaterial(id);
+      if (mine) await saver.current!.keepMine(fresh.updated_at);
+      else { saver.current!.takeTheirs(fresh.updated_at); editor?.commands.setContent(cleanDocHtml(fresh.content), { emitUpdate: false }); }
+      sfx.tick();
+    } catch (e) { setErr((e as Error).message); }
   }
 
   const editor = useEditor({
@@ -70,12 +101,7 @@ export default function DocEditor({ id, title, content, onTitle, onSaved }: {
         void putImage(f); return true;
       },
     },
-    onUpdate: ({ editor: ed }) => {
-      pending.current = ed.getHTML();
-      setState('cambios');
-      if (timer.current) clearTimeout(timer.current);
-      timer.current = setTimeout(flush, 900);
-    },
+    onUpdate: ({ editor: ed }) => { saver.current!.set(ed.getHTML()); },
   });
   const fileRef = useRef<HTMLInputElement>(null);
   const [menu, setMenu] = useState<null | 'color' | 'mark' | 'toc'>(null);
@@ -83,7 +109,7 @@ export default function DocEditor({ id, title, content, onTitle, onSaved }: {
   async function putImage(file: File) {
     try {
       const small = await shrinkImage(file);
-      if (small.size > MAX_IMG) { setErr('La imagen pesa demasiado (máx. 900 KB tras comprimir). Usa una más pequeña.'); return; }
+      if (small.size > MAX_IMG) { setErr('La imagen pesa demasiado (máx. 300 KB tras comprimir). Usa una más pequeña.'); return; }
       const src = await readDataUrl(small);
       setErr(null);
       editor?.chain().focus().setImage({ src, alt: file.name.replace(/\.[^.]+$/, '') }).run();
@@ -100,8 +126,6 @@ export default function DocEditor({ id, title, content, onTitle, onSaved }: {
     else setErr('El enlace debe empezar por http:// o https://');
   }
 
-  // Al salir, se guarda lo que quede.
-  useEffect(() => () => { void flush(); }, []);
 
   const active = useEditorState({
     editor,
@@ -159,9 +183,9 @@ export default function DocEditor({ id, title, content, onTitle, onSaved }: {
         <B label="Deshacer" title="Deshacer (Ctrl+Z)" run={() => c().undo().run()}><Icon name="undo" size={15} /></B>
         <B label="Rehacer" title="Rehacer (Ctrl+Y)" run={() => c().redo().run()}><Icon name="redo" size={15} /></B>
         <span className={`doc-state ${state}`} aria-live="polite">
-          {state === 'guardado' ? 'Guardado' : state === 'guardando' ? 'Guardando…' : state === 'cambios' ? 'Sin guardar' : 'No se pudo guardar'}
+          {state === 'guardado' ? 'Guardado' : state === 'guardando' ? 'Guardando…' : state === 'cambios' ? 'Sin guardar' : state === 'conflicto' ? 'Cambiado en otro dispositivo' : 'No se pudo guardar'}
         </span>
-        {state === 'error' && <button type="button" className="ghost small" onClick={() => { sfx.tick(); void flush(); }}>Reintentar</button>}
+        {state === 'error' && <button type="button" className="ghost small" onClick={() => { sfx.tick(); void saver.current!.retry(); }}>Reintentar</button>}
       </div>
       {menu === 'color' && (
         <div className="doc-pop" role="group" aria-label="Color del texto">
@@ -200,6 +224,16 @@ export default function DocEditor({ id, title, content, onTitle, onSaved }: {
         onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) void putImage(f); }} />
       <EditorContent editor={editor} className="doc-page" />
       <p className="doc-count muted">{active?.words ?? 0} palabras</p>
+      {state === 'conflicto' && (
+        <div className="doc-conflict" role="alert">
+          <p>Este documento cambió en otro dispositivo mientras escribías. Elige qué versión se queda.</p>
+          <span className="row-end">
+            <button type="button" className="ghost small" onClick={() => void resolve(false)}>Usar la del otro dispositivo</button>
+            <button type="button" className="small" onClick={() => void resolve(true)}>Guardar la mía encima</button>
+          </span>
+        </div>
+      )}
+      {state === 'error' && saveErr && <p className="error">{saveErr}</p>}
       {err && <p className="error">{err}</p>}
     </div>
   );

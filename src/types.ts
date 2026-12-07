@@ -339,6 +339,8 @@ export interface GameState {
   newsLatest?: string;
   /** Minutos al día para repasar en Academy (sin campo = sin límite). */
   academyBudgetMin?: number;
+  /** Minutos de Academy al día en periodo de exámenes. */
+  academyExamBudgetMin?: number;
   /** Simulacros de Academy cuya misión borraste: no vuelve a crearse. */
   academyIgnored?: string[];
   /** Pausas de las tarjetas de Academy (vacaciones): esos días no vencen repasos ni cuenta el hábito. */

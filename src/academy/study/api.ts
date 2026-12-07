@@ -9,6 +9,7 @@ import { getUserId } from '../../cloud';
  * Las consultas de «lo mío» (estantería, repaso, estadísticas, pausa) se quedan solo con tus filas.
  */
 const me = () => getUserId() ?? '00000000-0000-0000-0000-000000000000';
+import { inCardOrder } from './order';
 import type { CardRow, Exam, ExamDate, ExerciseSheet, Material, Page, Subject, Topic } from './types';
 
 function check<T>(res: { data: T | null; error: { message: string } | null }): T {
@@ -144,6 +145,12 @@ export async function imageUrl(ownerId: string, pageId: string, name: string): P
   return data.signedUrl;
 }
 
+/** Pide otra dirección firmada: la anterior pudo caducar con la hoja abierta (10 min). */
+export function refreshImageUrl(ownerId: string, pageId: string, name: string): Promise<string> {
+  signed.delete(imagePath(ownerId, pageId, name));
+  return imageUrl(ownerId, pageId, name);
+}
+
 /** Sube (o reemplaza) una imagen de una hoja tuya. */
 export async function uploadImage(pageId: string, name: string, file: Blob): Promise<void> {
   const path = imagePath(me(), pageId, name);
@@ -259,24 +266,34 @@ export async function loadNew(topicIds: string[], limit: number): Promise<CardRo
 }
 
 /** Guarda una respuesta: el nuevo estado de la tarjeta y una línea en el historial. Devuelve el id de esa línea (para deshacer). */
-export async function saveReview(
+/**
+ * Guarda una respuesta: primero la línea del historial y luego la tarjeta. Si la tarjeta no se puede guardar,
+ * se borra esa línea: no queda historial sin tarjeta (ni al revés).
+ */
+export function saveReview(
   cardId: string,
   update: Partial<CardRow>,
   log: { rating: number; state: number; scheduled_days: number; duration_ms: number },
 ): Promise<string> {
-  const [, review] = await Promise.all([
-    updateCard(cardId, update),
-    sb().from('study_reviews').insert({ card_id: cardId, ...log }).select('id').single().then(check) as Promise<{ id: string }>,
-  ]);
-  return review.id;
+  return inCardOrder(cardId, async () => {
+    const review = check(await sb().from('study_reviews').insert({ card_id: cardId, ...log }).select('id').single()) as { id: string };
+    try { await updateCard(cardId, update); }
+    catch (e) { await sb().from('study_reviews').delete().eq('id', review.id); throw e; }
+    return review.id;
+  });
 }
 
-/** Deshacer: la tarjeta vuelve a como estaba y se borra la línea del historial. */
-export async function undoReview(cardId: string, before: Partial<CardRow>, reviewId: string) {
-  await Promise.all([
-    updateCard(cardId, before),
-    sb().from('study_reviews').delete().eq('id', reviewId).then(check),
-  ]);
+/**
+ * Deshacer: la tarjeta vuelve a como estaba y se borra la línea del historial.
+ * Se pone en la cola de la tarjeta en el momento de pulsar (aunque el id de la respuesta aún no haya llegado).
+ */
+export function undoReview(cardId: string, before: Partial<CardRow>, reviewId: Promise<string | null> | string) {
+  return inCardOrder(cardId, async () => {
+    const id = await reviewId;
+    if (!id) return;
+    await updateCard(cardId, before);
+    check(await sb().from('study_reviews').delete().eq('id', id));
+  });
 }
 
 // ---------- Simulacros ----------
@@ -381,13 +398,18 @@ export async function listAllReviews(): Promise<import('./optimize').RawReview[]
 /**
  * Al terminar una pausa, las fechas de repaso de las tarjetas ya empezadas se mueven `days` días hacia delante,
  * como si el tiempo se hubiera parado: al volver no hay una montaña de repasos atrasados.
- * Las que repasaste durante la pausa (last_review desde `fromIso`) ya tienen su fecha nueva y no se tocan.
- * Se escriben en tandas de 500 con upsert (una sola petición por tanda). Devuelve cuántas se movieron.
+ * Las que repasaste después de `sinceIso` ya tienen su fecha nueva y no se tocan.
+ * Lo hace el servidor en una sola operación y apunta la pausa (supabase/13-pausa.sql): aunque se corte la red
+ * o la abran dos dispositivos a la vez, cada pausa se aplica una sola vez. Devuelve cuántas movió (0 si ya estaba hecha).
+ * Sin ese SQL, lo hace el navegador como antes (en tandas de 500), con el riesgo de mover dos veces si se corta.
  */
-export async function shiftDueForPause(fromIso: string, days: number, onProgress?: (done: number, total: number) => void): Promise<number> {
+export async function shiftDueForPause(pauseId: string, sinceIso: string, days: number, onProgress?: (done: number, total: number) => void): Promise<number> {
   if (days <= 0) return 0;
+  const rpc = await sb().rpc('study_shift_pause', { p_pause_id: pauseId, p_since: sinceIso, p_days: days });
+  if (!rpc.error) return Math.max(0, Number(rpc.data ?? 0));
+  if (!/study_shift_pause|function|schema cache|does not exist|PGRST202/i.test(`${rpc.error.message} ${rpc.error.code ?? ''}`)) throw new Error(rpc.error.message);
   const cards = await selectCards((cols) => paged(() => sb().from('study_cards').select(cols).eq('user_id', me()).neq('state', 0)
-    .or(`last_review.is.null,last_review.lt."${fromIso}"`).order('id')));
+    .or(`last_review.is.null,last_review.lt."${sinceIso}"`).order('id')));
   const ms = days * 86_400_000;
   const rows = cards.map((c) => ({ ...c, due: new Date(new Date(c.due).getTime() + ms).toISOString() }));
   for (let i = 0; i < rows.length; i += 500) {
@@ -440,8 +462,20 @@ export async function createDoc(topicId: string, title: string, position: number
   if (res.error) throw new Error(materialError(res.error.message));
   return res.data as Material;
 }
+/**
+ * Guarda el texto de un documento solo si nadie lo cambió desde `base` (su updated_at al leerlo).
+ * Devuelve la versión nueva, o null si otro dispositivo lo cambió antes (no se pisa).
+ */
+export async function saveDocContent(id: string, content: string, base: string): Promise<string | null> {
+  // Reloj atrasado: la versión siempre avanza.
+  const next = new Date(Math.max(Date.now(), new Date(base).getTime() + 1)).toISOString();
+  const res = await sb().from('study_materials').update({ content, updated_at: next }).eq('id', id).eq('updated_at', base).select('updated_at');
+  if (res.error) throw new Error(materialError(res.error.message));
+  return res.data?.length ? (res.data[0] as { updated_at: string }).updated_at : null;
+}
+/** Título y orden no cambian la versión del texto (updated_at = última edición del contenido). */
 export async function updateMaterial(id: string, patch: Partial<Pick<Material, 'title' | 'content' | 'position'>>) {
-  const res = await sb().from('study_materials').update({ ...patch, updated_at: new Date().toISOString() }).eq('id', id);
+  const res = await sb().from('study_materials').update('content' in patch ? { ...patch, updated_at: new Date().toISOString() } : patch).eq('id', id);
   if (res.error) throw new Error(materialError(res.error.message));
 }
 /** Sube un archivo del profesor (o tuyo) y crea su fila. */

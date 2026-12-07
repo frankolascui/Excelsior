@@ -1,9 +1,11 @@
 // Barra de Hoy: lo que llevas hoy de un vistazo (XP, foco, misiones, hábitos) y tu racha de días activos.
 import type { GameState } from './types';
-import { dailyCap, dayKey, deepWorkMinutesOnDay, habitSatisfied, isHabitDone, xpOnDay } from './game';
+import { currentStudyPause, dailyCap, dayKey, deepWorkMinutesOnDay, habitSatisfied, isHabitDone, xpOnDay } from './game';
 import { activeDayStreak } from './core';
+import { academyFounded, cardsToday, ACADEMY_HABIT_ID } from './academy-game';
 import { decayWarning, recentDecay } from './decay';
 import { formatMinutes } from './ui';
+import { tasksToday } from './academy/study/plan';
 import { Icon, type IconName } from './icons';
 
 function Tile({ icon, value, label, sub, ratio, hot, extra = '' }: { icon: IconName; value: string; label: string; sub?: string; ratio?: number; hot?: boolean; extra?: string }) {
@@ -58,5 +60,35 @@ export function TodayStrip({ state, now }: { state: GameState; now: number }) {
       </p>
     )}
     </>
+  );
+}
+
+/** Panel de Academy en Hoy: solo si usas Academy. Una línea: repasadas hoy, minutos y botón para repasar. */
+export function AcademyPanel({ state, now }: { state: GameState; now: number }) {
+  if (!academyFounded(state)) return null;
+  const today = dayKey(now);
+  const cards = cardsToday(state, now);
+  const minutes = state.sessions.filter((x) => x.study && dayKey(x.endedAt) === today).reduce((n, x) => n + Math.round((x.endedAt - x.startedAt) / 60_000), 0);
+  const done = isHabitDone(state, ACADEMY_HABIT_ID, today);
+  const pause = currentStudyPause(state, now);
+  const paused = !!pause && pause.from <= today;
+  const tasks = tasksToday(new Date(now));
+  return (
+    <section className="panel academy-today" aria-label="Academy" data-testid="academy-today">
+      <div className="academy-today-row">
+      <p className="academy-today-txt">
+        <Icon name="books" />
+        <b>Academy</b>
+        <span className="muted"> · {paused ? 'tarjetas en pausa' : done ? 'estudio de hoy hecho' : cards > 0 ? `${cards} repasadas hoy${minutes ? ` · ${formatMinutes(minutes)}` : ''}` : 'aún sin repasar hoy'}</span>
+      </p>
+      <button className={paused || done ? 'secondary' : 'primary'} onClick={() => { location.hash = '#academy'; }}>{paused ? 'Abrir' : 'Repasar'}</button>
+      </div>
+      {tasks.length > 0 && (
+        <ul className="academy-today-list" data-testid="academy-today-tasks">
+          {tasks.slice(0, 4).map((t, i) => <li key={i}><a href="#academy"><span className="muted">{t.examTitle}:</span> {t.text}{t.minutes ? <span className="muted"> · {t.minutes} min</span> : null}</a></li>)}
+          {tasks.length > 4 && <li className="muted">+{tasks.length - 4} más en Academy</li>}
+        </ul>
+      )}
+    </section>
   );
 }

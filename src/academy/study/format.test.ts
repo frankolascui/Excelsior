@@ -105,3 +105,21 @@ describe('starOnly', () => {
     expect(examCallouts('x\n> [!examen]\n> a\n> b\ny')).toEqual(['> [!examen]\n> a\n> b']);
   });
 });
+
+describe('bloques de código y sublistas (A7)', () => {
+  it('tidyText no toca el contenido de un bloque ```', () => {
+    const src = '```geometria\n• a\n1) b\n\n\n\n\tc\n```\n\n• fuera';
+    const out = tidyText(src);
+    expect(out).toContain('```geometria\n• a\n1) b\n\n\n\n\tc\n```');
+    expect(out).toContain('- fuera');
+  });
+  it('smartFormat no convierte líneas de un bloque ``` en títulos', () => {
+    const out = smartFormat('```pizarra\nOJO AQUÍ\nconcepto: valor\n```\n');
+    expect(out).toContain('OJO AQUÍ');
+    expect(out).not.toContain('## ');
+    expect(out).not.toContain('**concepto');
+  });
+  it('una sublista con 4 espacios no se dedenta', () => {
+    expect(tidyText('1. a\n    - b\n')).toContain('\n    - b');
+  });
+});

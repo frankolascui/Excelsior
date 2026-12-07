@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { useMode } from '../../mode';
 
 // Mermaid pesa mucho: se descarga solo la primera vez que una hoja tiene un bloque ```mermaid.
 let loading: Promise<typeof import('mermaid').default> | null = null;
@@ -6,7 +7,8 @@ const load = () => (loading ??= import('mermaid').then((m) => m.default));
 let seq = 0;
 
 /** Colores de la app (variables CSS) para que el diagrama no parezca de otra web. */
-function palette(el: HTMLElement) {
+export function palette(el: HTMLElement, mode: 'dark' | 'light' = 'dark') {
+  const light = mode === 'light';
   const css = getComputedStyle(el);
   const v = (name: string, fallback: string) => {
     const x = css.getPropertyValue(name).trim();
@@ -18,8 +20,8 @@ function palette(el: HTMLElement) {
   const cScale = Object.fromEntries(scale.flatMap((c, i) => [[`cScale${i}`, c], [`cScaleLabel${i}`, '#ffffff'], [`cScaleInv${i}`, c]]));
   return {
     ...cScale,
-    darkMode: true,
-    background: '#0b0b11',
+    darkMode: !light,
+    background: light ? '#ffffff' : '#0b0b11',
     fontFamily: 'inherit',
     fontSize: '15px',
     primaryColor: '#1b1b27',
@@ -27,12 +29,12 @@ function palette(el: HTMLElement) {
     primaryBorderColor: spine,
     secondaryColor: '#16161f',
     tertiaryColor: '#101018',
-    lineColor: '#9a9ab0',
-    textColor: '#e6e6ef',
+    lineColor: light ? '#5f5a73' : '#9a9ab0',
+    textColor: light ? '#17141f' : '#e6e6ef',
     mainBkg: '#1b1b27',
     clusterBkg: '#101018',
     clusterBorder: '#24242f',
-    edgeLabelBackground: '#0b0b11',
+    edgeLabelBackground: light ? '#ffffff' : '#0b0b11',
     git0: spine,
   };
 }
@@ -44,15 +46,17 @@ function palette(el: HTMLElement) {
 export function Mermaid({ code }: { code: string }) {
   const box = useRef<HTMLDivElement>(null);
   const [state, setState] = useState<'loading' | 'ok' | 'error'>('loading');
+  const mode = useMode();
 
   useEffect(() => {
+    const light = mode === 'light';
     let alive = true;
     const id = `mmd-${++seq}`;
     setState('loading');
     load().then(async (mermaid) => {
       const el = box.current;
       if (!el) return;
-      mermaid.initialize({ startOnLoad: false, securityLevel: 'strict', theme: 'dark', themeVariables: palette(el) });
+      mermaid.initialize({ startOnLoad: false, securityLevel: 'strict', theme: light ? 'default' : 'dark', themeVariables: palette(el, mode) });
       await mermaid.parse(code); // lanza un error si el diagrama está mal escrito
       const { svg } = await mermaid.render(id, code);
       if (!alive || !box.current) return;
@@ -68,7 +72,7 @@ export function Mermaid({ code }: { code: string }) {
       if (alive) setState('error');
     });
     return () => { alive = false; };
-  }, [code]);
+  }, [code, mode]);
 
   return (
     <figure className={`diagram diagram-${state}`}>

@@ -585,3 +585,10 @@ button.tg-session { font-family: inherit; justify-content: flex-start; align-ite
   .upcoming .ev-chip { flex: none; white-space: nowrap; padding: 3px 8px; font-size: 12.5px; border-radius: 8px; }
   .columns > .today-habits { order: -1; }
 }
+
+.panel.academy-today { padding: 8px 12px; gap: 6px; text-align: left; }
+.academy-today-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.academy-today-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; font-size: 13px; }
+.academy-today-list a { color: inherit; text-decoration: none; }
+.academy-today-txt { display: flex; align-items: center; gap: 6px; margin: 0; min-width: 0; font-size: 13px; }
+.panel.academy-today button { flex: none; padding: 6px 14px; }

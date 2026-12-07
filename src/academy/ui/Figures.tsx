@@ -1,6 +1,6 @@
 import { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { cleanSvg, imageName } from '../study/svg';
-import { imageUrl } from '../study/api';
+import { imageUrl, refreshImageUrl } from '../study/api';
 import { Icon } from './Icon';
 import { ZoomLayer } from './Zoom';
 
@@ -113,12 +113,14 @@ export function SvgFigure({ code }: { code: string }) {
 }
 
 /** La dirección de una imagen de la hoja (o de internet). `missing` si no está subida. */
-export function useStudyImage(src: string | undefined): { url: string | null; missing: boolean; name: string | null } {
+export function useStudyImage(src: string | undefined): { url: string | null; missing: boolean; name: string | null; onError: () => void } {
   const ctx = useContext(PageImagesCtx);
   const name = src ? imageName(src) : null;
   const [url, setUrl] = useState<string | null>(name ? null : src ?? null);
   const [missing, setMissing] = useState(false);
+  const retried = useRef(false);
   useEffect(() => {
+    retried.current = false;
     if (!name) { setUrl(src ?? null); return; }
     if (!ctx) { setMissing(true); return; }
     let alive = true;
@@ -126,7 +128,13 @@ export function useStudyImage(src: string | undefined): { url: string | null; mi
     imageUrl(ctx.ownerId, ctx.pageId, name).then((u) => alive && setUrl(u)).catch(() => alive && setMissing(true));
     return () => { alive = false; };
   }, [src, name, ctx?.ownerId, ctx?.pageId]);
-  return { url, missing, name };
+  // Si la dirección firmada caducó (la hoja lleva abierta más de 10 min), se pide otra una sola vez.
+  const onError = () => {
+    if (!name || !ctx || retried.current) return;
+    retried.current = true;
+    refreshImageUrl(ctx.ownerId, ctx.pageId, name).then(setUrl).catch(() => setMissing(true));
+  };
+  return { url, missing, name, onError };
 }
 
 /**
@@ -135,26 +143,14 @@ export function useStudyImage(src: string | undefined): { url: string | null; mi
  * El texto alternativo sale debajo como pie de foto.
  */
 export function StudyImage({ src, alt }: { src?: string; alt?: string }) {
-  const ctx = useContext(PageImagesCtx);
-  const name = src ? imageName(src) : null;
-  const [url, setUrl] = useState<string | null>(name ? null : src ?? null);
-  const [missing, setMissing] = useState(false);
+  const { url, missing, name, onError } = useStudyImage(src);
   const [zoom, setZoom] = useState(false);
-
-  useEffect(() => {
-    if (!name) { setUrl(src ?? null); return; }
-    if (!ctx) { setMissing(true); return; }
-    let alive = true;
-    setMissing(false);
-    imageUrl(ctx.ownerId, ctx.pageId, name).then((u) => alive && setUrl(u)).catch(() => alive && setMissing(true));
-    return () => { alive = false; };
-  }, [src, name, ctx?.ownerId, ctx?.pageId]);
 
   if (missing) return <span className="md-figure img-missing"><Icon name="alert" size={16} /> Falta la imagen «{name}». Súbela con Importar (junto al .md) o pégala en el editor.</span>;
   if (!url) return <span className="md-figure img-loading" aria-label={alt} />;
   return (
     <span className="md-figure">
-      <img src={url} alt={alt ?? ''} loading="lazy" onClick={() => setZoom(true)} />
+      <img src={url} alt={alt ?? ''} loading="lazy" onClick={() => setZoom(true)} onError={onError} />
       {alt && <span className="md-caption">{alt}</span>}
       {zoom && <ZoomLayer label={alt || 'Imagen ampliada'} onClose={() => setZoom(false)}><img src={url} alt={alt ?? ''} className="zoom-img" /></ZoomLayer>}
     </span>

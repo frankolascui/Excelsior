@@ -1,4 +1,4 @@
-import { useContext, useMemo, useState } from 'react';
+import { useContext, useEffect, useMemo, useState } from 'react';
 import { parseLamina, parsePinCard, pinCards, sameAnswer, type Lamina as LaminaData } from '../study/lamina';
 import { createCards, getPage, listCards } from '../study/api';
 import { getUserId } from '../../cloud';
@@ -30,26 +30,35 @@ function shuffled(n: number): number[] {
 export function PinQuestion({ code }: { code: string }) {
   const spec = useMemo(() => parsePinCard(code), [code]);
   const me = getUserId();
+  // La imagen vive en la carpeta del DUEÑO de la hoja (en una asignatura compartida no eres tú).
+  const [owner, setOwner] = useState<string | null>(null);
+  useEffect(() => {
+    if (!spec) return;
+    let alive = true;
+    getPage(spec.pageId).then((p) => alive && setOwner(p.user_id ?? me)).catch(() => alive && setOwner(me));
+    return () => { alive = false; };
+  }, [spec?.pageId]);
   if (!spec || !me) return <p className="muted small">Tarjeta de lámina con datos incorrectos.</p>;
+  if (!owner) return <span className="img-loading" />;
   return (
-    <PageImagesCtx.Provider value={{ ownerId: me, pageId: spec.pageId }}>
+    <PageImagesCtx.Provider value={{ ownerId: owner, pageId: spec.pageId }}>
       <PinImage image={spec.image} pins={spec.pins} />
     </PageImagesCtx.Provider>
   );
 }
 function PinImage({ image, pins }: { image: string; pins: { n: number; x: number; y: number }[] }) {
-  const { url, missing, name } = useStudyImage(image);
+  const { url, missing, name, onError } = useStudyImage(image);
   if (missing) return <span className="md-figure img-missing"><Icon name="alert" size={16} /> Falta la imagen «{name}».</span>;
   return (
     <div className="lamina-stage small">
-      {url ? <img src={url} alt="Lámina con partes numeradas" /> : <span className="img-loading" />}
+      {url ? <img src={url} alt="Lámina con partes numeradas" onError={onError} /> : <span className="img-loading" />}
       {url && pins.map((p) => <span key={p.n} className="lamina-pin ask static" style={{ left: `${p.x}%`, top: `${p.y}%` }}>{p.n}</span>)}
     </div>
   );
 }
 
 function LaminaView({ l }: { l: LaminaData }) {
-  const { url, missing, name } = useStudyImage(l.image);
+  const { url, missing, name, onError } = useStudyImage(l.image);
   const ctx = useContext(PageImagesCtx);
   const [made, setMade] = useState<string | null>(null);
   const mine = !!ctx && ctx.ownerId === getUserId();
@@ -102,7 +111,7 @@ function LaminaView({ l }: { l: LaminaData }) {
       {made && <p className="muted small" aria-live="polite">{made}</p>}
       <div className={`lamina-body${mode === 'ver' ? ' with-list' : ''}`}>
       <div className="lamina-stage">
-        {url ? <img src={url} alt={l.title ?? 'Lámina'} /> : <span className="img-loading" />}
+        {url ? <img src={url} alt={l.title ?? 'Lámina'} onError={onError} /> : <span className="img-loading" />}
         {url && shownPins.map((p) => (
           <button key={p.n} type="button" className={`lamina-pin${mode === 'practicar' ? ' ask' : ''}${sel === p.n ? ' on' : ''}`}
             style={{ left: `${p.x}%`, top: `${p.y}%` }} aria-label={mode === 'ver' ? `${p.n}: ${p.label}` : 'Chincheta a adivinar'}

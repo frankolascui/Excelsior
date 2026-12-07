@@ -1,3 +1,4 @@
+import { cellValue } from '../study/insert';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { compileFormula, dataOf, rowsOf, keyPoints, parseGeometry, prettyFormula, sliderOf, type GeoArg, type GeoCommand, type Geometry } from '../study/geometry';
 import { Icon } from './Icon';
@@ -440,7 +441,7 @@ function ValueTables({ g, upto, live, boards, onEdit }: { g: Geometry; upto: num
   /** Celda que se escribe: Enter o salir de la celda la aplica. */
   const Cell = ({ value, label, onSet }: { value: number; label: string; onSet: (v: number) => void }) => (
     <input className="geo-cell" inputMode="decimal" aria-label={label} defaultValue={fmt(value).replace(/\./g, '')} key={value.toFixed(4)}
-      onBlur={(e) => { const v = Number(e.target.value.replace(/\s/g, '').replace(',', '.')); if (e.target.value.trim() !== '' && Number.isFinite(v)) onSet(v); }}
+      onBlur={(e) => { const v = cellValue(e.target.value, e.target.defaultValue); if (v !== null) onSet(v); }}
       onKeyDown={(e) => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); }} />
   );
   return (

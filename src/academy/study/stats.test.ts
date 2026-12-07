@@ -70,3 +70,21 @@ describe('retención estimada (FSRS)', () => {
     expect(estimatedRetention([{ ...base, state: 0, stability: 0, last_review: null }], now).pct).toBeNull();
   });
 });
+
+describe('streak más larga de 30 días (B15)', () => {
+  it('cuenta 60 días seguidos si hay repasos de 60 días', () => {
+    const today = new Date(2026, 11, 6, 12);
+    const reviews = Array.from({ length: 60 }, (_, i) => ({ rating: 3, state: 2, reviewed_at: new Date(2026, 11, 6 - i, 9).toISOString(), duration_ms: 1000, topic_id: 't' }));
+    expect(streak(reviews, today)).toBe(60);
+  });
+});
+
+describe('forecast con cambio de hora (D)', () => {
+  it('una tarjeta para dentro de 7 días cae en el día 7 aunque haya un día de 23 h', () => {
+    // 2026-03-29 es el cambio a horario de verano en España (el día dura 23 h).
+    const now = new Date(2026, 2, 26, 10);
+    const due = new Date(2026, 3, 2, 10).toISOString();
+    const out = forecast([{ id: 'a', topic_id: 't', state: 2, due, stability: 1, lapses: 0, last_review: null } as never], 14, now);
+    expect(out[7].n).toBe(1);
+  });
+});
