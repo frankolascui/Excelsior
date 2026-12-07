@@ -163,7 +163,6 @@ export function Dashboard({
       <WeeklyChronicle game={game} guide={guide} now={now} go={go} />
       <ReviewBanner state={state} now={now} guide={guide} />
       <UpcomingEvents state={state} now={now} />
-      <AcademyPanel state={state} now={now} />
       <section className="now" aria-labelledby="now-h" data-tour="now">
         <div className="now-top">
           <p className="eyebrow" id="now-h">
@@ -257,6 +256,8 @@ export function Dashboard({
           </>
         )}
       </section>
+
+      <AcademyPanel state={state} now={now} />
 
       {healthFounded(state) && <SleepClockCard onRecord={() => openSystemHabit('health')} />}
 
