@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { countNew, newTopicsToday, createExamDate, deleteExamDate, listExamDates, listExams, listExercises, listReviewsSince, loadStarted, updateExamDate, type ExamSummary } from '../study/api';
 import { adapt, topicProgress, trend, verdict, type Adaptation, type Trend, type TopicProgress, type Verdict } from '../study/progress';
-import { buildPlan, LEVEL_LABEL, levelOfScore, saveDominated, simsForExam, examTopics, FINAL_DAYS, finalReview, upcoming, type PlanDay, type PlanItem, type PlanItemKind } from '../study/plan';
+import { buildPlan, examZone, LEVEL_LABEL, levelOfScore, savePlanState, targetOf, simsForExam, examTopics, FINAL_DAYS, finalReview, upcoming, type PlanDay, type PlanItem, type PlanItemKind } from '../study/plan';
 import { forecast, secondsPerCard } from '../study/stats';
 import { routeToHash } from '../study/logic';
 import { BlockAdd } from '../../block-add';
@@ -113,7 +113,8 @@ function ExamCard({ exam, allExams, topics, level, perDay, daysLeft, open, topic
     const tr = trend(data.reviews, now);
     const graded = data.sims.filter((x) => x.grade !== null);
     const ad = adapt(prog, tr, { target: LEVELS[data.level]?.retention ?? 0.85, newLeft, daysLeft, lastGrade: graded.length ? graded[graded.length - 1].grade : null });
-    saveDominated(exam.id, prog.filter((t) => levelOfScore(t.score) === 'dominado').map((t) => t.id), now);
+    const target = targetOf(data.level);
+    savePlanState(exam.id, { dominated: prog.filter((t) => levelOfScore(t.score, target) === 'dominado').map((t) => t.id), zone: examZone(prog.map((t) => t.score), target) }, now);
     return { prog, tr, ad, v: verdict(prog, daysLeft) };
   })() : null;
   const plan = data ? (() => {
@@ -126,9 +127,11 @@ function ExamCard({ exam, allExams, topics, level, perDay, daysLeft, open, topic
     const order = new Map(topics.map((t, i) => [t.id, i]));
     const planTopics = [...topicIds].sort((a, b) => (order.get(a) ?? 0) - (order.get(b) ?? 0))
       .map((id) => ({ id, title: `Tema ${(order.get(id) ?? 0) + 1}` }));
-    return buildPlan({ daysLeft, today: now, topics: planTopics, newByTopic: data.newByTopic, levelPerDay: perDay, dueByDay, secPerCard: data.secPerCard, sims: data.sims, newDoneToday: data.newDoneToday, newFactor: insight?.ad.newFactor, weak: insight?.ad.weak, scores: insight ? new Map(insight.prog.map((t) => [t.id, t.score])) : undefined });
+    return buildPlan({ daysLeft, today: now, topics: planTopics, newByTopic: data.newByTopic, levelPerDay: perDay, dueByDay, secPerCard: data.secPerCard, sims: data.sims, newDoneToday: data.newDoneToday, newFactor: insight?.ad.newFactor, weak: insight?.ad.weak, scores: insight ? new Map(insight.prog.map((t) => [t.id, t.score])) : undefined, target: targetOf(data.level) });
   })() : null;
-  const shown = plan?.days.slice(0, 15);
+  // Los días sin nada que hacer no salen (Nicolas, 2026-12-07). El día del examen, siempre.
+  const busy = plan?.days.filter((d) => d.daysLeft === 0 || d.items.some((x) => !x.done));
+  const shown = busy?.slice(0, 15);
   const go = (it: PlanItem) => {
     if (it.kind === 'simulacro') location.hash = it.examId ? routeToHash({ view: 'simulacro', subjectId: exam.subject_id, examId: it.examId }) : routeToHash({ view: 'simulacros', subjectId: exam.subject_id });
     else if (it.kind === 'fallos') location.hash = routeToHash({ view: 'simulacros', subjectId: exam.subject_id });
@@ -160,11 +163,11 @@ function ExamCard({ exam, allExams, topics, level, perDay, daysLeft, open, topic
       {!plan && <p className="muted small plan-note">Preparando el plan…</p>}
       {shown && (
         <ol className="plan">
-          {shown.map((d, i) => {
+          {shown.map((d) => {
             const day = `${d.date.getFullYear()}-${String(d.date.getMonth() + 1).padStart(2, '0')}-${String(d.date.getDate()).padStart(2, '0')}`;
             return (
-              <li key={d.daysLeft} className={d.daysLeft === 0 ? 'exam-day' : i === 0 ? 'today' : ''}>
-                <span className="plan-day">{i === 0 ? 'Hoy' : fmtDay(d.date)}{d.minutes > 0 && <small className="plan-min"> · {d.minutes} min</small>}</span>
+              <li key={d.daysLeft} className={d.daysLeft === 0 ? 'exam-day' : d.daysLeft === daysLeft ? 'today' : ''}>
+                <span className="plan-day">{d.daysLeft === daysLeft ? 'Hoy' : fmtDay(d.date)}{d.minutes > 0 && <small className="plan-min"> · {d.minutes} min</small>}</span>
                 <span className="plan-items">
                   {d.items.map((it, k) => {
                     const clickable = it.kind !== 'examen' && it.kind !== 'descanso';
@@ -188,7 +191,7 @@ function ExamCard({ exam, allExams, topics, level, perDay, daysLeft, open, topic
               </li>
             );
           })}
-          {plan!.days.length > shown!.length && <li className="muted small">… y {plan!.days.length - shown!.length} días más</li>}
+          {busy!.length > shown!.length && <li className="muted small">… y {busy!.length - shown!.length} días más</li>}
         </ol>
       )}
       <p className="muted small plan-note">Pulsa una tarea para hacerla. Las tarjetas de estos temas salen primero en tus repasos{daysLeft <= 3 ? ' y ya está activo el repaso final' : ''}.</p>

@@ -58,26 +58,31 @@ export function newQuota(o: { levelPerDay: number; newFactor?: number; newLeft: 
 }
 
 /**
- * Temas dominados (≥90 %) de los exámenes cercanos: sus tarjetas nuevas esperan a después del examen
- * (Nicolas, 2026-12-07: un tema dominado solo lleva su último repaso). El plan los calcula y los guarda aquí
- * para que la cola de repaso haga lo mismo sin volver a calcular el dominio. Solo vale para hoy.
+ * Lo que el plan de cada examen calculó hoy: temas dominados (sus nuevas esperan a después del examen) y zona
+ * (cuántos simulacros). Se guarda para que la cola de repaso y las misiones de simulacro hagan lo mismo sin volver a
+ * calcular el dominio. Solo vale para hoy; sin dato, el método de siempre.
  */
-const DOMINATED_KEY = 'excelsior:acad-dominated';
+const PLAN_STATE_KEY = 'excelsior:acad-plan-state';
+type PlanState = { day: string; byExam: Record<string, { dominated: string[]; zone: ExamZone }> };
 const todayKey = (d = new Date()) => `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`;
-export function saveDominated(examId: string, topicIds: readonly string[], now = new Date()) {
+function readPlanState(now: Date): PlanState['byExam'] {
   try {
-    const raw = JSON.parse(localStorage.getItem(DOMINATED_KEY) ?? 'null') as { day: string; byExam: Record<string, string[]> } | null;
-    const byExam = raw && raw.day === todayKey(now) ? raw.byExam : {};
-    byExam[examId] = [...topicIds];
-    localStorage.setItem(DOMINATED_KEY, JSON.stringify({ day: todayKey(now), byExam }));
+    const raw = JSON.parse(localStorage.getItem(PLAN_STATE_KEY) ?? 'null') as PlanState | null;
+    return raw && raw.day === todayKey(now) ? raw.byExam : {};
+  } catch { return {}; }
+}
+export function savePlanState(examId: string, st: { dominated: readonly string[]; zone: ExamZone }, now = new Date()) {
+  try {
+    const byExam = readPlanState(now);
+    byExam[examId] = { dominated: [...st.dominated], zone: st.zone };
+    localStorage.setItem(PLAN_STATE_KEY, JSON.stringify({ day: todayKey(now), byExam }));
   } catch { /* sin almacenamiento */ }
 }
 export function loadDominated(now = new Date()): Set<string> {
-  try {
-    const raw = JSON.parse(localStorage.getItem(DOMINATED_KEY) ?? 'null') as { day: string; byExam: Record<string, string[]> } | null;
-    if (!raw || raw.day !== todayKey(now)) return new Set();
-    return new Set(Object.values(raw.byExam).flat());
-  } catch { return new Set(); }
+  return new Set(Object.values(readPlanState(now)).flatMap((x) => x.dominated));
+}
+export function loadExamZone(examId: string, now = new Date()): ExamZone {
+  return readPlanState(now)[examId]?.zone ?? 'rojo';
 }
 
 /** Simulacros que cuentan para un examen: de su asignatura y sus temas, y creados después del examen anterior (o, si no hay, en los 35 días previos). */
@@ -143,11 +148,37 @@ export function finalToday(cards: readonly CardRow[], exam: Pick<ExamDate, 'id' 
 
 export type PlanItemKind = 'nuevas' | 'repaso' | 'tema' | 'ejercicios' | 'ultimo' | 'simulacro' | 'fallos' | 'examen' | 'descanso';
 
-/** Nivel de un tema según su dominio (0–100): decide cuántas actividades extra lleva el plan. */
+/**
+ * Nivel de un tema según lo lejos que está de TU objetivo (Mínimo 80 %, Equilibrado 90 %, Al detalle 95 %):
+ * - Dominado: ya llegas al objetivo → solo repasos para no olvidar.
+ * - Mantener: te faltan ≤10 puntos · Reforzar: 11–25 · A fondo: más de 25 o sin datos.
+ */
 export type TopicLevel = 'dominado' | 'mantener' | 'reforzar' | 'a-fondo';
 export const LEVEL_LABEL: Record<TopicLevel, string> = { dominado: 'Dominado', mantener: 'Mantener', reforzar: 'Reforzar', 'a-fondo': 'A fondo' };
-export const levelOfScore = (score: number | null | undefined): TopicLevel =>
-  score === null || score === undefined ? 'a-fondo' : score >= 90 ? 'dominado' : score >= 70 ? 'mantener' : score >= 50 ? 'reforzar' : 'a-fondo';
+/** Objetivo de dominio (0–100) de cada nivel de estudio: la retención que pide ese nivel. */
+export const targetOf = (level: Level) => Math.round(LEVELS[level].retention * 100);
+/**
+ * Margen de seguridad (puntos): un tema cuenta como dominado al pasar tu objetivo + 5 (sin pasar de 100).
+ * El dominio es una estimación con ruido: así, siguiendo el plan, llegas al examen con poco riesgo de quedarte corto.
+ */
+export const SAFETY_MARGIN = 5;
+export const goalOf = (target: number) => Math.min(100, target + SAFETY_MARGIN);
+export const levelOfScore = (score: number | null | undefined, target = 90): TopicLevel => {
+  if (score === null || score === undefined) return 'a-fondo';
+  const gap = goalOf(target) - score;
+  return gap <= 0 ? 'dominado' : gap <= 10 ? 'mantener' : gap <= 25 ? 'reforzar' : 'a-fondo';
+};
+/**
+ * Zona del examen: verde si TODOS los temas llegan al objetivo; amarilla si de media falta ≤20 puntos; si no, roja.
+ * Decide cuántos simulacros lleva el plan.
+ */
+export type ExamZone = 'verde' | 'amarillo' | 'rojo';
+export function examZone(scores: readonly (number | null)[], target: number): ExamZone {
+  if (!scores.length) return 'rojo';
+  const gaps = scores.map((x) => Math.max(0, goalOf(target) - (x ?? 0)));
+  if (gaps.every((g) => g === 0)) return 'verde';
+  return gaps.reduce((a, b) => a + b, 0) / gaps.length <= 20 ? 'amarillo' : 'rojo';
+}
 /** Minutos como máximo de actividades extra (sin tarjetas) en un día. */
 export const EXTRA_MIN_PER_DAY = 40;
 
@@ -194,6 +225,8 @@ export interface PlanInput {
   newDoneToday?: number;
   /** Dominio (0–100) de cada tema, o null si no hay datos. Con él, el plan reparte las actividades por nivel. */
   scores?: ReadonlyMap<string, number | null>;
+  /** Tu objetivo de dominio (0–100) según tu nivel de estudio (targetOf). Por defecto, 90. */
+  target?: number;
 }
 
 export interface Plan {
@@ -202,6 +235,8 @@ export interface Plan {
   note?: string;
   /** No da tiempo a ver todas las nuevas. */
   warn?: string;
+  /** Zona del examen (decide los simulacros). */
+  zone: ExamZone;
 }
 
 /** Por debajo de esta nota, dos días de fallos en vez de uno. */
@@ -209,78 +244,96 @@ export const LOW_GRADE = 6.5;
 const FALLOS_MIN = 25;
 
 /**
- * Qué día (días que faltan) va cada simulacro según lo que queda:
- * ≥10 → D-10, D-4, D-1 · 6–9 → hoy, D-3, D-1 · 4–5 → hoy, D-2 · 2–3 → hoy · 1 → hoy, corto.
+ * Qué día (días que faltan) va cada simulacro, según lo que queda y la zona del examen:
+ * - Roja (lejos del objetivo): el método de los 3 simulacros. ≥10 → D-10, D-4, D-1 · 6–9 → hoy, D-3, D-1 · 4–5 → hoy, D-2 · 1–3 → hoy.
+ * - Amarilla (cerca): dos si hay tiempo (D-7 y D-3), uno si no (D-3 o hoy).
+ * - Verde (objetivo cumplido): ninguno, solo repasos.
  */
-export function simDays(daysLeft: number): number[] {
+export function simDays(daysLeft: number, zone: ExamZone = 'rojo'): number[] {
+  if (daysLeft < 1 || zone === 'verde') return [];
+  if (zone === 'amarillo') {
+    if (daysLeft >= 8) return [7, 3];
+    if (daysLeft >= 3) return [3];
+    return [daysLeft];
+  }
   if (daysLeft >= 10) return [10, 4, 1];
   if (daysLeft >= 6) return [daysLeft, 3, 1];
   if (daysLeft >= 4) return [daysLeft, 2];
-  if (daysLeft >= 1) return [daysLeft];
-  return [];
+  return [daysLeft];
 }
-
 
 type Extra = { topicId: string; kind: 'tema' | 'ejercicios' | 'ultimo'; text: string; minutes: number; level: TopicLevel; why: string };
 
 /**
- * Actividades extra por tema según su nivel (sin tarjetas: las tarjetas siguen SOLO las fechas FSRS).
- * - Dominado (≥90): ninguna, salvo un «último repaso» cerca del examen.
- * - Mantener (70–89): tema del día 1 vez por semana.
- * - Reforzar (50–69): tema del día cada 3–4 días y ejercicios 1 vez por semana.
- * - A fondo (<50 o sin datos): una actividad cada 2 días, rotando esquema sin mirar, Compruébalo y ejercicios.
- * Nunca el mismo tema dos días seguidos y con tope de minutos por día.
+ * Actividades por tema (sin tarjetas: las tarjetas siguen SOLO las fechas FSRS). Base científica, en resumen:
+ * - Repetición espaciada (Cepeda et al., 2008): para recordar el día del examen, los repasos rinden más separados
+ *   por una fracción del tiempo que falta (aquí, un tercio, con un mínimo de una semana), con el último cerca del examen.
+ * - Recuperación sucesiva (Rawson y Dunlosky): lo flojo se trabaja con varias sesiones cortas de recordar sin mirar,
+ *   en días distintos, no todo seguido.
+ * Reglas:
+ * - Dominado (llegas a tu objetivo): solo repasos de mantenimiento. Último repaso en D-2; si falta más de una semana,
+ *   otros antes, cada max(7, días/3) días.
+ * - Por debajo del objetivo: sesiones = puntos que faltan / 5 (cada sesión de recuerdo activo ≈ 5 puntos; es una
+ *   estimación, no una ley). Se reparten por igual entre hoy y D-3 sin dos días seguidos del mismo tema: cuantos más
+ *   puntos faltan y menos días quedan, más seguidas. Rotan esquema sin mirar, Compruébalo y ejercicios. Más el último repaso.
+ * Tope de minutos por día.
  */
-export function extraActivities(p: Pick<PlanInput, 'daysLeft' | 'topics' | 'scores'>, blocked: ReadonlySet<number>): Map<number, Extra[]> {
+export function extraActivities(p: Pick<PlanInput, 'daysLeft' | 'topics' | 'scores' | 'target'>, blocked: ReadonlySet<number>): Map<number, Extra[]> {
   const { daysLeft, topics } = p;
+  const target = p.target ?? 90;
   const out = new Map<number, Extra[]>(); // días que faltan → actividades
   const used = new Map<number, number>(); // minutos por día
   const taken = new Map<string, number[]>(); // días en que ya hay una actividad de cada tema
   const name = (id: string) => topics.find((t) => t.id === id)?.title || id;
+  const push = (e: Extra, r: number) => {
+    (out.get(r) ?? out.set(r, []).get(r)!).push(e);
+    used.set(r, (used.get(r) ?? 0) + e.minutes);
+    taken.set(e.topicId, [...(taken.get(e.topicId) ?? []), r]);
+  };
   // Días en que cabe una actividad: no el examen, no la víspera, no los de simulacro.
-  const free = new Set(Array.from({ length: Math.max(0, daysLeft - 1) }, (_, i) => daysLeft - i).filter((r) => r > 1 && !blocked.has(r)));
+  const free = (r: number) => r > 1 && r <= daysLeft && !blocked.has(r);
   const place = (e: Extra, want: number) => {
-    // El día que toca o, si no cabe, uno antes o uno después. Nunca pegado a otra actividad del mismo tema.
-    for (const r of [want, want - 1, want + 1]) {
-      if (!free.has(r)) continue;
+    // El día que toca o, si no cabe, el más cercano. Nunca pegado a otra actividad del mismo tema.
+    for (const r of [want, want - 1, want + 1, want - 2, want + 2]) {
+      if (!free(r)) continue;
       if ((taken.get(e.topicId) ?? []).some((d) => Math.abs(d - r) < 2)) continue;
       if ((used.get(r) ?? 0) + e.minutes > EXTRA_MIN_PER_DAY) continue;
-      (out.get(r) ?? out.set(r, []).get(r)!).push(e);
-      used.set(r, (used.get(r) ?? 0) + e.minutes);
-      taken.set(e.topicId, [...(taken.get(e.topicId) ?? []), r]);
-      return;
+      push(e, r);
+      return true;
     }
+    return false;
   };
-  topics.forEach((t, ti) => {
+  const lastDay = () => (daysLeft >= 2 ? [2, 3, 4, 5].find((x) => x <= daysLeft && !blocked.has(x)) ?? daysLeft : daysLeft);
+  topics.forEach((t) => {
     const score = p.scores?.get(t.id) ?? null;
-    const level = levelOfScore(score);
-    const tag = score === null ? 'sin datos' : `${score} %`;
+    const level = levelOfScore(score, target);
+    const tag = score === null ? 'sin datos' : `${score} % de ${goalOf(target)} %`;
+    const last = lastDay();
+    if (daysLeft >= 1) push({ topicId: t.id, kind: 'ultimo', text: `Último repaso de ${name(t.id)}: esquema sin mirar (3 min) y solo lo marcado con ★`, minutes: 10, level,
+      why: level === 'dominado' ? `Dominado (${tag}): solo repasos para no olvidarlo` : `${LEVEL_LABEL[level]} (${tag}): último repaso` }, last);
     if (level === 'dominado') {
-      // Último repaso: D-2 (o el día no bloqueado más cercano), u hoy si faltan menos de 2 días.
-      const r = daysLeft >= 2 ? [2, 3, 4, 5].find((x) => x <= daysLeft && !blocked.has(x)) : undefined;
-      const e: Extra = { topicId: t.id, kind: 'ultimo', text: `Último repaso de ${name(t.id)}: esquema sin mirar (3 min) y solo lo marcado con ★`, minutes: 10, level, why: `Dominado (${tag}): solo un último repaso antes del examen` };
-      if (r !== undefined) (out.get(r) ?? out.set(r, []).get(r)!).push(e);
-      else if (daysLeft >= 1) (out.get(daysLeft) ?? out.set(daysLeft, []).get(daysLeft)!).push(e);
+      // Mantenimiento: hacia atrás desde el último repaso, cada max(7, días/3) días.
+      const gap = Math.max(7, Math.round(daysLeft / 3));
+      for (let r = last + gap; r <= daysLeft; r += gap) {
+        place({ topicId: t.id, kind: 'ultimo', text: `Repaso de ${name(t.id)} para no olvidarlo: esquema sin mirar (3 min) y lo marcado con ★`, minutes: 10, level, why: `Dominado (${tag}): un repaso cada ${gap} días` }, r);
+      }
       return;
     }
-    const step = level === 'mantener' ? 7 : level === 'reforzar' ? 3 : 2;
-    let n = 0;
-    for (let off = ti % step; off < daysLeft; off += step) {
-      const rest = daysLeft - off; // el plan empieza con rest = daysLeft
-      let kind: Extra['kind'] = 'tema';
-      let text = `${name(t.id)}: esquema sin mirar (3 min)`;
-      let minutes = 3;
-      if (level === 'reforzar' && n > 0 && n % 3 === 2) { kind = 'ejercicios'; text = `${name(t.id)}: haz sus ejercicios`; minutes = 15; }
-      if (level === 'a-fondo') {
-        const c = n % 3;
-        if (c === 1) { text = `${name(t.id)}: Compruébalo de la hoja, sin mirar`; minutes = 10; }
-        if (c === 2) { kind = 'ejercicios'; text = `${name(t.id)}: haz sus ejercicios`; minutes = 15; }
-      }
-      n++;
-      const why = level === 'mantener' ? `Mantener (${tag}): una vez por semana`
-        : level === 'reforzar' ? `Reforzar (${tag}): tema cada 3 días y ejercicios`
-        : `A fondo (${tag}): una actividad cada 2 días`;
-      place({ topicId: t.id, kind, text, minutes, level, why }, rest);
+    const missing = goalOf(target) - (score ?? 0);
+    const want = Math.max(1, Math.ceil(missing / 5));
+    const first = daysLeft, end = Math.min(3, daysLeft); // de hoy a D-3
+    const span = first - end;
+    const n = Math.min(want, Math.floor(span / 2) + 1);
+    const step = n > 1 ? Math.max(2, Math.floor(span / (n - 1))) : 0;
+    for (let k = 0; k < n; k++) {
+      const r = first - k * step;
+      if (r < end) break;
+      const c = k % 3;
+      const e: Extra = c === 0 ? { topicId: t.id, kind: 'tema', text: `${name(t.id)}: esquema sin mirar (3 min)`, minutes: 5, level, why: '' }
+        : c === 1 ? { topicId: t.id, kind: 'tema', text: `${name(t.id)}: Compruébalo de la hoja, sin mirar`, minutes: 10, level, why: '' }
+        : { topicId: t.id, kind: 'ejercicios', text: `${name(t.id)}: haz sus ejercicios`, minutes: 15, level, why: '' };
+      e.why = `${LEVEL_LABEL[level]} (${tag}): ${n} ${n === 1 ? 'sesión' : 'sesiones'}${step ? `, cada ${step} días` : ''}`;
+      place(e, r);
     }
   });
   return out;
@@ -288,11 +341,14 @@ export function extraActivities(p: Pick<PlanInput, 'daysLeft' | 'topics' | 'scor
 
 export function buildPlan(p: PlanInput): Plan {
   const { daysLeft, today, topics, secPerCard } = p;
-  const when = simDays(daysLeft);
+  const target = p.target ?? 90;
+  // Zona del examen (verde, amarilla o roja): decide cuántos simulacros. Sin dominio por tema, el método de siempre.
+  const zone: ExamZone = p.scores ? examZone(topics.map((t) => p.scores!.get(t.id) ?? null), target) : 'rojo';
+  const when = simDays(daysLeft, zone);
   const nSims = when.length;
   const lastNewDay = LAST_NEW_DAY; // a partir de D-2, nada nuevo
   // Un tema dominado solo lleva su último repaso: sus nuevas esperan a después del examen.
-  const dominated = new Set(p.scores ? topics.filter((t) => levelOfScore(p.scores!.get(t.id)) === 'dominado').map((t) => t.id) : []);
+  const dominated = new Set(p.scores ? topics.filter((t) => levelOfScore(p.scores!.get(t.id), target) === 'dominado').map((t) => t.id) : []);
   const newLeft = topics.reduce((a, t) => a + (dominated.has(t.id) ? 0 : p.newByTopic.get(t.id) ?? 0), 0);
   const per = newQuota({ levelPerDay: p.levelPerDay, newFactor: p.newFactor, newLeft, daysLeft });
   const doneToday = Math.max(0, p.newDoneToday ?? 0);
@@ -317,7 +373,7 @@ export function buildPlan(p: PlanInput): Plan {
 
   let topicTurn = 0;
   // Con dominio por tema, las actividades se reparten por nivel; sin él, el reparto por turnos de siempre.
-  const extras = p.scores ? extraActivities({ daysLeft, topics, scores: p.scores }, new Set(when)) : null;
+  const extras = p.scores ? extraActivities({ daysLeft, topics, scores: p.scores, target }, new Set(when)) : null;
   const days: PlanDay[] = [];
   for (let i = 0; i <= daysLeft; i++) {
     const rest = daysLeft - i;
@@ -331,8 +387,10 @@ export function buildPlan(p: PlanInput): Plan {
     const k = when.indexOf(rest);
     if (k >= 0) {
       const sim = p.sims[k];
-      const short = k === 2 || (daysLeft === 1);
-      const kind = k === 0 ? (daysLeft >= 10 ? 'diagnóstico, completo' : 'en frío, completo') : k === 1 ? 'completo, otra formulación' : 'corto, formato real';
+      const short = k === 2 || daysLeft === 1 || (zone === 'amarillo' && k === when.length - 1 && when.length > 1);
+      const kind = zone === 'amarillo'
+        ? (k === 0 && when.length > 1 ? 'completo' : 'corto, formato real')
+        : k === 0 ? (daysLeft >= 10 ? 'diagnóstico, completo' : 'en frío, completo') : k === 1 ? 'completo, otra formulación' : 'corto, formato real';
       const label = `Simulacro ${k + 1}`;
       const done = !!sim?.finishedAt;
       const text = sim
@@ -380,16 +438,17 @@ export function buildPlan(p: PlanInput): Plan {
   const leftOver = [...left.values()].reduce((a, b) => a + b, 0);
   return {
     days,
+    zone,
     note: daysLeft > 0 && daysLeft < 10 ? `Plan comprimido: faltan ${daysLeft} ${daysLeft === 1 ? 'día' : 'días'}` : undefined,
     warn: leftOver > 0 ? 'No te da tiempo a ver todas las tarjetas nuevas: prioriza los simulacros' : undefined,
   };
 }
 
 /** Día (YYYY-MM-DD) que el plan da al simulacro número `n` (1–3) de un examen, o undefined si no lleva. */
-export function simDay(examDate: string, n: number, today = new Date()): string | undefined {
+export function simDay(examDate: string, n: number, today = new Date(), zone: ExamZone = 'rojo'): string | undefined {
   const left = daysUntil(examDate, today);
   if (left === null || left < 0) return undefined;
-  const rest = simDays(left)[n - 1];
+  const rest = simDays(left, zone)[n - 1];
   if (rest === undefined) return undefined;
   const [y, m, d] = examDate.split('-').map(Number);
   const at = new Date(y, m - 1, d - rest, 12);
