@@ -409,7 +409,7 @@ export function buildPlan(p: PlanInput): Plan {
       let room = i === 0 ? Math.max(0, per - doneToday) : per;
       if (p.dayMin) {
         // Solo las nuevas que caben en tus minutos de ese día, tras simulacros, actividades y repasos.
-        const busyMin = items.reduce((a, x) => a + (x.minutes ?? 0), 0)
+        const busyMin = items.reduce((a, x) => a + (x.kind === 'simulacro' ? 0 : x.minutes ?? 0), 0) // el simulacro va aparte
           + (extras?.get(rest) ?? []).reduce((a, e) => a + e.minutes, 0)
           + ((p.dueByDay[i] ?? 0) * secPerCard) / 60;
         const free = p.dayMin(rest) - busyMin;

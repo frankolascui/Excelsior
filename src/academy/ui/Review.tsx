@@ -94,7 +94,8 @@ export async function loadQueue(subjectId?: string, topicIds?: string[]) {
   const secPerCard = secondsPerCard(history);
   // Tareas del plan de hoy (esquemas, ejercicios, simulacros…): cuentan en tus minutos.
   const tasks = tasksToday(now, undefined, new Set(exams.map((e) => e.id))).filter((t) => !subjectId || t.subjectId === subjectId);
-  const planMin = tasks.reduce((a, t) => a + t.minutes, 0);
+  // Los simulacros son la excepción (Nicolas, 2026-12-07): duran 40 min o más y no gastan tus minutos.
+  const planMin = tasks.reduce((a, t) => a + (t.kind === 'simulacro' ? 0 : t.minutes), 0);
   const budget = dailyBudget({
     planMin,
     budgetMin,
@@ -568,7 +569,7 @@ export function TodayPanel() {
             return (
               <li key={i} style={{ '--spine': t.color ?? 'var(--c2)' } as React.CSSProperties}>
                 <a href={taskHref(t)} onClick={() => sfx.open()}>
-                  <span className="dot" /> {t.subjectName ? `${t.subjectName}: ` : ''}{t.text} <span className="muted small">· {t.minutes} min</span>
+                  <span className="dot" /> {t.subjectName ? `${t.subjectName}: ` : ''}{t.text} <span className="muted small">· {t.minutes} min{t.kind === 'simulacro' ? ', aparte de tus minutos' : ''}</span>
                 </a>
               </li>
             );
