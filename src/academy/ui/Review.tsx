@@ -3,7 +3,7 @@ import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import { dueToRestore, leechNow } from '../study/undodue';
 import { countNew, deleteCard, hasCardExtras, listAllTopics, listExamDates, listReviewsSince, listSubjects, loadDue, loadNew, loadStarted, newTopicsToday, saveReview, undoReview, updateCard } from '../study/api';
 import { ensureParams } from '../study/params';
-import { allocateNew, BUDGET_OPTIONS, dailyBudget, estimateMinutes } from '../study/budget';
+import { allocateNew, BUDGET_OPTIONS, dailyBudget, estimateMinutes, EXAM_BUDGET_OPTIONS, minutesFor, periodOn } from '../study/budget';
 import { secondsPerCard } from '../study/stats';
 import { examTopics, FINAL_DAYS, finalToday, holdFor, HORIZON_DAYS, loadDominated, newQuota, topicPriority, upcoming, type KeyValue } from '../study/plan';
 import { routeToHash } from '../study/logic';
@@ -62,7 +62,10 @@ export async function loadQueue(subjectId?: string, topicIds?: string[]) {
     const ts = examTopics(e, topicsOfSubject).filter((t) => scope.has(t));
     return finalToday(await loadStarted(ts), e, now, levelOf.get(e.subject_id) ?? 'equilibrado', e.daysLeft, LOCAL_KV);
   });
-  const budgetMin = studyBridge.budgetMin;
+  // Tus minutos de hoy: los de siempre o, en periodo de exámenes (3 en 7 días o 5 en 14), los del periodo.
+  const examDays = exams.map((e) => e.date);
+  const period = periodOn(examDays, now);
+  const budgetMin = minutesFor(now, { normal: studyBridge.budgetMin, exam: studyBridge.examBudgetMin, dates: examDays });
   // Temas dominados con examen: sus tarjetas se agrupan en sus días de repaso del plan (Nicolas, 2026-12-07).
   const holds = new Map(topics.map((t) => [t.id, holdFor(t.id, now)] as const).filter(([, h]) => h));
   const waits = (c: CardRow) => { const h = holds.get(c.topic_id); return !!h && !h.until; };
@@ -127,7 +130,7 @@ export async function loadQueue(subjectId?: string, topicIds?: string[]) {
   // Si alguna asignatura con examen no recibe las nuevas que necesita para llegar, se avisa.
   const examShort = !!budget && wants.some((w) => w.examTopics && (share.get(w.key) ?? 0) < w.want && w.days <= HORIZON_DAYS);
   return {
-    queue, topics, subjects, exams: upcoming(exams, now),
+    queue, topics, subjects, exams: upcoming(exams, now), period,
     earlyIds: new Set(early.map((c) => c.id)),
     earlyDue: new Map(earlySrc.map((c) => [c.id, c.due] as [string, string])),
     budget: budget && { ...budget, wanted, freshCount, examShort, estMin: estimateMinutes((allDue ?? due).length + early.length, freshCount, secPerCard) },
@@ -433,6 +436,7 @@ function LeechNote({ card, onClose }: { card: CardRow; onClose: () => void }) {
 type TodayData = {
   total: ReturnType<typeof countsFor>; bySubject: { s: Subject; n: number }[];
   exams: { e: ExamDate; daysLeft: number; s?: Subject }[]; budget: Awaited<ReturnType<typeof loadQueue>>['budget'];
+  period?: { from: string; until: string } | null;
 };
 
 /**
@@ -461,13 +465,13 @@ export function resetTodayCache() {
 /** Empieza a calcular «Hoy» (la estantería lo llama al abrirse, a la vez que carga las asignaturas). */
 export function prefetchToday(): Promise<TodayData> {
   todayLoad ??= Promise.all([loadQueue(), listSubjects()])
-    .then(([{ queue, topics, exams, budget }, subjects]) => {
+    .then(([{ queue, topics, exams, budget, period }, subjects]) => {
       const subjectOf = new Map(topics.map((t) => [t.id, t.subject_id]));
       const bySubject = subjects
         .map((s) => ({ s, n: queue.filter((c) => subjectOf.get(c.topic_id) === s.id).length }))
         .filter((x) => x.n > 0);
       const soon = exams.filter((e) => e.daysLeft <= 14).map((e) => ({ e, daysLeft: e.daysLeft, s: subjects.find((s) => s.id === e.subject_id) }));
-      const data: TodayData = { total: countsFor(queue), bySubject, exams: soon, budget };
+      const data: TodayData = { total: countsFor(queue), bySubject, exams: soon, budget, period };
       todayMem = { day: localDay(), data };
       try { localStorage.setItem(todayKey(), JSON.stringify(todayMem)); } catch { /* sin espacio: solo memoria */ }
       return data;
@@ -481,6 +485,7 @@ export function TodayPanel() {
   const [error, setError] = useState<string | null>(null);
   const [editBudget, setEditBudget] = useState(false);
   const [budgetMin, setBudgetMin] = useState(studyBridge.budgetMin);
+  const [examBudget, setExamBudget] = useState(studyBridge.examBudgetMin);
   const first = useRef(true);
 
   useEffect(() => {
@@ -492,12 +497,19 @@ export function TodayPanel() {
       .then((d) => { if (alive) { setData(d); setError(null); } })
       .catch((e) => { if (alive) setError(friendly(e.message)); });
     return () => { alive = false; };
-  }, [budgetMin]);
+  }, [budgetMin, examBudget]);
 
   function pickBudget(min: number | null) {
     studyBridge.setBudget?.(min);
     studyBridge.budgetMin = min;
     setBudgetMin(min);
+    setEditBudget(false);
+    sfx.tick();
+  }
+  function pickExamBudget(min: number | null) {
+    studyBridge.setExamBudget?.(min);
+    studyBridge.examBudgetMin = min;
+    setExamBudget(min);
     setEditBudget(false);
     sfx.tick();
   }
@@ -539,7 +551,7 @@ export function TodayPanel() {
         </div>
         {sum > 0 && <a className="primary" href={routeToHash({ view: 'repasar' })} onClick={() => sfx.open()}><Icon name="play" /> Repasar todo</a>}
       </div>
-      <BudgetLine budget={data.budget} budgetMin={budgetMin} editing={editBudget} onEdit={() => { setEditBudget(!editBudget); sfx.tick(); }} onPick={pickBudget} />
+      <BudgetLine budget={data.budget} budgetMin={budgetMin} examBudget={examBudget} period={data.period ?? null} editing={editBudget} onEdit={() => { setEditBudget(!editBudget); sfx.tick(); }} onPick={pickBudget} onPickExam={pickExamBudget} />
       {data.exams.length > 0 && (
         <ul className="today-exams">
           {data.exams.map(({ e, daysLeft, s }) => (
@@ -572,26 +584,41 @@ export function TodayPanel() {
  * Minutos al día: estimación de lo que te espera hoy frente a tu tiempo, y aviso honesto si no cabe.
  * Lo que no cabe son las nuevas; los repasos que tocan nunca se esconden.
  */
-function BudgetLine({ budget, budgetMin, editing, onEdit, onPick }: {
-  budget: Awaited<ReturnType<typeof loadQueue>>['budget']; budgetMin: number | null; editing: boolean;
-  onEdit: () => void; onPick: (min: number | null) => void;
+const shortDate = (ymd: string) => new Date(`${ymd}T12:00`).toLocaleDateString('es-ES', { day: 'numeric', month: 'short' });
+
+function BudgetLine({ budget, budgetMin, examBudget, period, editing, onEdit, onPick, onPickExam }: {
+  budget: Awaited<ReturnType<typeof loadQueue>>['budget']; budgetMin: number | null; examBudget: number | null;
+  period: { from: string; until: string } | null; editing: boolean;
+  onEdit: () => void; onPick: (min: number | null) => void; onPickExam: (min: number | null) => void;
 }) {
+  const examEff = examBudget ?? (budgetMin ? Math.max(budgetMin, 90) : null);
+  const todayMin = period ? examEff : budgetMin;
   return (
     <div className="budget" data-testid="academy-budget">
       <p className="budget-line">
         <Icon name="clock" />
-        {!budgetMin ? <span>Sin límite de tiempo al día.</span>
-          : budget ? <span>Hoy: unos <strong>{budget.estMin} min</strong> de tus <strong>{budgetMin} min</strong>{budget.doneMin >= 1 ? ` · llevas ${Math.round(budget.doneMin)} min` : ''} <span className="muted">(estimación con tu tiempo real por tarjeta: {budget.secPerCard} s)</span></span>
-          : <span>Tu tiempo: {budgetMin} min al día.</span>}
+        {period && <span className="pill" data-testid="exam-period">Periodo de exámenes hasta el {shortDate(period.until)}</span>}
+        {!todayMin ? <span>Sin límite de tiempo al día.</span>
+          : budget ? <span>Hoy: unos <strong>{budget.estMin} min</strong> de tus <strong>{todayMin} min</strong>{budget.doneMin >= 1 ? ` · llevas ${Math.round(budget.doneMin)} min` : ''} <span className="muted">(estimación con tu tiempo real por tarjeta: {budget.secPerCard} s)</span></span>
+          : <span>Tu tiempo: {todayMin} min al día.</span>}
         <button type="button" className="link" onClick={onEdit} aria-expanded={editing}>{budgetMin ? 'Cambiar' : 'Ponte minutos al día'}</button>
       </p>
       {editing && (
-        <div className="budget-chips" role="radiogroup" aria-label="Minutos al día">
-          {BUDGET_OPTIONS.map((m) => (
-            <button key={m} type="button" role="radio" aria-checked={budgetMin === m} className={budgetMin === m ? 'chip-btn on' : 'chip-btn'} onClick={() => onPick(m)}>{m} min</button>
-          ))}
-          <button type="button" role="radio" aria-checked={!budgetMin} className={!budgetMin ? 'chip-btn on' : 'chip-btn'} onClick={() => onPick(null)}>Sin límite</button>
-        </div>
+        <>
+          <p className="muted small">Días normales</p>
+          <div className="budget-chips" role="radiogroup" aria-label="Minutos al día">
+            {BUDGET_OPTIONS.map((m) => (
+              <button key={m} type="button" role="radio" aria-checked={budgetMin === m} className={budgetMin === m ? 'chip-btn on' : 'chip-btn'} onClick={() => onPick(m)}>{m} min</button>
+            ))}
+            <button type="button" role="radio" aria-checked={!budgetMin} className={!budgetMin ? 'chip-btn on' : 'chip-btn'} onClick={() => onPick(null)}>Sin límite</button>
+          </div>
+          <p className="muted small">Periodo de exámenes (3 en 7 días o 5 en 14; empieza 14 días antes)</p>
+          <div className="budget-chips" role="radiogroup" aria-label="Minutos al día en periodo de exámenes">
+            {EXAM_BUDGET_OPTIONS.map((m) => (
+              <button key={m} type="button" role="radio" aria-checked={examEff === m} className={examEff === m ? 'chip-btn on' : 'chip-btn'} onClick={() => onPickExam(m)}>{m} min</button>
+            ))}
+          </div>
+        </>
       )}
       {budget && budget.deficitMin > 0 && (
         <div className="warn-note" role="status" data-testid="budget-deficit">

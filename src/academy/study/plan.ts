@@ -227,6 +227,8 @@ export interface PlanInput {
   scores?: ReadonlyMap<string, number | null>;
   /** Tu objetivo de dominio (0–100) según tu nivel de estudio (targetOf). Por defecto, 90. */
   target?: number;
+  /** Minutos de este examen cada día (por días que faltan), según tus minutos y el periodo de exámenes. Sin él, sin límite. */
+  dayMin?: (daysLeft: number) => number;
 }
 
 export interface Plan {
@@ -278,7 +280,8 @@ type Extra = { topicId: string; kind: 'tema' | 'ejercicios' | 'ultimo'; text: st
  *   puntos faltan y menos días quedan, más seguidas. Rotan esquema sin mirar, Compruébalo y ejercicios. Más el último repaso.
  * Tope de minutos por día.
  */
-export function extraActivities(p: Pick<PlanInput, 'daysLeft' | 'topics' | 'scores' | 'target'>, blocked: ReadonlySet<number>): Map<number, Extra[]> {
+export function extraActivities(p: Pick<PlanInput, 'daysLeft' | 'topics' | 'scores' | 'target' | 'dayMin'>, blocked: ReadonlySet<number>): Map<number, Extra[]> {
+  const cap = (r: number) => Math.min(EXTRA_MIN_PER_DAY, p.dayMin ? p.dayMin(r) : Infinity);
   const { daysLeft, topics } = p;
   const target = p.target ?? 90;
   const out = new Map<number, Extra[]>(); // días que faltan → actividades
@@ -297,7 +300,7 @@ export function extraActivities(p: Pick<PlanInput, 'daysLeft' | 'topics' | 'scor
     for (const r of [want, want - 1, want + 1, want - 2, want + 2]) {
       if (!free(r)) continue;
       if ((taken.get(e.topicId) ?? []).some((d) => Math.abs(d - r) < 2)) continue;
-      if ((used.get(r) ?? 0) + e.minutes > EXTRA_MIN_PER_DAY) continue;
+      if ((used.get(r) ?? 0) + e.minutes > cap(r)) continue;
       push(e, r);
       return true;
     }
@@ -373,7 +376,7 @@ export function buildPlan(p: PlanInput): Plan {
 
   let topicTurn = 0;
   // Con dominio por tema, las actividades se reparten por nivel; sin él, el reparto por turnos de siempre.
-  const extras = p.scores ? extraActivities({ daysLeft, topics, scores: p.scores, target }, new Set(when)) : null;
+  const extras = p.scores ? extraActivities({ daysLeft, topics, scores: p.scores, target, dayMin: p.dayMin }, new Set(when)) : null;
   const days: PlanDay[] = [];
   for (let i = 0; i <= daysLeft; i++) {
     const rest = daysLeft - i;
@@ -404,6 +407,14 @@ export function buildPlan(p: PlanInput): Plan {
     // Nuevas, por temas en orden, hasta D-3.
     if (rest > lastNewDay) {
       let room = i === 0 ? Math.max(0, per - doneToday) : per;
+      if (p.dayMin) {
+        // Solo las nuevas que caben en tus minutos de ese día, tras simulacros, actividades y repasos.
+        const busyMin = items.reduce((a, x) => a + (x.minutes ?? 0), 0)
+          + (extras?.get(rest) ?? []).reduce((a, e) => a + e.minutes, 0)
+          + ((p.dueByDay[i] ?? 0) * secPerCard) / 60;
+        const free = p.dayMin(rest) - busyMin;
+        room = Math.min(room, free > 0 ? Math.floor((free * 60) / (secPerCard * 3)) : 0);
+      }
       if (i === 0 && doneToday > 0 && room === 0) items.push({ kind: 'nuevas', text: `Nuevas de hoy: ${doneToday} hechas`, done: true, minutes: 0 });
       for (const t of byWeak(topics)) {
         const n = Math.min(room, left.get(t.id) ?? 0);
@@ -459,7 +470,7 @@ export function simDay(examDate: string, n: number, today = new Date(), zone: Ex
  * Días de repaso (días que faltan) de cada tema dominado: los de mantenimiento y el último. Las tarjetas de esos temas
  * se agrupan en esos días (Nicolas, 2026-12-07): con el tema dominado, FSRS no te pide una tarjeta suelta cada día.
  */
-export function reviewDaysOf(p: Pick<PlanInput, 'daysLeft' | 'topics' | 'scores' | 'target'>, zone: ExamZone): Map<string, number[]> {
+export function reviewDaysOf(p: Pick<PlanInput, 'daysLeft' | 'topics' | 'scores' | 'target' | 'dayMin'>, zone: ExamZone): Map<string, number[]> {
   const out = new Map<string, number[]>();
   if (!p.scores) return out;
   const target = p.target ?? 90;

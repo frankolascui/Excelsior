@@ -58,3 +58,68 @@ export function allocateNew<K>(wants: readonly { key: K; want: number }[], cap: 
   }
   return out;
 }
+
+/** Minutos al día en periodo de exámenes si no eliges otros (Nicolas, 2026-12-07: «máx. 1,5 h»). */
+export const EXAM_BUDGET_DEFAULT = 90;
+/** El periodo empieza estos días antes del primer examen del grupo. */
+export const EXAM_PERIOD_LEAD = 14;
+export const EXAM_BUDGET_OPTIONS = [30, 45, 60, 90, 120, 150] as const;
+
+const dayNum = (ymd: string) => { const [y, m, d] = ymd.split('-').map(Number); return Math.round(Date.UTC(y, m - 1, d) / 86_400_000); };
+const fromNum = (n: number) => new Date(n * 86_400_000).toISOString().slice(0, 10);
+
+/**
+ * Periodos de exámenes: 3 exámenes o más en 7 días, o 5 o más en 14. Cada periodo va de 14 días antes del primero
+ * de ese grupo hasta el último. Devuelve los periodos como [desde, hasta] (YYYY-MM-DD).
+ */
+export function examPeriods(dates: readonly string[]): [string, string][] {
+  const ds = [...new Set(dates)].filter(Boolean).map(dayNum).sort((a, b) => a - b);
+  const all = dates.filter(Boolean).map(dayNum).sort((a, b) => a - b); // con repetidos: dos exámenes el mismo día cuentan dos
+  const spans: [number, number][] = [];
+  for (const start of ds) {
+    for (const [len, need] of [[7, 3], [14, 5]] as const) {
+      const inWin = all.filter((d) => d >= start && d < start + len);
+      if (inWin.length >= need) spans.push([start, inWin[inWin.length - 1]]);
+    }
+  }
+  spans.sort((a, b) => a[0] - b[0]);
+  const merged: [number, number][] = [];
+  for (const [a, b] of spans) {
+    const from = a - EXAM_PERIOD_LEAD;
+    const last = merged[merged.length - 1];
+    if (last && from <= last[1] + 1) last[1] = Math.max(last[1], b);
+    else merged.push([from, b]);
+  }
+  return merged.map(([a, b]) => [fromNum(a), fromNum(b)]);
+}
+
+const ymdOf = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+
+/** El periodo de exámenes en que cae `day`, o null. */
+export function periodOn(dates: readonly string[], day: Date): { from: string; until: string } | null {
+  const k = ymdOf(day);
+  const p = examPeriods(dates).find(([a, b]) => a <= k && k <= b);
+  return p ? { from: p[0], until: p[1] } : null;
+}
+
+/**
+ * Tus minutos de Academy para un día: los de periodo de exámenes si cae en uno, si no los de siempre. null = sin límite.
+ * Sin minutos de periodo elegidos, 90 (solo si tienes minutos de siempre; «Sin límite» sigue sin límite).
+ */
+export function minutesFor(day: Date, o: { normal: number | null; exam: number | null; dates: readonly string[] }): number | null {
+  if (periodOn(o.dates, day)) return o.exam ?? (o.normal ? Math.max(o.normal, EXAM_BUDGET_DEFAULT) : null);
+  return o.normal;
+}
+
+/**
+ * Parte de tus minutos de un día que va a un examen: más cuanto más cerca está (peso 1/√días) frente a los demás
+ * exámenes de los próximos `horizon` días. Infinity sin límite.
+ */
+export function examShare(day: Date, examDate: string, all: readonly string[], minutes: number | null, horizon = 35): number {
+  if (minutes === null) return Infinity;
+  const d0 = dayNum(ymdOf(day));
+  const w = (ds: string) => { const n = dayNum(ds) - d0; return n < 0 || n > horizon ? 0 : 1 / Math.sqrt(Math.max(1, n)); };
+  const mine = w(examDate);
+  const total = [...new Set(all)].reduce((a, ds) => a + w(ds), 0) || mine || 1;
+  return (minutes * mine) / total;
+}

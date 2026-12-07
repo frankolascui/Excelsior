@@ -3,6 +3,7 @@ import { countNew, newTopicsToday, createExamDate, deleteExamDate, listExamDates
 import { adapt, topicProgress, trend, verdict, type Adaptation, type Trend, type TopicProgress, type Verdict } from '../study/progress';
 import { buildPlan, examZone, forgetHold, heldBucket, reviewDaysOf, saveHold, LEVEL_LABEL, levelOfScore, savePlanState, targetOf, simsForExam, examTopics, FINAL_DAYS, finalReview, upcoming, type PlanDay, type PlanItem, type PlanItemKind } from '../study/plan';
 import { forecast, secondsPerCard } from '../study/stats';
+import { examShare, minutesFor } from '../study/budget';
 import { routeToHash } from '../study/logic';
 import { BlockAdd } from '../../block-add';
 import { LEVELS } from '../study/srs';
@@ -20,11 +21,13 @@ export const inDays = (n: number) => (n === 0 ? 'hoy' : n === 1 ? 'mañana' : `e
 /** Fechas de examen de una asignatura y, para la más cercana, el plan día a día. */
 export function ExamDatesPanel({ subjectId, topics, level = 'equilibrado' }: { subjectId: string; topics: Topic[]; level?: Level }) {
   const [exams, setExams] = useState<ExamDate[] | null>(null);
+  const [everyDate, setEveryDate] = useState<string[]>([]);
   const [editing, setEditing] = useState<ExamDate | 'new' | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const reload = () => listExamDates()
-    .then((all) => { studyBridge.onExamDates?.(all); return all; }).then((all) => setExams(all.filter((e) => e.subject_id === subjectId))).catch((e) => setError(friendlyDates(e.message)));
+    
+    .then((all) => { studyBridge.onExamDates?.(all); setEveryDate(all.map((e) => e.date)); return all; }).then((all) => setExams(all.filter((e) => e.subject_id === subjectId))).catch((e) => setError(friendlyDates(e.message)));
   useEffect(() => { reload(); }, [subjectId]);
 
   const next = exams ? upcoming(exams) : [];
@@ -42,7 +45,7 @@ export function ExamDatesPanel({ subjectId, topics, level = 'equilibrado' }: { s
         <p className="empty-state">Sin exámenes a la vista. Añade la fecha y los temas que entran: la web repartirá las tarjetas nuevas hasta ese día y te dará un plan. También saldrá en tu calendario.</p>
       )}
       {next.map((e, i) => (
-        <ExamCard key={e.id} exam={e} allExams={exams ?? []} topics={topics} level={level} perDay={LEVELS[level]?.newPerDay ?? 20} daysLeft={e.daysLeft} open={i === 0} topicIds={examTopics(e, () => topics.map((t) => t.id))}
+        <ExamCard key={e.id} exam={e} allExams={exams ?? []} everyDate={everyDate} topics={topics} level={level} perDay={LEVELS[level]?.newPerDay ?? 20} daysLeft={e.daysLeft} open={i === 0} topicIds={examTopics(e, () => topics.map((t) => t.id))}
           topicLabel={e.topic_ids.length ? `temas ${e.topic_ids.map((t) => num.get(t)).filter(Boolean).join(', ')}` : 'todos los temas'}
           onEdit={() => { setEditing(e); sfx.open(); }}
           onDelete={async () => {
@@ -94,8 +97,8 @@ async function loadPlanData(exam: ExamDate, topicIds: string[], level: Level, al
     sims: mine.map((x) => ({ id: x.id, title: x.title, grade: x.grade, finishedAt: x.finished_at })) };
 }
 
-function ExamCard({ exam, allExams, topics, level, perDay, daysLeft, open, topicIds, topicLabel, onEdit, onDelete }: {
-  exam: ExamDate; allExams: ExamDate[]; topics: Topic[]; level: Level; perDay: number; daysLeft: number; open: boolean; topicIds: string[]; topicLabel: string; onEdit: () => void; onDelete: () => void;
+function ExamCard({ exam, allExams, everyDate, topics, level, perDay, daysLeft, open, topicIds, topicLabel, onEdit, onDelete }: {
+  exam: ExamDate; allExams: ExamDate[]; everyDate: string[]; topics: Topic[]; level: Level; perDay: number; daysLeft: number; open: boolean; topicIds: string[]; topicLabel: string; onEdit: () => void; onDelete: () => void;
 }) {
   const [data, setData] = useState<Awaited<ReturnType<typeof loadPlanData>> | null>(null);
   const [blockFor, setBlockFor] = useState<string | null>(null);
@@ -124,8 +127,14 @@ function ExamCard({ exam, allExams, topics, level, perDay, daysLeft, open, topic
       .map((id) => ({ id, title: `Tema ${(order.get(id) ?? 0) + 1}` }));
     const scores = insight ? new Map(insight.prog.map((t) => [t.id, t.score])) : undefined;
     const target = targetOf(data.level);
+    // Tus minutos (los de siempre o los del periodo de exámenes) y la parte de este examen cada día.
+    const [ey, em, ed] = exam.date.split('-').map(Number);
+    const dayMin = studyBridge.budgetMin === null && studyBridge.examBudgetMin === null ? undefined : (r: number) => {
+      const day = new Date(ey, em - 1, ed - r);
+      return examShare(day, exam.date, everyDate, minutesFor(day, { normal: studyBridge.budgetMin, exam: studyBridge.examBudgetMin, dates: everyDate }));
+    };
     // Temas dominados: sus tarjetas se agrupan en sus días de repaso (y Repaso hace lo mismo).
-    const held = scores ? reviewDaysOf({ daysLeft, topics: planTopics, scores, target }, examZone(planTopics.map((t) => scores.get(t.id) ?? null), target)) : new Map<string, number[]>();
+    const held = scores ? reviewDaysOf({ daysLeft, topics: planTopics, scores, target, dayMin }, examZone(planTopics.map((t) => scores.get(t.id) ?? null), target)) : new Map<string, number[]>();
     saveHold(exam.id, exam.date, held);
     const free = data.started.filter((c) => !held.has(c.topic_id));
     const fc = forecast(free, daysLeft + 1, now).map((d) => d.n);
@@ -142,7 +151,7 @@ function ExamCard({ exam, allExams, topics, level, perDay, daysLeft, open, topic
     const final = finalReview(free, exam.date, now, data.level, 0, true).length;
     const finalDays = Math.min(FINAL_DAYS, daysLeft);
     const dueByDay = fc.map((n, i) => n + (daysLeft - i <= FINAL_DAYS && daysLeft - i > 0 && finalDays > 0 ? Math.ceil(final / finalDays) : 0));
-    return buildPlan({ daysLeft, today: now, topics: planTopics, newByTopic: data.newByTopic, levelPerDay: perDay, dueByDay, secPerCard: data.secPerCard, sims: data.sims, newDoneToday: data.newDoneToday, newFactor: insight?.ad.newFactor, weak: insight?.ad.weak, scores, target });
+    return buildPlan({ daysLeft, today: now, topics: planTopics, newByTopic: data.newByTopic, levelPerDay: perDay, dueByDay, secPerCard: data.secPerCard, sims: data.sims, newDoneToday: data.newDoneToday, newFactor: insight?.ad.newFactor, weak: insight?.ad.weak, scores, target, dayMin });
   })() : null;
   // Los días sin nada que hacer no salen (Nicolas, 2026-12-07). El día del examen, siempre.
   const busy = plan?.days.filter((d) => d.daysLeft === 0 || d.items.some((x) => !x.done));

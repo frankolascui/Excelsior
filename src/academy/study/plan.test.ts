@@ -129,6 +129,17 @@ describe('plan por nivel de dominio', () => {
     expect(mine.map((x) => x.rest).sort((a, b) => a - b)).toEqual([2, 9]);
   });
 
+  it('con tus minutos: cada día cabe en la parte de este examen (salvo simulacros y repasos que tocan)', () => {
+    const p = buildPlan(base(20, [['t1', 30], ['t2', 40]], { newByTopic: new Map([['t1', 200], ['t2', 200]]), levelPerDay: 40, dayMin: () => 15 }));
+    for (const d of p.days) {
+      if (d.daysLeft === 0 || d.items.some((x) => x.kind === 'simulacro' || x.kind === 'fallos')) continue;
+      const optional = d.items.filter((x) => x.kind !== 'repaso' && x.kind !== 'ultimo').reduce((a, x) => a + (x.minutes ?? 0), 0);
+      expect(optional).toBeLessThanOrEqual(15);
+    }
+    const free = buildPlan(base(20, [['t1', 30], ['t2', 40]], { newByTopic: new Map([['t1', 200], ['t2', 200]]), levelPerDay: 40 }));
+    expect(free.days.reduce((a, d) => a + d.minutes, 0)).toBeGreaterThan(p.days.reduce((a, d) => a + d.minutes, 0));
+  });
+
   it('tema dominado: con un mes, varios repasos espaciados; con una semana, solo uno', () => {
     expect(forTopic(buildPlan(base(30, [['t1', 95]])), 't1').length).toBeGreaterThanOrEqual(3);
     expect(forTopic(buildPlan(base(7, [['t1', 95]])), 't1')).toEqual([{ rest: 2, kind: 'ultimo' }]);

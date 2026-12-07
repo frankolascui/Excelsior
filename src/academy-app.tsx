@@ -88,6 +88,11 @@ export default function AcademyApp({ game }: { game: Game }) {
     const { academyBudgetMin: _old, ...rest } = s;
     return min ? { ...rest, academyBudgetMin: min } : rest;
   });
+  studyBridge.examBudgetMin = game.state.academyExamBudgetMin ?? null;
+  studyBridge.setExamBudget = (min) => actRef.current((s) => {
+    const { academyExamBudgetMin: _old, ...rest } = s;
+    return min ? { ...rest, academyExamBudgetMin: min } : rest;
+  });
   studyBridge.onExam = (r) => {
     actRef.current((s) => recordExam(s, r, Date.now()), undefined, { sound: 'reward' });
   };
