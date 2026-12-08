@@ -2,7 +2,7 @@
 // Funciones puras sobre GameState, como el resto de reglas.
 import type { AcademyLink, BlockTask, CalendarEvent, DayLog, EventKind, EventRepeat, GameState, Quest, Reminder, RepeatRule } from './types';
 import type { IconName } from './icon-data';
-import { dayKey, deepWorkMinutesOnDay, isHabitDone, levelInfo, totalXp, uid, xpOnDay } from './game';
+import { dayKey, shiftDay as shiftTs, deepWorkMinutesOnDay, isHabitDone, levelInfo, totalXp, uid, xpOnDay } from './game';
 
 // ---------- Cierre del día ----------
 
@@ -226,7 +226,7 @@ export function upcomingEvents(s: GameState, now: number, days: number): Calenda
   const out: CalendarEvent[] = [];
   const seen = new Set<string>();
   for (let i = 0; i <= days; i++) {
-    const day = dayKey(now + i * 86_400_000);
+    const day = dayKey(shiftTs(now, i));
     for (const e of eventsOn(s, day)) if (e.kind !== 'bloque' && !seen.has(e.id)) { seen.add(e.id); out.push(e); }
   }
   return out;
@@ -332,8 +332,8 @@ export function dailyReport(s: GameState, now: number): string {
   const quests = s.quests.filter((q) => q.completedAt && dayKey(q.completedAt) === day);
   const habits = s.habits.map((h) => `${isHabitDone(s, h.id, day) ? '[x]' : '[ ]'} ${h.name}`);
   const sessions = s.sessions.filter((x) => dayKey(x.endedAt) === day);
-  const soon = upcomingEvents(s, now + 86_400_000, 6).map((e) => `- ${e.day}${e.time ? ` ${e.time}` : ''} · ${EVENT_KINDS.find((k) => k.id === e.kind)?.name ?? 'Evento'}: ${e.title}`);
-  const due = s.quests.filter((q) => !q.completedAt && q.deadline && q.deadline <= dayKey(now + 7 * 86_400_000))
+  const soon = upcomingEvents(s, shiftTs(now, 1), 6).map((e) => `- ${e.day}${e.time ? ` ${e.time}` : ''} · ${EVENT_KINDS.find((k) => k.id === e.kind)?.name ?? 'Evento'}: ${e.title}`);
+  const due = s.quests.filter((q) => !q.completedAt && q.deadline && q.deadline <= dayKey(shiftTs(now, 7)))
     .map((q) => `- ${q.deadline} · ${q.title}`);
   const lines = [
     `# ${day} · Excelsior`,
