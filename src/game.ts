@@ -151,11 +151,6 @@ export function titleFor(level: number): string {
   return TITLES.find(([min]) => level >= min)![1];
 }
 
-export function nextTitle(level: number): { level: number; title: string } | null {
-  const next = [...TITLES].reverse().find(([min]) => min > level);
-  return next ? { level: next[0], title: next[1] } : null;
-}
-
 export function levelInfo(totalXp: number) {
   let level = 1;
   while (xpForLevel(level + 1) <= totalXp) level++;

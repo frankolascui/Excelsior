@@ -23,7 +23,6 @@
 
 /* ---------- Paneles y fondos fijos en oscuro ---------- */
 :root[data-mode='light'] .panel, :root[data-mode='light'] .acad .panel, :root[data-mode='light'] .acad .card,
-:root[data-mode='light'] .treasury { background: var(--surface); }
 :root[data-mode='light'] .xpbar, :root[data-mode='light'] .attr-bar { background: #e6e0f3; border-color: #d4cce8; }
 :root[data-mode='light'] .toast-level { background: #fff; }
 :root[data-mode='light'] .levelup, :root[data-mode='light'] .kingdom.complete, :root[data-mode='light'] .chronicle {

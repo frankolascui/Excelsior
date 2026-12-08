@@ -4,13 +4,6 @@ import type { AttributeId, GameState, Impact, Kingdom, Quest, QuestType } from '
 import type { IconName } from './icon-data';
 import { impactOf, uid } from './game';
 
-// Ambientación medieval: cabañas, herrerías y torreones.
-export const BUILDINGS: Record<QuestType, { name: string; icon: IconName }> = {
-  side: { name: 'Cabaña', icon: 'cabin' },
-  daily: { name: 'Herrería', icon: 'anvil' },
-  main: { name: 'Torreón', icon: 'stone-tower' },
-};
-
 /**
  * Edificios por atributo (2026-11-17): la ciudad enseña en qué te esfuerzas. El atributo elegido al construir
  * (`Quest.focus`) decide el edificio y el impacto, su tamaño. Las construcciones antiguas sin atributo siguen

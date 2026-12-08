@@ -2,7 +2,6 @@
 import { sureThen } from './confirm';
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import type { Game } from './screens';
-import { RequireAccount } from './account';
 import { adminReadOnly, useCloud } from './cloud';
 import { sfx } from './sfx';
 import { ATTRIBUTES } from './attributes';
@@ -225,98 +224,6 @@ export function AdminSocialNote() {
   );
 }
 
-function FriendsBody({ game }: { game: Game }) {
-  const { state } = game;
-  const me = useCloud().userId!;
-  const social = useSocial();
-  const [open, setOpen] = useState<PublicProfile | null>(null);
-  useEffect(() => { void refreshSocial(game.state); }, [me]); // eslint-disable-line react-hooks/exhaustive-deps
-  const other = (r: { requester: string; addressee: string }) => (r.requester === me ? r.addressee : r.requester);
-  const person = (id: string) => social.people[id];
-  const friends = social.rows.filter((r) => r.status === 'accepted').map(other).map(person).filter(Boolean)
-    .sort((a, b) => b.xp - a.xp);
-  const incoming = social.rows.filter((r) => r.status === 'pending' && r.addressee === me).map((r) => person(r.requester)).filter(Boolean);
-  const outgoing = social.rows.filter((r) => r.status === 'pending' && r.requester === me).map((r) => person(r.addressee)).filter(Boolean);
-  const current = open && (social.people[open.user_id] ?? social.recommended.find((p) => p.user_id === open.user_id) ?? open);
-
-  return (
-    <>
-      <AdminSocialNote />
-      {social.error && (
-        <section className="panel">
-          <p className="error-text" role="alert">{social.error}</p>
-          <button className="ghost small" onClick={() => void refreshSocial(state)}><Icon name="rotate-ccw" /> Reintentar</button>
-        </section>
-      )}
-      <MyProfile game={game} />
-      <AddByTag game={game} open={setOpen} />
-
-      {incoming.length > 0 && (
-        <section className="panel glow-panel" aria-labelledby="inc-h">
-          <header className="panel-head"><h3 id="inc-h">Solicitudes recibidas</h3><span className="count mono">{incoming.length}</span></header>
-          <ul className="list">
-            {incoming.map((p) => (
-              <PersonRow key={p.user_id} p={p} onOpen={() => setOpen(p)}>
-                <RelationButton game={game} p={p} rel="incoming" />
-                <button className="ghost small" onClick={() => void removeRelation(p.user_id, state)}><Icon name="x" /> Rechazar</button>
-              </PersonRow>
-            ))}
-          </ul>
-        </section>
-      )}
-
-      <Leaderboard
-        id="lb-friends-h" title="Ranking de amigos" me={me} now={Date.now()} onOpen={setOpen}
-        people={[freshMe(me, state, social.me, Date.now()), ...friends]}
-        hint={friends.length === 0 ? 'Añade amigos con su tag y competid cada semana por el podio.' : undefined}
-      />
-
-      <section className="panel" aria-labelledby="fr-h">
-        <header className="panel-head"><h3 id="fr-h">Tus amigos</h3><span className="count mono">{friends.length}</span></header>
-        {friends.length === 0
-          ? <p className="hint">{social.loading ? 'Cargando…' : 'Aún no tienes amigos aquí. Pásales tu tag o mira los recomendados.'}</p>
-          : <ul className="list">{friends.map((p) => <PersonRow key={p.user_id} p={p} onOpen={() => setOpen(p)} />)}</ul>}
-        {outgoing.length > 0 && (
-          <>
-            <p className="eyebrow">Esperando respuesta</p>
-            <ul className="list">
-              {outgoing.map((p) => <PersonRow key={p.user_id} p={p} onOpen={() => setOpen(p)}><RelationButton game={game} p={p} rel="outgoing" /></PersonRow>)}
-            </ul>
-          </>
-        )}
-      </section>
-
-      <section className="panel" aria-labelledby="rec-h">
-        <header className="panel-head">
-          <div className="with-info">
-            <h3 id="rec-h">Recomendados</h3>
-            <InfoTip label="Cómo se eligen"><p>Amigos de tus amigos primero, y después héroes de tu nivel.</p></InfoTip>
-          </div>
-        </header>
-        {social.recommended.length === 0
-          ? <p className="muted small-text">{social.loading ? 'Cargando…' : 'Nadie que recomendarte todavía.'}</p>
-          : (
-            <ul className="rec-grid">
-              {social.recommended.map((p) => (
-                <li key={p.user_id} className="rec-card">
-                  <button className="rec-open" onClick={() => setOpen(p)} aria-label={`Ver perfil de ${p.name}`}>
-                    <Face p={p} size={84} />
-                    <strong>{p.name}</strong>
-                    <span className="muted small-text">Nv {p.level} · {p.avatar_name}</span>
-                    <span className="muted small-text">{p.mutual ? `${p.mutual} ${p.mutual === 1 ? 'amigo' : 'amigos'} en común` : 'Nivel parecido al tuyo'}</span>
-                  </button>
-                  <RelationButton game={game} p={p} rel={relationWith(me, p.user_id, social.rows)} />
-                </li>
-              ))}
-            </ul>
-          )}
-      </section>
-
-      {current && <ProfileDialog game={game} p={current} onClose={() => setOpen(null)} />}
-    </>
-  );
-}
-
 /**
  * Barra de amigos (a la derecha de Social): tu tag, añadir, solicitudes y la lista de amigos a la vista;
  * ranking, recomendados y tu perfil van plegados para no ocupar.
@@ -394,17 +301,5 @@ export function FriendsSide({ game }: { game: Game }) {
       </section>
       {current && <ProfileDialog game={game} p={current} onClose={() => setOpen(null)} />}
     </>
-  );
-}
-
-export function Friends({ game }: { game: Game }) {
-  const userId = useCloud().userId;
-  return (
-    <div className="screen">
-      <h1 className="screen-title">Amigos</h1>
-      <RequireAccount feature="tener amigos">
-        {userId && <FriendsBody game={game} />}
-      </RequireAccount>
-    </div>
   );
 }

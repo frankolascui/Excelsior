@@ -2,12 +2,11 @@
 import { sureThen } from './confirm';
 import { useEffect, useLayoutEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import type { AttributeRewards, GameState, Habit, Impact, Quest, QuestType } from './types';
-import { ATTRIBUTES, attributeHistory, attributeLevel, attributeXp, avatarInfo, formatAttrXp, habitRewards, questRewards } from './attributes';
+import { ATTRIBUTES, attributeHistory, attributeLevel, attributeXp, formatAttrXp, habitRewards, questRewards } from './attributes';
 import {
   daysUntil, CUSTOM_LIMITS, dayKey, deepWorkMinutesOnDay, FOCUS_HABIT_RULES, habitAtRisk, habitPausedOn, impactOf, TYPE_IMPACT, habitDayCount, habitStreak, habitWeekCount, habitXp, isHabitDone, levelInfo, QUEST_LABEL, repeatLabel, questXp, shiftDay, totalXp, XP_RULES,
 } from './game';
 import { CustomizeToggle, InlineEdit, RewardEditor, sameRewards, type CustomValue } from './customize';
-import { RitualCTA } from './ritual';
 import { DatePicker, dayWords, ImpactPicker, RepeatPicker } from './pickers';
 import { IMPACTS } from './priorities';
 
@@ -18,7 +17,6 @@ import { progressionText } from './progression';
 import { shieldableDay, shieldsLeft } from './economy';
 import { SubAdd } from './tree-ui';
 import { BlockAdd, type BlockWhen } from './block-add';
-import { AvatarPortrait, initialOf } from './portrait';
 import { openSystemHabit } from './nav-state';
 import { Icon } from './icons';
 
@@ -86,10 +84,6 @@ export function LevelBar({ state, compact = false }: { state: GameState; compact
       </div>
     </div>
   );
-}
-
-export function TypeChip({ type }: { type: QuestType }) {
-  return <span className={`chip chip-${type}`}>{QUEST_LABEL[type]}</span>;
 }
 
 /** Fecha corta: «12 oct». */
@@ -565,39 +559,6 @@ export function RewardTags({ rewards }: { rewards: AttributeRewards }) {
         </span>
       ))}
     </span>
-  );
-}
-
-export function AvatarCard({ state, now, showRequirements = false }: { state: GameState; now: number; showRequirements?: boolean }) {
-  const a = avatarInfo(state, now);
-  return (
-    <section className={a.ready ? 'panel avatar-card ritual-ready' : 'panel avatar-card'} aria-labelledby="avatar-h" data-tour="avatar">
-      <AvatarPortrait tier={a.index} photo={state.profile?.photo} label={initialOf(state.profile?.name)} size={92} title={`Aro de ${a.current.name}`} />
-      <div className="avatar-body">
-        <p className="eyebrow">Avatar actual</p>
-        <h3 id="avatar-h" className="avatar-name">{a.current.name}</h3>
-        <div className="xpbar" role="progressbar" aria-label="Progreso hacia el siguiente avatar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(a.progress * 100)}>
-          <div className="xpbar-fill" style={{ width: `${Math.min(100, a.progress * 100)}%` }} />
-        </div>
-        <p className="levelbar-foot mono">
-          {a.next
-            ? a.ready ? `Cumples todo lo que pide ${a.next.name}` : `${Math.floor(a.progress * 100)} % hacia ${a.next.name} · ${a.met} de ${a.requirements.length} requisitos`
-            : 'Avatar máximo alcanzado'}
-        </p>
-        <RitualCTA state={state} now={now} />
-        {showRequirements && a.next && (
-          <ul className="reqs" aria-label={`Requisitos para ${a.next.name}`}>
-            <li className="req-head">Para ascender a {a.next.name}:</li>
-            {a.requirements.map((r) => (
-              <li key={r.label} className={r.met ? 'req met' : 'req'}>
-                <Icon name={r.met ? 'check' : 'target'} className={r.met ? 'req-ico met' : 'req-ico'} /> {r.label}
-                <span className="mono muted"> · {Math.floor(r.progress * 100)} %</span>
-              </li>
-            ))}
-          </ul>
-        )}
-      </div>
-    </section>
   );
 }
 

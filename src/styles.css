@@ -678,8 +678,6 @@ button.mode-card:hover { transform: translateY(-2px); box-shadow: 0 0 0 1px colo
 /* ---------- Arena: tesoro, bosses y tienda ---------- */
 .coins { color: var(--gold); white-space: nowrap; }
 .coins.debt { color: var(--danger); }
-.treasury { background: radial-gradient(120% 140% at 0% 0%, color-mix(in srgb, var(--c1) 18%, transparent), transparent 60%), linear-gradient(180deg, #0e0e15, #09090e); }
-.treasury-amount { font-size: 40px; font-weight: 700; line-height: 1.1; margin: 4px 0; }
 .sub-h { margin: 10px 0 6px; font-size: 15px; color: var(--muted); font-weight: 600; text-transform: uppercase; letter-spacing: 0.08em; }
 .boss-list { display: flex; flex-direction: column; gap: 12px; }
 .boss {
