@@ -2023,3 +2023,19 @@ svg .node-icon { color: var(--fg); }
    Sin esto se repite dentro del borde y se ve un cuadrado dentro del círculo (botones de tema) o un marco en los botones primarios. */
 :is(.primary, .danger-solid, .swatch, .theme-swatch .swatch, .acad .swatch) { background-origin: border-box; background-clip: border-box; }
 .theme-swatch .swatch { border: 0; }
+
+/* Panel de cierre del día */
+.dc-card { width: min(560px, 100%); max-height: 92vh; overflow-y: auto; gap: 12px; }
+.dc-bars { display: flex; gap: 8px; }
+.dc-bars span { flex: 1; height: 3px; border-radius: 3px; background: var(--line); }
+.dc-bars span.on { background: var(--c1); }
+.dc-step { font-size: 13px; margin: 0; }
+.dc-card h2 { margin: 0; display: flex; align-items: center; gap: 8px; }
+.dc-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.dc-list li { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 12px; }
+.dc-list li.done .dc-title { color: var(--muted); text-decoration: line-through; }
+.dc-title { flex: 1; min-width: 0; }
+.dc-actions { display: flex; justify-content: space-between; gap: 8px; margin-top: 6px; }
+.dc-card .sleep-card { box-shadow: none; }
+@media (max-width: 600px) { .dc-card { padding: 18px; } }
+.dc-card .secondary.small { align-self: flex-start; }

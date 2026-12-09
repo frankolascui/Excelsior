@@ -354,6 +354,7 @@ export function dailyReport(s: GameState, now: number): string {
     '## Qué mejorar mañana',
     log?.improve?.trim() || '(sin anotar)',
   ];
+  if (log?.thanks?.trim()) lines.push('', '## Agradecimiento', log.thanks.trim());
   if (log?.note?.trim()) lines.push('', '## Nota', log.note.trim());
   const prio = (d: string) => (s.priorities?.find((p) => p.day === d)?.ids ?? []).map((id) => s.quests.find((q) => q.id === id)).filter((q) => !!q);
   const today = prio(day);

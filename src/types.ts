@@ -419,6 +419,10 @@ export interface DayLog {
   advanced?: string;
   /** ¿Qué mejorarías mañana? */
   improve?: string;
+  /** Agradecimiento del día (panel de cierre). */
+  thanks?: string;
+  /** Hora (ms) a la que cerraste el día con el panel de cierre. */
+  closedAt?: number;
 }
 
 export type EventKind = 'bloque' | 'examen' | 'lanzamiento' | 'llamada' | 'reunion' | 'otro';

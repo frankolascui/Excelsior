@@ -1,4 +1,5 @@
 // Ajustes (tema, guía, tutorial, copia de seguridad), escalera de avatares y crónica semanal.
+import { CloseWindowSetting } from './dayclose-ui';
 import { NewsHistory, VersionButton } from './news-ui';
 import { useFold } from './fold';
 import { WeeklyReviewForm } from './priorities-ui';
@@ -222,6 +223,8 @@ function SettingsPanel({
           ))}
         </div>
       )}
+
+      <CloseWindowSetting />
 
       <h4 className="sub-h">Guía</h4>
       <div className="settings-row">
