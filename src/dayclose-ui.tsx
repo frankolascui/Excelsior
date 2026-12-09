@@ -4,10 +4,10 @@ import type { Game } from './screens';
 import { completeQuest, dayKey, isHabitDone, shiftDay, toggleHabit } from './game';
 import { sfx } from './sfx';
 import { Icon } from './icons';
-import { eventIcon, eventLabel } from './life';
+import { addBlockFor, eventIcon, eventLabel } from './life';
 import { PriorityPicker } from './priorities-ui';
 import { pushToTomorrow, priorityQuests } from './priorities';
-import { closeDay, habitsToClose, pendingToday, tomorrowEvents, loadWindow, saveWindow, type CloseWindow } from './dayclose';
+import { blockOf, closeDay, plusHour, habitsToClose, pendingToday, tomorrowEvents, loadWindow, saveWindow, type CloseWindow } from './dayclose';
 import { dayLog } from './life';
 import { healthFounded } from './health';
 import { SleepClockCard } from './health-diary-ui';
@@ -28,6 +28,7 @@ export function DayClosePanel({ game, onClose, onDismiss }: { game: Game; onClos
   const [thanks, setThanks] = useState(saved?.thanks ?? '');
   const [improve, setImprove] = useState(saved?.improve ?? '');
   const [picking, setPicking] = useState(false);
+  const [times, setTimes] = useState<Record<string, string>>({});
   const last = step === steps.length - 1;
 
   const pending = pendingToday(state, now);
@@ -42,6 +43,11 @@ export function DayClosePanel({ game, onClose, onDismiss }: { game: Game; onClos
     act(() => r.state);
     sfx.confirm();
   }
+  function block(id: string, title: string) {
+    const t = times[id] || '09:00';
+    act((s) => addBlockFor(s, { kind: 'quest', id }, title, { day: tomorrow, time: t, end: plusHour(t) }, Date.now()));
+    sfx.confirm();
+  }
   function finish(after?: () => void) {
     act((s) => closeDay(s, { advanced, thanks, improve }, Date.now()));
     sfx.victory();
@@ -51,7 +57,7 @@ export function DayClosePanel({ game, onClose, onDismiss }: { game: Game; onClos
   }
 
   return (
-    <div className="overlay dc-overlay" role="dialog" aria-modal="true" aria-labelledby="dc-h" data-testid="dayclose-panel">
+    <div className="dc-overlay" role="dialog" aria-modal="true" aria-labelledby="dc-h" data-testid="dayclose-panel">
       <div className="overlay-card dc-card">
         <div className="dc-bars" aria-hidden="true">
           {steps.map((s, i) => <span key={s} className={i <= step ? 'on' : ''} />)}
@@ -105,7 +111,20 @@ export function DayClosePanel({ game, onClose, onDismiss }: { game: Game; onClos
               : (
                 <>
                   {chosen.length === 0 && <p className="muted small-text">Decídelas hoy y mañana empiezas sabiendo qué hacer.</p>}
-                  <ul className="dc-list">{chosen.map((q) => <li key={q.id}><span className="dc-title">{q.title}</span></li>)}</ul>
+                  <ul className="dc-list">{chosen.map((q) => {
+                    const b = blockOf(state, q.id, tomorrow);
+                    return (
+                      <li key={q.id}>
+                        <span className="dc-title">{q.title}</span>
+                        {b
+                          ? <span className="dc-block mono"><Icon name="clock" /> {b.time}</span>
+                          : <span className="dc-time">
+                            <input type="time" aria-label={`Hora de ${q.title}`} value={times[q.id] ?? '09:00'} onChange={(e) => setTimes({ ...times, [q.id]: e.target.value })} />
+                            <button className="ghost small" onClick={() => block(q.id, q.title)}>Bloque</button>
+                          </span>}
+                      </li>
+                    );
+                  })}</ul>
                   <button className="secondary small" onClick={() => setPicking(true)}>{chosen.length ? 'Cambiar' : 'Elegir'}</button>
                 </>
               )}

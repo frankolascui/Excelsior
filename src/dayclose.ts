@@ -66,3 +66,14 @@ export function closeDay(s: GameState, patch: { advanced?: string; thanks?: stri
   const clean = (t?: string) => t?.trim() || undefined;
   return saveDayLog(s, { advanced: clean(patch.advanced), thanks: clean(patch.thanks), improve: clean(patch.improve), closedAt: now }, now);
 }
+
+/** El bloque del calendario de ese día que lleva esta misión dentro (si lo hay). */
+export function blockOf(s: GameState, questId: string, day: string): CalendarEvent | undefined {
+  return eventsOn(s, day).find((e) => e.tasks?.some((t) => t.kind === 'quest' && t.id === questId));
+}
+
+/** Suma una hora a «HH:MM» (tope 23:59). */
+export function plusHour(time: string): string {
+  const [h, m] = time.split(':').map(Number);
+  return h >= 23 ? '23:59' : `${String(h + 1).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
+}

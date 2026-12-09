@@ -2039,3 +2039,8 @@ svg .node-icon { color: var(--fg); }
 .dc-card .sleep-card { box-shadow: none; }
 @media (max-width: 600px) { .dc-card { padding: 18px; } }
 .dc-card .secondary.small { align-self: flex-start; }
+/* Cierre del día: pantalla completa que bloquea el resto (sin desenfoque: iba lento) */
+.dc-overlay { position: fixed; inset: 0; z-index: 200; display: grid; place-items: center; padding: 16px; background: var(--bg); }
+.dc-time { display: flex; gap: 6px; align-items: center; }
+.dc-time input[type=time] { width: 96px; padding: 4px 6px; }
+.dc-block { display: inline-flex; align-items: center; gap: 4px; color: var(--c1); }

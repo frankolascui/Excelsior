@@ -40,6 +40,13 @@ for (const [name, vp] of [['pc', { width: 1440, height: 900 }], ['movil', { widt
   await panel.getByTestId('dayclose-next').click();
   check((await panel.innerText()).includes('Examen de mates'), `${name}: enseña el calendario de mañana`);
   check((await panel.innerText()).includes('Terminar el informe'), `${name}: lo pasado a mañana está en Las 3 de mañana`);
+  await panel.locator('input[type=time]').first().fill('10:00');
+  await panel.getByRole('button', { name: 'Bloque' }).first().click();
+  check((await panel.innerText()).includes('10:00'), `${name}: crea el bloque en el calendario de mañana`);
+  const ev = await p.evaluate(() => JSON.parse(localStorage.getItem('excelsior:v1')).events.find((e) => e.day === '2026-12-10' && e.tasks?.length));
+  check(ev?.time === '10:00' && ev.tasks[0].id === 'q1', `${name}: el bloque lleva la misión`);
+  const top = await p.evaluate(() => { const r = document.querySelector('[data-testid=dayclose-panel]').getBoundingClientRect(); return document.elementFromPoint(5, 5)?.closest('[data-testid=dayclose-panel]') !== null; });
+  check(top, `${name}: tapa el resto de la app`);
   await p.screenshot({ path: `${out}/dayclose-${name}-2.png` });
   await panel.getByTestId('dayclose-next').click();
   await panel.locator('#dc-thanks').fill('Mi familia');
