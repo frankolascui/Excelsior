@@ -421,7 +421,7 @@
 .fight-aura {
   align-self: center; z-index: 0; width: 82%; height: 78%; border-radius: 50%;
   background: radial-gradient(closest-side, color-mix(in srgb, var(--tier, #c056ff) 30%, transparent), transparent);
-  filter: blur(16px); opacity: 0.7; animation: aura-soft 7s ease-in-out infinite;
+  opacity: 0.7; animation: aura-soft 7s ease-in-out infinite;
 }
 .fight-stage.phase-furioso .fight-aura { background: radial-gradient(closest-side, rgba(255, 45, 74, 0.36), transparent); }
 @keyframes aura-soft { 50% { opacity: 0.45; transform: scale(0.95); } }

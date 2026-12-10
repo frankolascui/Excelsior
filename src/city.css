@@ -8,7 +8,7 @@
 .city-scene .city-view {
   position: absolute; top: 8px; right: 8px; z-index: 2;
   flex-wrap: nowrap; gap: 2px; padding: 3px; border-radius: 10px;
-  background: rgba(6, 5, 12, 0.66); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
+  background: rgba(6, 5, 12, 0.66);
   border-color: color-mix(in srgb, var(--c2) 30%, var(--line));
 }
 .city-view .seg { font-size: 13px; padding: 4px 10px; border-radius: 7px; white-space: nowrap; }
@@ -212,7 +212,7 @@
 .castle-cap {
   position: absolute; left: 8px; z-index: 2; margin: 0; max-width: calc(100% - 16px);
   padding: 4px 10px; border-radius: 999px; font-size: 12.5px; line-height: 1.35; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-  color: var(--fg); background: rgba(6, 5, 12, 0.66); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
+  color: var(--fg); background: rgba(6, 5, 12, 0.66);
   border: 1px solid color-mix(in srgb, var(--c2) 30%, var(--line));
 }
 .castle-cap .cap-name { color: var(--muted); }

@@ -15,7 +15,7 @@ import { openSystemHabit } from './nav-state';
 
 const STEPS = ['Hoy', 'Mañana', 'Tú', 'Sueño'] as const;
 
-export function DayClosePanel({ game, onClose, onDismiss }: { game: Game; onClose: () => void; onDismiss: () => void }) {
+export function DayClosePanel({ game, auto, onClose, onDismiss }: { game: Game; /** Abierto solo a la hora fijada: ya no hay vuelta atrás, hay que cerrar el día. */ auto: boolean; onClose: () => void; onDismiss: () => void }) {
   const { state, act, toast } = game;
   const now = Date.now();
   const today = dayKey(now);
@@ -145,7 +145,7 @@ export function DayClosePanel({ game, onClose, onDismiss }: { game: Game; onClos
         {step === 3 && sleep && <SleepClockCard onRecord={() => finish(() => openSystemHabit('health'))} />}
 
         <div className="dc-actions">
-          {step === 0 ? <button className="ghost" onClick={onDismiss}>Ahora no</button> : <button className="ghost" onClick={() => setStep(step - 1)}>Atrás</button>}
+          {step === 0 ? (auto ? <span /> : <button className="ghost" onClick={onDismiss}>Ahora no</button>) : <button className="ghost" onClick={() => setStep(step - 1)}>Atrás</button>}
           {last
             ? <button className="primary" onClick={() => finish()} data-testid="dayclose-finish"><Icon name="check" /> Cerrar el día</button>
             : <button className="primary" onClick={() => setStep(step + 1)} data-testid="dayclose-next">Siguiente <Icon name="arrow-right" /></button>}

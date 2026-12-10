@@ -34,6 +34,7 @@ for (const [name, vp] of [['pc', { width: 1440, height: 900 }], ['movil', { widt
   const panel = p.locator('[data-testid=dayclose-panel]');
   await p.clock.runFor(2000);
   check(await panel.isVisible(), `${name}: se abre solo a las 21:00`);
+  check(await panel.getByRole('button', { name: 'Ahora no' }).count() === 0, `${name}: abierto solo, sin salida`);
   await p.screenshot({ path: `${out}/dayclose-${name}-1.png` });
   await panel.getByRole('button', { name: /Marcar Leer/ }).click();
   await panel.getByRole('button', { name: '→ mañana' }).first().click();

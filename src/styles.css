@@ -347,7 +347,7 @@ input:focus, textarea:focus { outline: none; border-color: var(--gold); }
 @keyframes rise { from { transform: translateY(-10px) scale(0.9); opacity: 0; } }
 .overlay {
   position: fixed; inset: 0; z-index: 40; display: grid; place-items: center; padding: 16px;
-  background: color-mix(in srgb, var(--bg) 75%, transparent); backdrop-filter: blur(4px);
+  background: color-mix(in srgb, var(--bg) 75%, transparent);
 }
 .levelup {
   background: var(--surface); border: 1px solid var(--gold); border-radius: 20px; box-shadow: var(--shadow);
@@ -410,7 +410,7 @@ body {
 .nav-brand, .brand {
   background: var(--grad); -webkit-background-clip: text; background-clip: text; color: transparent;
 }
-.nav { background: rgba(8, 8, 12, 0.92); backdrop-filter: blur(10px); }
+.nav { background: rgba(8, 8, 12, 0.92); }
 .nav-item.on { background: linear-gradient(120deg, color-mix(in srgb, var(--c2) 16%, transparent), color-mix(in srgb, var(--c1) 16%, transparent)); }
 .nav-item.on .nav-glyph { color: var(--c2); }
 .level-badge, .emblem {
@@ -454,8 +454,8 @@ button.check:active { transform: scale(0.88); }
 .levelup h2 { background: var(--grad); -webkit-background-clip: text; background-clip: text; color: transparent; }
 .levelup::before {
   content: ''; position: absolute; inset: -40px; z-index: -1; border-radius: 50%;
-  background: conic-gradient(from 0deg, var(--c1), var(--c2), var(--c3), var(--c1));
-  filter: blur(40px); opacity: 0.45; animation: spin 6s linear infinite;
+  background: radial-gradient(closest-side, color-mix(in srgb, var(--c1) 55%, transparent), transparent);
+  opacity: 0.6;
 }
 @keyframes spin { to { transform: rotate(360deg); } }
 .avatar-sigil { background: linear-gradient(140deg, color-mix(in srgb, var(--c2) 25%, transparent), color-mix(in srgb, var(--c3) 30%, transparent)); color: var(--fg); }
@@ -1248,7 +1248,7 @@ i.q-side { background: var(--side); }
 }
 
 /* Hoja (añadir o ver un evento) */
-.sheet-bg { position: fixed; inset: 0; z-index: 60; display: grid; place-items: center; padding: 16px; background: rgba(0, 0, 0, 0.6); backdrop-filter: blur(3px); }
+.sheet-bg { position: fixed; inset: 0; z-index: 60; display: grid; place-items: center; padding: 16px; background: rgba(0, 0, 0, 0.6); }
 .sheet { position: relative; width: min(460px, 100%); max-height: calc(100vh - 32px); overflow-y: auto; margin: 0; box-shadow: var(--shadow); border-color: color-mix(in srgb, var(--c1) 40%, var(--line)); }
 .sheet-x { position: absolute; top: 8px; right: 8px; font-size: 22px; }
 .sheet-title { font-family: var(--display); font-size: 24px; margin: 4px 0; }
@@ -1784,7 +1784,7 @@ svg .node-icon { color: var(--fg); }
 .district-label {
   position: absolute; transform: translate(-50%, -50%); display: flex; flex-direction: column; align-items: center; gap: 0;
   padding: 3px 10px; border-radius: 999px; white-space: nowrap; cursor: pointer; color: var(--fg);
-  background: rgba(6, 5, 12, 0.72); backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px);
+  background: rgba(6, 5, 12, 0.72);
   border: 1px solid color-mix(in srgb, var(--c2) 30%, var(--line)); transition: border-color 0.15s ease, transform 0.15s ease;
 }
 .district-label.hot { border-color: var(--c1); transform: translate(-50%, -50%) scale(1.05); box-shadow: 0 0 12px color-mix(in srgb, var(--c1) 45%, transparent); }
@@ -1931,7 +1931,7 @@ svg .node-icon { color: var(--fg); }
 /* «Mapa del reino» / «Arena»: el botón de volver se queda arriba al bajar */
 .kingdom-back {
   position: sticky; top: 8px; z-index: 15; padding: 6px; margin-left: -6px; margin-right: -6px; border-radius: 14px;
-  background: color-mix(in srgb, var(--bg, #07070b) 82%, transparent); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+  background: color-mix(in srgb, var(--bg, #07070b) 82%, transparent);
 }
 @media (max-width: 760px) {
   .main > .screen > .kingdom-back:first-child { margin-top: 46px; }
@@ -1973,7 +1973,7 @@ svg .node-icon { color: var(--fg); }
 }
 
 /* «Mapa del reino» pegado: solo el botón, sin franja que tape */
-.kingdom-back { background: none; backdrop-filter: none; -webkit-backdrop-filter: none; padding: 0; margin-left: 0; margin-right: 0; border-radius: 0; }
+.kingdom-back { background: none; padding: 0; margin-left: 0; margin-right: 0; border-radius: 0; }
 .kingdom-back.stuck { pointer-events: none; }
 .kingdom-back.stuck > :not(:first-child) { visibility: hidden; }
 .kingdom-back.stuck > :first-child { pointer-events: auto; background: var(--surface); box-shadow: 0 6px 22px rgba(0, 0, 0, 0.5); }

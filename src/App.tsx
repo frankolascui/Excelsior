@@ -115,15 +115,16 @@ export default function App() {
 
   // Cierre del día: se abre solo en la franja elegida (una vez al día) o a mano desde Hoy.
   const [closing, setClosing] = useState(false);
+  const [closingAuto, setClosingAuto] = useState(false);
   useEffect(() => {
-    const open = () => setClosing(true);
+    const open = () => { setClosingAuto(false); setClosing(true); };
     addEventListener('excelsior:open-dayclose', open);
     return () => removeEventListener('excelsior:open-dayclose', open);
   }, []);
   const closeBlocked = !!tour || ritual || review || !!game.levelUp || !!game.conflict || handoff || !introSeen || !!(cloud.email && !game.cloudChecked) || !state.profile;
   useEffect(() => {
     if (closing || closeBlocked) return;
-    const check = () => { if (shouldAutoOpen(game.state, Date.now(), loadWindow(), loadDismissed())) setClosing(true); };
+    const check = () => { if (shouldAutoOpen(game.state, Date.now(), loadWindow(), loadDismissed())) { setClosingAuto(true); setClosing(true); } };
     check();
     const id = setInterval(check, 60_000);
     return () => clearInterval(id);
@@ -376,7 +377,7 @@ export default function App() {
       {ritual && !tour && <RitualDialog game={game} guide={tutorial.guide} onClose={() => setRitual(false)} />}
       {review && !tour && !ritual && <ReviewDialog game={game} guide={tutorial.guide} onClose={() => setReview(false)} />}
 
-      {closing && <DayClosePanel game={game} onClose={() => setClosing(false)} onDismiss={() => { markDismissed(dayKey(Date.now())); setClosing(false); }} />}
+      {closing && <DayClosePanel game={game} auto={closingAuto} onClose={() => setClosing(false)} onDismiss={() => { markDismissed(dayKey(Date.now())); setClosing(false); }} />}
 
       <SureHost />
       <HealthHandoff toast={game.toast} onDone={endHandoff}
