@@ -163,16 +163,22 @@ export function CloseWindowSetting() {
   return (
     <>
       <h4 className="sub-h">Cierre del día</h4>
-      <div className="settings-row">
-        <label><input type="checkbox" checked={w.auto} onChange={(e) => upd({ auto: e.target.checked })} /> Abrirlo solo</label>
-        <label htmlFor="cw-from">de</label>
-        <select id="cw-from" value={w.from} disabled={!w.auto} onChange={(e) => upd({ from: Number(e.target.value) })}>
-          {hours.map((h) => <option key={h} value={h}>{String(h).padStart(2, '0')}:00</option>)}
-        </select>
-        <label htmlFor="cw-to">a</label>
-        <select id="cw-to" value={w.to} disabled={!w.auto} onChange={(e) => upd({ to: Number(e.target.value) })}>
-          {hours.slice(1).concat(24).map((h) => <option key={h} value={h}>{String(h).padStart(2, '0')}:00</option>)}
-        </select>
+      <div className="settings-row set-line">
+        <label className="switch">
+          <input type="checkbox" role="switch" checked={w.auto} onChange={(e) => upd({ auto: e.target.checked })} />
+          <span className="switch-track" aria-hidden="true" />
+          <span>Abrirlo solo</span>
+        </label>
+        <span className="set-range">
+          <label htmlFor="cw-from">de</label>
+          <select id="cw-from" className="set-select" value={w.from} disabled={!w.auto} onChange={(e) => upd({ from: Number(e.target.value) })}>
+            {hours.map((h) => <option key={h} value={h}>{String(h).padStart(2, '0')}:00</option>)}
+          </select>
+          <label htmlFor="cw-to">a</label>
+          <select id="cw-to" className="set-select" value={w.to} disabled={!w.auto} onChange={(e) => upd({ to: Number(e.target.value) })}>
+            {hours.slice(1).concat(24).map((h) => <option key={h} value={h}>{String(h).padStart(2, '0')}:00</option>)}
+          </select>
+        </span>
       </div>
       <p className="muted small">Se abre una vez al día, dentro de esa franja, si usas la app. Por defecto, de 20:00 a 23:00.</p>
     </>

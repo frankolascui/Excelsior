@@ -191,9 +191,9 @@ function SettingsPanel({
       <h3 id="settings-h">Preferencias</h3>
 
       <h4 className="sub-h">Apariencia</h4>
-      <div className="themes" role="radiogroup" aria-label="Modo oscuro o claro">
+      <div className="segmented" role="radiogroup" aria-label="Modo oscuro o claro">
         {MODES.map((m) => (
-          <button key={m.id} role="radio" aria-checked={modePref === m.id} className={modePref === m.id ? 'theme-swatch on' : 'theme-swatch'} onClick={() => { setModePref(m.id); saveMode(m.id); }}>
+          <button key={m.id} role="radio" aria-checked={modePref === m.id} className={modePref === m.id ? 'seg on' : 'seg'} onClick={() => { setModePref(m.id); saveMode(m.id); }}>
             {m.name}
           </button>
         ))}
