@@ -31,7 +31,8 @@ import { onReviewRequest, onRitualRequest, openRitual, ReviewDialog, RitualDialo
 import { Glyph, Icon, rich, type IconName } from './icons';
 import { dayKey } from './game';
 import { DayClosePanel } from './dayclose-ui';
-import { loadDismissed, loadWindow, markDismissed, shouldAutoOpen } from './dayclose';
+import { closingRef, loadDismissed, loadWindow, markDismissed, shouldAutoOpen } from './dayclose';
+import { healthSettings } from './health-store';
 
 const TABS: { id: Tab; label: string; glyph: IconName }[] = [
   { id: 'hoy', label: 'Hoy', glyph: 'nav-hoy' },
@@ -124,7 +125,7 @@ export default function App() {
   const closeBlocked = !!tour || ritual || review || !!game.levelUp || !!game.conflict || handoff || !introSeen || !!(cloud.email && !game.cloudChecked) || !state.profile;
   useEffect(() => {
     if (closing || closeBlocked) return;
-    const check = () => { if (shouldAutoOpen(game.state, Date.now(), loadWindow(), loadDismissed())) { setClosingAuto(true); setClosing(true); } };
+    const check = () => { if (shouldAutoOpen(game.state, Date.now(), loadWindow(), loadDismissed(), healthSettings())) { setClosingAuto(true); setClosing(true); } };
     check();
     const id = setInterval(check, 60_000);
     return () => clearInterval(id);
@@ -377,7 +378,7 @@ export default function App() {
       {ritual && !tour && <RitualDialog game={game} guide={tutorial.guide} onClose={() => setRitual(false)} />}
       {review && !tour && !ritual && <ReviewDialog game={game} guide={tutorial.guide} onClose={() => setReview(false)} />}
 
-      {closing && <DayClosePanel game={game} auto={closingAuto} onClose={() => setClosing(false)} onDismiss={() => { markDismissed(dayKey(Date.now())); setClosing(false); }} />}
+      {closing && <DayClosePanel game={game} auto={closingAuto} onClose={() => setClosing(false)} onDismiss={() => { markDismissed(dayKey(closingRef(Date.now(), loadWindow(), healthSettings()))); setClosing(false); }} />}
 
       <SureHost />
       <HealthHandoff toast={game.toast} onDone={endHandoff}

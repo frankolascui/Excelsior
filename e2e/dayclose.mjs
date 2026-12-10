@@ -1,4 +1,4 @@
-// Cierre del día: se abre solo a las 21:00, marca hábito, pasa a mañana, guarda y no vuelve a abrirse.
+// Cierre del día: se abre solo a las 22:00 (franja por defecto), marca hábito, pasa a mañana, guarda y no vuelve a abrirse.
 // Uso: npm run build:single && node e2e/dayclose.mjs [carpeta de capturas]
 import { chromium } from 'playwright';
 import { pathToFileURL } from 'node:url';
@@ -6,7 +6,7 @@ import path from 'node:path';
 import { readFileSync } from 'node:fs';
 const url = pathToFileURL(path.resolve('dist-single/index.html')).href;
 const out = process.argv[2] ?? 'e2e';
-const NOW = new Date('2026-12-09T21:00:00').getTime(); const DAY = 86_400_000;
+const NOW = new Date('2026-12-09T22:00:00').getTime(); const DAY = 86_400_000;
 const state = { version: 6, profile: { name: 'N', createdAt: NOW - 40 * DAY },
   quests: [
     { id: 'q1', title: 'Terminar el informe', type: 'main', impact: 'alto', createdAt: NOW - 3 * DAY, completedAt: null },
@@ -33,7 +33,7 @@ for (const [name, vp] of [['pc', { width: 1440, height: 900 }], ['movil', { widt
   await p.reload();
   const panel = p.locator('[data-testid=dayclose-panel]');
   await p.clock.runFor(2000);
-  check(await panel.isVisible(), `${name}: se abre solo a las 21:00`);
+  check(await panel.isVisible(), `${name}: se abre solo a las 22:00 (franja por defecto)`);
   check(await panel.getByRole('button', { name: 'Ahora no' }).count() === 0, `${name}: abierto solo, sin salida`);
   await p.screenshot({ path: `${out}/dayclose-${name}-1.png` });
   await panel.getByRole('button', { name: /Marcar Leer/ }).click();

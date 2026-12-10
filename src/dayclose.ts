@@ -1,22 +1,25 @@
 // Panel de cierre del día: franja horaria en que se abre solo y qué le toca a cada paso.
 // Reglas puras; la franja se guarda en este dispositivo (localStorage).
 import type { CalendarEvent, GameState, Habit, Quest } from './types';
+import { DEFAULT_SETTINGS, type HealthSettings } from './health';
 import { dayLog, eventsOn, saveDayLog } from './life';
 import { priorityQuests } from './priorities';
 import { hasOpenChildren } from './tree';
 import { dayKey, habitSatisfied, isHabitDone, shiftDay } from './game';
 
-export interface CloseWindow { auto: boolean; from: number; to: number }
-export const DEFAULT_WINDOW: CloseWindow = { auto: true, from: 20, to: 23 };
+/** `sleep`: por defecto, desde 1 h antes de dormir hasta 1 h antes de levantarte. Si no, las horas `from`–`to` que elijas. */
+export interface CloseWindow { auto: boolean; sleep: boolean; from: number; to: number }
+export const DEFAULT_WINDOW: CloseWindow = { auto: true, sleep: false, from: 20, to: 23 };
+export const SLEEP_WINDOW: CloseWindow = { ...DEFAULT_WINDOW, sleep: true };
 const KEY = 'excelsior:close-window';
 const DISMISS_KEY = 'excelsior:close-dismissed';
 
 export function loadWindow(): CloseWindow {
   try {
     const w = JSON.parse(localStorage.getItem(KEY) ?? 'null');
-    if (w && Number.isInteger(w.from) && Number.isInteger(w.to) && w.from >= 0 && w.from < 24 && w.to > 0 && w.to <= 24) return { auto: w.auto !== false, from: w.from, to: w.to };
+    if (w && Number.isInteger(w.from) && Number.isInteger(w.to) && w.from >= 0 && w.from < 24 && w.to > 0 && w.to <= 24) return { auto: w.auto !== false, sleep: w.sleep === true, from: w.from, to: w.to };
   } catch { /* sin datos */ }
-  return DEFAULT_WINDOW;
+  return SLEEP_WINDOW;
 }
 export function saveWindow(w: CloseWindow) {
   try { localStorage.setItem(KEY, JSON.stringify(w)); } catch { /* sin almacenamiento */ }
@@ -24,17 +27,38 @@ export function saveWindow(w: CloseWindow) {
 export const loadDismissed = (): string | null => { try { return localStorage.getItem(DISMISS_KEY); } catch { return null; } };
 export function markDismissed(day: string) { try { localStorage.setItem(DISMISS_KEY, day); } catch { /* sin almacenamiento */ } }
 
-/** ¿Está la hora dentro de la franja? Si «hasta» es menor que «desde», la franja cruza la medianoche. */
-export function inWindow(hour: number, w: CloseWindow): boolean {
-  return w.from < w.to ? hour >= w.from && hour < w.to : hour >= w.from || hour < w.to;
+const mins = (t: string) => { const [h, m] = t.split(':').map(Number); return h * 60 + m; };
+
+/** La franja en minutos del día (desde, hasta). «hasta» menor que «desde» = cruza la medianoche. */
+export function windowMinutes(w: CloseWindow, hs: Pick<HealthSettings, 'levantar' | 'horas'> = DEFAULT_SETTINGS): [number, number] {
+  if (!w.sleep) return [w.from * 60, w.to * 60];
+  const wake = mins(hs.levantar);
+  const bed = (wake - Math.round(hs.horas * 60) + 2880) % 1440;
+  return [(bed - 60 + 1440) % 1440, (wake - 60 + 1440) % 1440];
+}
+
+/** ¿Está la hora (en ms) dentro de la franja? */
+export function inWindow(at: number, w: CloseWindow, hs?: Pick<HealthSettings, 'levantar' | 'horas'>): boolean {
+  const d = new Date(at);
+  const t = d.getHours() * 60 + d.getMinutes();
+  const [from, to] = windowMinutes(w, hs);
+  return from < to ? t >= from && t < to : t >= from || t < to;
+}
+
+/** El día que se cierra: si la franja cruza la medianoche y ya pasó, es el día anterior. Devuelve una marca de tiempo de ese día. */
+export function closingRef(now: number, w: CloseWindow, hs?: Pick<HealthSettings, 'levantar' | 'horas'>): number {
+  const d = new Date(now);
+  const t = d.getHours() * 60 + d.getMinutes();
+  const [from, to] = windowMinutes(w, hs);
+  return from > to && t < to ? now - 86_400_000 : now;
 }
 
 export const dayClosed = (s: GameState, day: string) => !!dayLog(s, day)?.closedAt;
 
-/** Se abre solo: dentro de la franja, si hoy no está cerrado ni lo descartaste. */
-export function shouldAutoOpen(s: GameState, now: number, w: CloseWindow, dismissed: string | null): boolean {
-  const day = dayKey(now);
-  return w.auto && inWindow(new Date(now).getHours(), w) && !dayClosed(s, day) && dismissed !== day;
+/** Se abre solo: dentro de la franja, si ese día no está cerrado ni lo descartaste. */
+export function shouldAutoOpen(s: GameState, now: number, w: CloseWindow, dismissed: string | null, hs?: Pick<HealthSettings, 'levantar' | 'horas'>): boolean {
+  const day = dayKey(closingRef(now, w, hs));
+  return w.auto && inWindow(now, w, hs) && !dayClosed(s, day) && dismissed !== day;
 }
 
 /** Misiones que quedan abiertas hoy: Las 3 de hoy sin hacer y lo que vence hoy o antes. Solo hojas. */

@@ -7,7 +7,8 @@ import { Icon } from './icons';
 import { addBlockFor, eventIcon, eventLabel } from './life';
 import { PriorityPicker } from './priorities-ui';
 import { pushToTomorrow, priorityQuests } from './priorities';
-import { blockOf, closeDay, plusHour, habitsToClose, pendingToday, tomorrowEvents, loadWindow, saveWindow, type CloseWindow } from './dayclose';
+import { healthSettings } from './health-store';
+import { blockOf, closeDay, closingRef, plusHour, habitsToClose, pendingToday, tomorrowEvents, loadWindow, saveWindow, windowMinutes, type CloseWindow } from './dayclose';
 import { dayLog } from './life';
 import { healthFounded } from './health';
 import { SleepClockCard } from './health-diary-ui';
@@ -17,7 +18,8 @@ const STEPS = ['Hoy', 'Mañana', 'Tú', 'Sueño'] as const;
 
 export function DayClosePanel({ game, auto, onClose, onDismiss }: { game: Game; /** Abierto solo a la hora fijada: ya no hay vuelta atrás, hay que cerrar el día. */ auto: boolean; onClose: () => void; onDismiss: () => void }) {
   const { state, act, toast } = game;
-  const now = Date.now();
+  // si el cierre se hace de madrugada, el día que se cierra es el de ayer
+  const [now] = useState(() => closingRef(Date.now(), loadWindow(), healthSettings()));
   const today = dayKey(now);
   const tomorrow = dayKey(shiftDay(now, 1));
   const saved = dayLog(state, today);
@@ -38,18 +40,18 @@ export function DayClosePanel({ game, auto, onClose, onDismiss }: { game: Game; 
   const chosen = priorityQuests(state, tomorrow);
 
   function later(id: string) {
-    const r = pushToTomorrow(state, id, Date.now());
+    const r = pushToTomorrow(state, id, now);
     if (!r.ok) { sfx.error(); toast('Mañana ya tiene tres. Quita una primero.', 'info'); return; }
     act(() => r.state);
     sfx.confirm();
   }
   function block(id: string, title: string) {
     const t = times[id] || '09:00';
-    act((s) => addBlockFor(s, { kind: 'quest', id }, title, { day: tomorrow, time: t, end: plusHour(t) }, Date.now()));
+    act((s) => addBlockFor(s, { kind: 'quest', id }, title, { day: tomorrow, time: t, end: plusHour(t) }, now));
     sfx.confirm();
   }
   function finish(after?: () => void) {
-    act((s) => closeDay(s, { advanced, thanks, improve }, Date.now()));
+    act((s) => closeDay(s, { advanced, thanks, improve }, now));
     sfx.victory();
     toast('Día cerrado. Descansa.', 'info');
     onClose();
@@ -88,7 +90,7 @@ export function DayClosePanel({ game, auto, onClose, onDismiss }: { game: Game; 
                     return (
                       <li key={h.id} className={done ? 'done' : ''}>
                         <button className={done ? 'check checked' : 'check'} aria-pressed={done} aria-label={`${done ? 'Desmarcar' : 'Marcar'} ${h.name}`}
-                          onClick={() => act((s) => toggleHabit(s, h.id, Date.now()), undefined, { sound: 'habit' })}>✓</button>
+                          onClick={() => act((s) => toggleHabit(s, h.id, Date.now(), today), undefined, { sound: 'habit' })}>✓</button>
                         <span className="dc-title">{h.name}</span>
                       </li>
                     );
@@ -158,6 +160,9 @@ export function DayClosePanel({ game, auto, onClose, onDismiss }: { game: Game; 
 /** Ajustes: cuándo se abre solo el cierre del día. */
 export function CloseWindowSetting() {
   const [w, setW] = useState<CloseWindow>(loadWindow);
+  const hs = healthSettings();
+  const hm = (m: number) => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
+  const fmt = ([a, b]: [number, number]) => `${hm(a)} a ${hm(b)}`;
   const upd = (p: Partial<CloseWindow>) => { const n = { ...w, ...p }; setW(n); saveWindow(n); };
   const hours = Array.from({ length: 24 }, (_, i) => i);
   return (
@@ -169,18 +174,26 @@ export function CloseWindowSetting() {
           <span className="switch-track" aria-hidden="true" />
           <span>Abrirlo solo</span>
         </label>
-        <span className="set-range">
-          <label htmlFor="cw-from">de</label>
-          <select id="cw-from" className="set-select" value={w.from} disabled={!w.auto} onChange={(e) => upd({ from: Number(e.target.value) })}>
-            {hours.map((h) => <option key={h} value={h}>{String(h).padStart(2, '0')}:00</option>)}
-          </select>
-          <label htmlFor="cw-to">a</label>
-          <select id="cw-to" className="set-select" value={w.to} disabled={!w.auto} onChange={(e) => upd({ to: Number(e.target.value) })}>
-            {hours.slice(1).concat(24).map((h) => <option key={h} value={h}>{String(h).padStart(2, '0')}:00</option>)}
-          </select>
-        </span>
+        <select className="set-select" aria-label="Franja del cierre" value={w.sleep ? 'sleep' : 'custom'} disabled={!w.auto} onChange={(e) => upd({ sleep: e.target.value === 'sleep' })}>
+          <option value="sleep">Según mi sueño</option>
+          <option value="custom">Horas a elegir</option>
+        </select>
+        {!w.sleep && (
+          <span className="set-range">
+            <label htmlFor="cw-from">de</label>
+            <select id="cw-from" className="set-select" value={w.from} disabled={!w.auto} onChange={(e) => upd({ from: Number(e.target.value) })}>
+              {hours.map((h) => <option key={h} value={h}>{String(h).padStart(2, '0')}:00</option>)}
+            </select>
+            <label htmlFor="cw-to">a</label>
+            <select id="cw-to" className="set-select" value={w.to} disabled={!w.auto} onChange={(e) => upd({ to: Number(e.target.value) })}>
+              {hours.slice(1).concat(24).map((h) => <option key={h} value={h}>{String(h).padStart(2, '0')}:00</option>)}
+            </select>
+          </span>
+        )}
       </div>
-      <p className="muted small">Se abre una vez al día, dentro de esa franja, si usas la app. Por defecto, de 20:00 a 23:00.</p>
+      <p className="muted small">{w.sleep
+        ? `Se abre una vez al día, desde 1 h antes de tu hora de dormir hasta 1 h antes de levantarte (${fmt(windowMinutes(w, hs))}). Las horas salen de tu plan de sueño en Salud.`
+        : 'Se abre una vez al día, dentro de esa franja, si usas la app.'}</p>
     </>
   );
 }
