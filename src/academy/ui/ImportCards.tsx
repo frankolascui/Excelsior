@@ -1,5 +1,6 @@
-import { useState } from 'react';
-import { createCards, createTopic, listTopics, type NewCard } from '../study/api';
+import { useEffect, useState } from 'react';
+import { createCards, createTopic, getPage, listPages, listTopics, type NewCard, type PageSummary } from '../study/api';
+import { generateCards, toPlainText } from '../study/ai';
 import type { ApkgResult } from '../study/apkg';
 import { nextPosition } from '../study/logic';
 import { parseCardLines } from '../study/srs';
@@ -32,6 +33,23 @@ export function ImportCards({ subjectId, topicId, existing, onClose, onDone, onD
   const [fileName, setFileName] = useState<string | null>(null);
   // Opt-in y bien visible: por defecto todo lo pegado pasa por la bandeja (puede venir de una IA y tener errores).
   const [autoApprove, setAutoApprove] = useState(false);
+
+  // Tarjetas con IA (Gemini): siempre van a la bandeja de revisión.
+  const [pages, setPages] = useState<PageSummary[]>([]);
+  const [pageId, setPageId] = useState('');
+  const [aiBusy, setAiBusy] = useState(false);
+  useEffect(() => { listPages(topicId).then(setPages).catch(() => setPages([])); }, [topicId]);
+  async function runAi() {
+    setError(null); setAiBusy(true);
+    try {
+      let src = text.trim();
+      if (pageId) src = toPlainText((await getPage(pageId)).content);
+      const cards = await generateCards(src, 12);
+      onDrafts(cards, 'IA (Gemini)');
+      sfx.reward();
+    } catch (e) { setError(friendly((e as Error).message)); sfx.error(); }
+    finally { setAiBusy(false); }
+  }
 
   async function onFiles([file]: File[]) {
     setError(null);
@@ -122,6 +140,20 @@ export function ImportCards({ subjectId, topicId, existing, onClose, onDone, onD
           <textarea rows={4} value={text} onChange={(e) => setText(e.target.value)}
             placeholder={'Una tarjeta por línea: pregunta;respuesta\n¿Qué es la mitosis?;División celular en 2 células iguales'} />
         </>
+      )}
+
+      {!source && (
+        <div className="import-review">
+          <strong>Crear con IA (Gemini)</strong>
+          <p className="muted small">Elige una hoja de este tema, o pega apuntes arriba. Las tarjetas van a la bandeja para que las revises. Aviso: se envía el texto a Google; en el plan gratuito Google puede usarlo para mejorar sus productos. No envíes datos personales.</p>
+          <select value={pageId} onChange={(e) => setPageId(e.target.value)} aria-label="Hoja de apuntes">
+            <option value="">Usar el texto pegado</option>
+            {pages.map((p) => <option key={p.id} value={p.id}>{p.title}</option>)}
+          </select>
+          <button type="button" className="secondary" disabled={aiBusy || (!pageId && text.trim().length < 40)} onClick={runAi}>
+            {aiBusy ? 'Creando…' : 'Crear tarjetas con IA'}
+          </button>
+        </div>
       )}
 
       {source?.kind === 'texto' && <p className="import-summary"><strong>{source.cards.length}</strong> tarjetas listas.</p>}
