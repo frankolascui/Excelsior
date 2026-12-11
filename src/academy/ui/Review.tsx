@@ -167,6 +167,7 @@ async function loadExtra(subjectId?: string, topicIds?: string[]) {
 
 export function Review({ subjectId, topicIds, extra }: { subjectId?: string; topicIds?: string[]; extra?: boolean }) {
   const [queue, setQueue] = useState<CardRow[] | null>(null);
+  const realIds = useRef<Set<string>>(new Set()); // repaso extra: las nuevas, que sí se guardan
   const [pause, setPause] = useState(false);
   const [topics, setTopics] = useState<Map<string, Topic>>(new Map());
   const levelOf = useRef<(topicId: string) => Level>(() => 'equilibrado');
@@ -196,14 +197,12 @@ export function Review({ subjectId, topicIds, extra }: { subjectId?: string; top
 
   useEffect(() => {
     (extra ? loadExtra(subjectId, topicIds).then((r) => ({ ...r, earlyIds: new Set<string>(), earlyDue: new Map<string, string>() })) : loadQueue(subjectId, topicIds))
-      .then(({ queue, topics, levelOfTopic, earlyIds, earlyDue: realDue }) => { levelOf.current = levelOfTopic; early.current = earlyIds; earlyDue.current = realDue; setQueue(queue); setTopics(new Map(topics.map((t) => [t.id, t]))); shownAt.current = Date.now(); })
+      .then(({ queue, topics, levelOfTopic, earlyIds, earlyDue: realDue }) => { levelOf.current = levelOfTopic; early.current = earlyIds; earlyDue.current = realDue; realIds.current = new Set(queue.filter((c) => c.state === 0).map((c) => c.id)); setQueue(queue); setTopics(new Map(topics.map((t) => [t.id, t]))); shownAt.current = Date.now(); })
       .catch((e) => setError(friendly(e.message)));
   }, [subjectId, topicIds?.join(','), extra]);
 
   const card = queue?.[0];
   // En el repaso extra solo cuentan de verdad las nuevas (las que llegaron con state 0).
-  const realIds = useRef<Set<string>>(new Set());
-  useEffect(() => { if (extra && queue && realIds.current.size === 0) realIds.current = new Set(queue.filter((c) => c.state === 0).map((c) => c.id)); }, [extra, queue]);
   const isReal = (c: CardRow) => !extra || realIds.current.has(c.id);
 
   const reveal = useCallback(() => { if (card && !revealed) { setRevealed(true); sfx.page(); } }, [card, revealed]);
@@ -397,6 +396,7 @@ export function Review({ subjectId, topicIds, extra }: { subjectId?: string; top
           <span className="pill due">{c.repaso}</span>
         </span>
       </nav>
+      {extra && <p className="muted small extra-note" data-testid="extra-note">{isReal(card) ? 'Repaso extra · tarjeta nueva: esta sí cuenta para tus repasos.' : 'Repaso extra: esta respuesta no cambia sus fechas.'}</p>}
 
       {leech && <LeechNote card={leech} onClose={() => setLeech(null)} />}
       {editing ? (

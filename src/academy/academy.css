@@ -1226,3 +1226,6 @@ html.wb-open .acad .reader { max-width: 860px; }
 .acad .plan-level.lv-reforzar { color: #d97706; border-color: #d97706; }
 .acad .plan-level.lv-a-fondo { color: #dc2626; border-color: #dc2626; }
 .acad .plan-why { display: block; flex-basis: 100%; grid-column: 1 / -1; margin-top: 2px; }
+.acad .extra-note { margin: 0 0 8px; text-align: center; }
+.acad .plan-rest { list-style: none; padding: 6px 14px; }
+.acad .plan-level { white-space: nowrap; flex-shrink: 0; }

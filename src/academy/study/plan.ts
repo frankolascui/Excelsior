@@ -421,7 +421,7 @@ export function buildPlan(p: PlanInput): Plan {
         if (n <= 0) continue;
         left.set(t.id, (left.get(t.id) ?? 0) - n);
         room -= n;
-        items.push({ kind: 'nuevas', text: `${n} ${n === 1 ? 'nueva' : 'nuevas'} del ${name.get(t.id)}`, topicId: t.id, minutes: Math.ceil((n * secPerCard * 3) / 60) });
+        items.push({ kind: 'nuevas', text: `${name.get(t.id)}: ${n} ${n === 1 ? 'nueva' : 'nuevas'}`, topicId: t.id, minutes: Math.ceil((n * secPerCard * 3) / 60) });
         if (room <= 0) break;
       }
     }

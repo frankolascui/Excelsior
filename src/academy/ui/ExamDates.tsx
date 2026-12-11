@@ -102,13 +102,14 @@ function ExamCard({ exam, allExams, everyDate, topics, level, perDay, daysLeft, 
 }) {
   const [data, setData] = useState<Awaited<ReturnType<typeof loadPlanData>> | null>(null);
   const [blockFor, setBlockFor] = useState<string | null>(null);
+  const [allDays, setAllDays] = useState(false);
   useEffect(() => { loadPlanData(exam, topicIds, level, allExams).then(setData).catch(() => setData(null)); }, [topicIds.join(','), exam.id, exam.date, level]);
   const newLeft = data ? [...data.newByTopic.values()].reduce((a, b) => a + b, 0) : 0;
   const insight = data ? (() => {
     const now = new Date();
     const num = new Map(topics.map((t, i) => [t.id, i + 1]));
     const prog = topicIds.map((id) => topicProgress({
-      id, title: `Tema ${num.get(id) ?? '?'}`,
+      id, title: topicName(topics.find((t) => t.id === id)?.title, num.get(id)),
       started: data.started.filter((c) => c.topic_id === id), newCount: data.newByTopic.get(id) ?? 0,
       exercises: data.exercises.get(id) ?? { ok: 0, fail: 0 },
       grades: data.sims.filter((x) => x.grade !== null && (data.simTopics.get(x.id)?.length ? data.simTopics.get(x.id)!.includes(id) : true)).map((x) => x.grade as number),
@@ -125,7 +126,7 @@ function ExamCard({ exam, allExams, everyDate, topics, level, perDay, daysLeft, 
     const now = new Date();
     const order = new Map(topics.map((t, i) => [t.id, i]));
     const planTopics = [...topicIds].sort((a, b) => (order.get(a) ?? 0) - (order.get(b) ?? 0))
-      .map((id) => ({ id, title: `Tema ${(order.get(id) ?? 0) + 1}` }));
+      .map((id) => ({ id, title: topicName(topics.find((t) => t.id === id)?.title, (order.get(id) ?? 0) + 1) }));
     const scores = insight ? new Map(insight.prog.map((t) => [t.id, t.score])) : undefined;
     const target = targetOf(data.level);
     // Tus minutos (los de siempre o los del periodo de exámenes) y la parte de este examen cada día.
@@ -177,7 +178,11 @@ function ExamCard({ exam, allExams, everyDate, topics, level, perDay, daysLeft, 
   })();
   // Los días sin nada que hacer no salen (Nicolas, 2026-12-07). El día del examen, siempre.
   const busy = plan?.days.filter((d) => d.daysLeft === 0 || d.items.some((x) => !x.done));
-  const shown = busy?.slice(0, 15);
+  // Plan semanal: se ven los próximos 7 días y el del examen; el resto, plegado (Nicolas, 2026-12-11).
+  const week = busy?.filter((d) => d.daysLeft === 0 || daysLeft - d.daysLeft < 7);
+  const shown = allDays ? busy : week;
+  let lastWhy = '';
+  const nameOf = (id: string) => { const i = topics.findIndex((t) => t.id === id); return topicName(topics[i]?.title, i + 1); };
   const go = (it: PlanItem) => {
     if (it.kind === 'simulacro') location.hash = it.examId ? routeToHash({ view: 'simulacro', subjectId: exam.subject_id, examId: it.examId }) : routeToHash({ view: 'simulacros', subjectId: exam.subject_id });
     else if (it.kind === 'fallos') location.hash = routeToHash({ view: 'simulacros', subjectId: exam.subject_id });
@@ -237,7 +242,15 @@ function ExamCard({ exam, allExams, everyDate, topics, level, perDay, daysLeft, 
                     </button>
                   )}
                 </span>
-                {d.items.some((x) => x.why) && <span className="plan-why muted small">{[...new Set(d.items.filter((x) => x.why).map((x) => x.why))].join(' · ')}</span>}
+                {(() => {
+                  // El porqué solo cuando cambia respecto al día anterior: no repetir la misma línea cada día.
+                  const byWhy = new Map<string, string[]>();
+                  for (const x of d.items) if (x.why) { const ns = byWhy.get(x.why) ?? []; const nm = x.topicId ? nameOf(x.topicId) : ''; if (nm && !ns.includes(nm)) ns.push(nm); byWhy.set(x.why, ns); }
+                  const why = [...byWhy].map(([w, ns]) => (ns.length ? `${ns.join(', ')}: ${w}` : w)).join(' · ');
+                  if (!why || why === lastWhy) return null;
+                  lastWhy = why;
+                  return <span className="plan-why muted small">{why}</span>;
+                })()}
                 {blockFor === day && studyBridge.addBlock && (
                   <BlockAdd name={blockTitle(d)} initialDay={day} minutes={Math.max(30, Math.ceil(d.minutes / 15) * 15)}
                     onAdd={(w) => { studyBridge.addBlock?.(blockTitle(d), w); setBlockFor(null); }} onClose={() => setBlockFor(null)} />
@@ -245,12 +258,24 @@ function ExamCard({ exam, allExams, everyDate, topics, level, perDay, daysLeft, 
               </li>
             );
           })}
-          {busy!.length > shown!.length && <li className="muted small">… y {busy!.length - shown!.length} días más</li>}
+          {busy!.length > shown!.length && (
+            <li className="plan-rest"><button type="button" className="link" onClick={() => { setAllDays(true); sfx.page(); }}>Ver el resto del plan ({busy!.length - shown!.length} {busy!.length - shown!.length === 1 ? 'día' : 'días'})</button></li>
+          )}
+          {allDays && week && busy!.length > week.length && (
+            <li className="plan-rest"><button type="button" className="link" onClick={() => setAllDays(false)}>Ver solo esta semana</button></li>
+          )}
         </ol>
       )}
       <p className="muted small plan-note">Pulsa una tarea para hacerla. Las tarjetas de estos temas salen primero en tus repasos{daysLeft <= 3 ? ' y ya está activo el repaso final' : ''}.</p>
     </details>
   );
+}
+
+/** Nombre del tema en el plan: su título (corto) o «Tema N» si no tiene. */
+function topicName(title: string | undefined, n: number | undefined): string {
+  const t = (title ?? '').trim();
+  if (!t) return `Tema ${n ?? '?'}`;
+  return t.length > 28 ? `${t.slice(0, 26).trimEnd()}…` : t;
 }
 
 const LIGHT_LABEL = { verde: 'Verde', amarillo: 'Amarillo', rojo: 'Rojo', 'sin-datos': 'Sin datos' } as const;
