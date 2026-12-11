@@ -1,13 +1,14 @@
 import { getUserId } from '../../cloud';
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { dueToRestore, leechNow } from '../study/undodue';
-import { countNew, deleteCard, hasCardExtras, listAllTopics, listExamDates, listReviewsSince, listSubjects, loadDue, loadNew, loadStarted, newTopicsToday, saveReview, undoReview, updateCard } from '../study/api';
+import { countNew, countReviews, getSettings, deleteCard, hasCardExtras, listAllTopics, listExamDates, listReviewsSince, listSubjects, loadDue, loadNew, loadStarted, newTopicsToday, saveReview, undoReview, updateCard } from '../study/api';
 import { ensureParams } from '../study/params';
 import { allocateNew, BUDGET_OPTIONS, dailyBudget, estimateMinutes, EXAM_BUDGET_OPTIONS, minutesFor, periodOn } from '../study/budget';
 import { secondsPerCard } from '../study/stats';
 import { examTopics, FINAL_DAYS, finalToday, holdFor, tasksToday, type DayTask, HORIZON_DAYS, loadDominated, newQuota, topicPriority, upcoming, type KeyValue } from '../study/plan';
 import { routeToHash } from '../study/logic';
 import { answer, buildQueue, countsFor, becomesLeech, GRADES, LEECH_LAPSES, LEVELS, newRoom, previewIntervals, requeueIndex, sessionSummary } from '../study/srs';
+import { MIN_REVIEWS } from '../study/optimize';
 import type { CardRow, ExamDate, Level, Subject, Topic } from '../study/types';
 import type { Grade } from 'ts-fsrs';
 import { sfx } from '../sfx';
@@ -464,6 +465,10 @@ type TodayData = {
   exams: { e: ExamDate; daysLeft: number; s?: Subject }[]; budget: Awaited<ReturnType<typeof loadQueue>>['budget'];
   period?: { from: string; until: string } | null;
   tasks?: DayTask[];
+  /** Tareas del plan de los próximos 6 días (todas las asignaturas), por día YYYY-MM-DD. */
+  week?: { day: string; tasks: DayTask[] }[];
+  /** Ya tienes respuestas para ajustar FSRS a tu memoria (y aún no lo has hecho, o tienes el doble que la última vez). */
+  tune?: boolean;
 };
 
 /**
@@ -489,17 +494,32 @@ export function resetTodayCache() {
   try { localStorage.removeItem(todayKey()); } catch { /* sin almacenamiento */ }
 }
 
+/** ¿Toca ajustar FSRS? Con 1000 respuestas y sin ajustar, o con el doble de las que usaste la última vez. */
+async function tuneDue(): Promise<boolean> {
+  try {
+    const [n, st] = await Promise.all([countReviews(), getSettings()]);
+    return n >= MIN_REVIEWS && (!st?.fsrs_params || n >= 2 * (st.params_reviews ?? 0));
+  } catch { return false; }
+}
+
 /** Empieza a calcular «Hoy» (la estantería lo llama al abrirse, a la vez que carga las asignaturas). */
 export function prefetchToday(): Promise<TodayData> {
-  todayLoad ??= Promise.all([loadQueue(), listSubjects()])
-    .then(([{ queue, topics, exams, budget, period, tasks }, subjects]) => {
+  todayLoad ??= Promise.all([loadQueue(), listSubjects(), tuneDue()])
+    .then(([{ queue, topics, exams, budget, period, tasks }, subjects, tune]) => {
       const subjectOf = new Map(topics.map((t) => [t.id, t.subject_id]));
       const bySubject = subjects
         .map((s) => ({ s, n: queue.filter((c) => subjectOf.get(c.topic_id) === s.id).length }))
         .filter((x) => x.n > 0);
       const soon = exams.filter((e) => e.daysLeft <= 14).map((e) => ({ e, daysLeft: e.daysLeft, s: subjects.find((s) => s.id === e.subject_id) }));
       const named = (tasks ?? []).map((t) => { const s = subjects.find((x) => x.id === t.subjectId); return { ...t, subjectName: s?.name, color: s?.color }; });
-      const data: TodayData = { total: countsFor(queue), bySubject, exams: soon, budget, period, tasks: named };
+      const nameIt = (t: DayTask) => { const s = subjects.find((x) => x.id === t.subjectId); return { ...t, subjectName: s?.name, color: s?.color }; };
+      const live = new Set(exams.map((x) => x.id));
+      const now = new Date();
+      const week = [1, 2, 3, 4, 5, 6].map((i) => {
+        const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() + i, 12);
+        return { day: `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`, tasks: tasksToday(d, undefined, live).map(nameIt) };
+      }).filter((w) => w.tasks.length);
+      const data: TodayData = { total: countsFor(queue), bySubject, exams: soon, budget, period, tasks: named, week, tune };
       todayMem = { day: localDay(), data };
       try { localStorage.setItem(todayKey(), JSON.stringify(todayMem)); } catch { /* sin espacio: solo memoria */ }
       return data;
@@ -598,6 +618,28 @@ export function TodayPanel() {
             );
           })}
         </ul>
+      )}
+      {data.week && data.week.length > 0 && (
+        <details className="today-week" data-testid="today-week">
+          <summary>Esta semana · {data.week.reduce((a, w) => a + w.tasks.length, 0)} tareas del plan</summary>
+          <ul>
+            {data.week.map((w) => (
+              <li key={w.day}>
+                <span className="today-week-day">{new Date(`${w.day}T12:00`).toLocaleDateString('es-ES', { weekday: 'short', day: 'numeric' })}</span>
+                <span className="today-week-tasks">
+                  {w.tasks.map((t, i) => (
+                    <a key={i} href={taskHref(t)} onClick={() => sfx.open()} style={{ '--spine': t.color ?? 'var(--c2)' } as React.CSSProperties}>
+                      <span className="dot" /> {t.subjectName ? `${t.subjectName}: ` : ''}{t.text}
+                    </a>
+                  ))}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
+      {data.tune && (
+        <p className="small today-tune"><Icon name="chart" size={14} /> Ya tienes respuestas para ajustar las tarjetas a tu memoria. <a href={routeToHash({ view: 'ajustar' })} onClick={() => sfx.open()}>Ajustar FSRS</a></p>
       )}
       {data.exams.length > 0 && (
         <ul className="today-exams">
