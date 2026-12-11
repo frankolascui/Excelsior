@@ -68,7 +68,7 @@ export type Route =
   | { view: 'simulacros'; subjectId: string }
   | { view: 'simulacro'; subjectId: string; examId: string }
   | { view: 'hoja'; subjectId: string; topicId: string; pageId: string; edit: boolean }
-  | { view: 'repasar'; subjectId?: string; topicIds?: string[] }
+  | { view: 'repasar'; subjectId?: string; topicIds?: string[]; extra?: boolean }
   | { view: 'grupo'; groupId: string }
   | { view: 'unirse'; token: string };
 
@@ -78,7 +78,7 @@ export function parseRoute(hash: string): Route {
     const subjectId = parts[1] === 'a' ? parts[2] : undefined;
     // Varios temas van separados por comas: #/repasar/a/<asignatura>/t/<tema1>,<tema2>
     const topicIds = subjectId && parts[3] === 't' && parts[4] ? parts[4].split(',').filter(Boolean) : undefined;
-    return { view: 'repasar', subjectId, topicIds };
+    return parts[parts.length - 1] === 'extra' ? { view: 'repasar', subjectId, topicIds, extra: true } : { view: 'repasar', subjectId, topicIds };
   }
   if (parts[0] === 'ajustar') return { view: 'ajustar' };
   if (parts[0] === 'g' && parts[1]) return { view: 'grupo', groupId: parts[1] };
@@ -98,7 +98,7 @@ export function parseRoute(hash: string): Route {
 
 export function routeToHash(r: Route): string {
   if (r.view === 'asignatura') return `#academy/a/${r.subjectId}${r.topicId ? `/t/${r.topicId}` : ''}`;
-  if (r.view === 'repasar') return `#academy/repasar${r.subjectId ? `/a/${r.subjectId}` : ''}${r.subjectId && r.topicIds?.length ? `/t/${r.topicIds.join(',')}` : ''}`;
+  if (r.view === 'repasar') return `#academy/repasar${r.subjectId ? `/a/${r.subjectId}` : ''}${r.subjectId && r.topicIds?.length ? `/t/${r.topicIds.join(',')}` : ''}${r.extra ? '/extra' : ''}`;
   if (r.view === 'ajustar') return '#academy/ajustar';
   if (r.view === 'grupo') return `#academy/g/${r.groupId}`;
   if (r.view === 'unirse') return `#academy/unirse/${r.token}`;

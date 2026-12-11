@@ -149,7 +149,18 @@ export const BATCH = 8;
 const SOUND: Record<number, () => void> = { 1: sfx.uncheck, 2: sfx.tick, 3: sfx.check, 4: sfx.confirm };
 
 /** La sesión de repaso: anverso → «Mostrar respuesta» → 4 botones con el intervalo de cada uno. */
-export function Review({ subjectId, topicIds }: { subjectId?: string; topicIds?: string[] }) {
+/** Repaso extra: tarjetas ya empezadas, barajadas, aunque no toquen. No guarda nada ni toca FSRS. */
+async function loadExtra(subjectId?: string, topicIds?: string[]) {
+  const [topics, subjects] = await Promise.all([listAllTopics(), listSubjects()]);
+  const subjectOf = new Map(topics.map((t) => [t.id, t.subject_id]));
+  const levelOf = new Map<string, Level>(subjects.map((s) => [s.id, s.level ?? 'equilibrado']));
+  const ids = topicIds?.length ? topicIds : topics.filter((t) => !subjectId || t.subject_id === subjectId).map((t) => t.id);
+  const cards = (await loadStarted(ids)).filter((c) => !c.suspended);
+  for (let i = cards.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [cards[i], cards[j]] = [cards[j], cards[i]]; }
+  return { queue: cards.slice(0, 30), topics, levelOfTopic: (tid: string): Level => levelOf.get(subjectOf.get(tid) ?? '') ?? 'equilibrado' };
+}
+
+export function Review({ subjectId, topicIds, extra }: { subjectId?: string; topicIds?: string[]; extra?: boolean }) {
   const [queue, setQueue] = useState<CardRow[] | null>(null);
   const [pause, setPause] = useState(false);
   const [topics, setTopics] = useState<Map<string, Topic>>(new Map());
@@ -170,19 +181,19 @@ export function Review({ subjectId, topicIds }: { subjectId?: string; topicIds?:
   const durations = useRef<number[]>([]);
   const reported = useRef(false);
   const report = useCallback((cleared: boolean) => {
-    if (reported.current || durations.current.length === 0) return;
+    if (extra || reported.current || durations.current.length === 0) return;
     reported.current = true;
     studyBridge.onStudy?.({ startedAt: startedAt.current, durations: [...durations.current], cleared: cleared && !subjectId && !topicIds?.length, label: subjectId ? 'Asignatura' : 'Todo' });
-  }, [subjectId, topicIds]);
+  }, [subjectId, topicIds, extra]);
   const reportRef = useRef(report);
   reportRef.current = report;
   useEffect(() => () => reportRef.current(false), []);
 
   useEffect(() => {
-    loadQueue(subjectId, topicIds)
+    (extra ? loadExtra(subjectId, topicIds).then((r) => ({ ...r, earlyIds: new Set<string>(), earlyDue: new Map<string, string>() })) : loadQueue(subjectId, topicIds))
       .then(({ queue, topics, levelOfTopic, earlyIds, earlyDue: realDue }) => { levelOf.current = levelOfTopic; early.current = earlyIds; earlyDue.current = realDue; setQueue(queue); setTopics(new Map(topics.map((t) => [t.id, t]))); shownAt.current = Date.now(); })
       .catch((e) => setError(friendly(e.message)));
-  }, [subjectId, topicIds?.join(',')]);
+  }, [subjectId, topicIds?.join(','), extra]);
 
   const card = queue?.[0];
 
@@ -193,15 +204,15 @@ export function Review({ subjectId, topicIds }: { subjectId?: string; topicIds?:
     const now = new Date();
     const next: Partial<CardRow> & ReturnType<typeof answer> = answer(card, grade, now, levelOf.current(card.topic_id));
     // Sanguijuela: al fallarla por 8.ª vez se aparta de los repasos (si ya existe la columna).
-    const becameLeech = leechNow(grade, card.lapses ?? 0, next.lapses ?? 0, becomesLeech) && hasCardExtras();
+    const becameLeech = !extra && leechNow(grade, card.lapses ?? 0, next.lapses ?? 0, becomesLeech) && hasCardExtras();
     if (becameLeech) next.suspended = true;
     const rest = queue.slice(1);
     // Si vuelve en pocos minutos (pasos de aprendizaje), se queda en esta sesión.
     const at = becameLeech ? -1 : requeueIndex(new Date(next.due), now, rest.length);
-    if (at >= 0) rest.splice(at, 0, { ...card, ...next });
+    if (at >= 0 && !extra) rest.splice(at, 0, { ...card, ...next });
     const ms = Math.min(Date.now() - shownAt.current, 600_000);
     durations.current.push(ms);
-    const reviewId = saveReview(card.id, next, {
+    const reviewId = extra ? Promise.resolve<string | null>(null) : saveReview(card.id, next, {
       rating: grade, state: card.state, scheduled_days: next.scheduled_days, duration_ms: ms,
     }).catch((e) => { if (!adminReadOnly()) setError(`No se ha podido guardar una respuesta: ${friendly(e.message)}`); return null; }); // en modo admin no se guarda a propósito
     history.current.push({ queue, card, reviewId });
@@ -237,7 +248,7 @@ export function Review({ subjectId, topicIds }: { subjectId?: string; topicIds?:
     const { id: _id, topic_id: _t, front: _f, back: _b, created_at: _c, ...before } = last.card;
     const realDue = earlyDue.current.get(last.card.id);
     before.due = dueToRestore(before.due, realDue, new Date()); // no guardar el «ahora» falso del repaso final
-    undoReview(last.card.id, { ...before, suspended: last.card.suspended ?? false }, last.reviewId).catch((e) => setError(`No se ha podido deshacer: ${friendly(e.message)}`));
+    if (!extra) undoReview(last.card.id, { ...before, suspended: last.card.suspended ?? false }, last.reviewId).catch((e) => setError(`No se ha podido deshacer: ${friendly(e.message)}`));
   }, []);
 
   /** Borrar la tarjeta que está en pantalla (con «¿Seguro?»): sale de la cola y de la base de datos. */
@@ -312,8 +323,9 @@ export function Review({ subjectId, topicIds }: { subjectId?: string; topicIds?:
         <p className="eyebrow">Repaso</p>
         {s.total === 0 ? (
           <>
-            <h1 className="section-title">Nada pendiente</h1>
-            <p className="muted">No hay tarjetas que toquen ahora aquí. Vuelve más tarde o añade tarjetas nuevas.</p>
+            <h1 className="section-title">{extra ? 'Sin tarjetas para repasar' : 'Nada pendiente'}</h1>
+            <p className="muted">{extra ? 'Aún no has empezado ninguna tarjeta aquí.' : 'No hay tarjetas que toquen ahora aquí. Vuelve más tarde o añade tarjetas nuevas.'}</p>
+            {!extra && <p><a className="secondary" href={routeToHash({ view: 'repasar', subjectId, topicIds, extra: true })} onClick={() => sfx.open()}><Icon name="play" /> Repasar igualmente</a></p>}
           </>
         ) : (
           <>
@@ -530,7 +542,7 @@ export function TodayPanel() {
           <p className="today-num">Tarjetas en pausa</p>
           <p className="small muted">{pause.until ? `Vuelven el ${new Date(new Date(`${pause.until}T12:00:00`).getTime() + 86_400_000).toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long' })}.` : 'Hasta que la reanudes.'} Al volver, las fechas de repaso se mueven los días de pausa.</p>
         </div>
-        {data && data.total.nuevas + data.total.aprendiendo + data.total.repaso > 0 && <a className="secondary" href={routeToHash({ view: 'repasar' })} onClick={() => sfx.open()}><Icon name="play" /> Repasar igualmente</a>}
+        <a className="secondary" href={routeToHash({ view: 'repasar', extra: !data || data.total.nuevas + data.total.aprendiendo + data.total.repaso === 0 })} onClick={() => sfx.open()}><Icon name="play" /> Repasar igualmente</a>
       </div>
     </div>
   );
@@ -560,7 +572,9 @@ export function TodayPanel() {
             </p>
           )}
         </div>
-        {sum > 0 && <a className="primary" href={routeToHash({ view: 'repasar' })} onClick={() => sfx.open()}><Icon name="play" /> Repasar todo</a>}
+        {sum > 0
+          ? <a className="primary" href={routeToHash({ view: 'repasar' })} onClick={() => sfx.open()}><Icon name="play" /> Repasar todo</a>
+          : <a className="secondary" href={routeToHash({ view: 'repasar', extra: true })} onClick={() => sfx.open()}><Icon name="play" /> Repasar igualmente</a>}
       </div>
       <BudgetLine budget={data.budget} budgetMin={budgetMin} examBudget={examBudget} period={data.period ?? null} editing={editBudget} onEdit={() => { setEditBudget(!editBudget); sfx.tick(); }} onPick={pickBudget} onPickExam={pickExamBudget} />
       {tasks.length > 0 && (

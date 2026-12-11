@@ -168,7 +168,7 @@ export default function AcademyApp({ game }: { game: Game }) {
       {route.view === 'estadisticas' && <Stats key={route.subjectId ?? 'todas'} subjectId={route.subjectId} />}
       {route.view === 'simulacros' && <Binder subjectId={route.subjectId} section="simulacros" />}
       {route.view === 'simulacro' && <ExamView subjectId={route.subjectId} examId={route.examId} />}
-      {route.view === 'repasar' && <Review key={location.hash} subjectId={route.subjectId} topicIds={route.topicIds} />}
+      {route.view === 'repasar' && <Review key={location.hash} subjectId={route.subjectId} topicIds={route.topicIds} extra={route.extra} />}
       {route.view === 'hoja' && <PageView subjectId={route.subjectId} topicId={route.topicId} pageId={route.pageId} edit={route.edit} />}
       </>}
       <DialogHost />
