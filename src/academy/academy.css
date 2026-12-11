@@ -1247,3 +1247,8 @@ html.wb-open .acad .reader { max-width: 860px; }
 .acad .fail-card p { margin: 0; }
 .acad .fail-list li { border-bottom: 1px solid var(--line); padding-bottom: 6px; }
 .acad .fail-cards .row { flex-wrap: wrap; align-items: center; }
+.acad .plan-task, .acad .plan-task-solo { display: inline-flex; align-items: center; gap: 4px; }
+.acad .plan-tick { width: 20px; height: 20px; min-height: 0; padding: 0; border-radius: 50%; border: 1.5px solid var(--line); background: transparent; color: transparent; display: inline-grid; place-items: center; flex-shrink: 0; cursor: pointer; }
+.acad .plan-tick:hover { border-color: var(--c2); color: var(--muted); }
+.acad .plan-tick.on { background: var(--success, #16a34a); border-color: var(--success, #16a34a); color: #fff; }
+.acad .plan-item.done { text-decoration: line-through; opacity: .6; }

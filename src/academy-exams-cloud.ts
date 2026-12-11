@@ -7,7 +7,10 @@ import type { ExamDate, Subject } from './academy/study/types';
 import { createExamDate, deleteExamDate, listAllExams, listExamDates, listSubjects, updateExam, updateExamDate } from './academy/study/api';
 import { studyBridge } from './academy/bridge';
 import { useCloud } from './cloud';
-import { addAcademyEvent, simDeadline, syncAcademyExams, syncPlannedSims, syncSimulacros, type SimSummary } from './academy-exams';
+import { addAcademyEvent, doneTaskKeys, simDeadline, syncAcademyExams, syncPlannedSims, syncPlanTasks, syncSimulacros, type SimSummary } from './academy-exams';
+import { DAYPLAN_CHANGED, readDayPlan } from './academy/study/plan';
+import { completeQuest, undoQuest } from './game';
+import { SIMS_CHANGED } from './academy/study/api';
 import { addEvent } from './life';
 import { sfx } from './sfx';
 import { shortDate } from './ui';
@@ -90,10 +93,28 @@ export function useAcademyExamsSync(game: Game) {
       sfx.place();
       gameRef.current.toast(`{i:ev-bloque} Bloque puesto: ${shortDate(when.day)}, ${when.time}–${when.end}. Está en el calendario.`, 'info', 4000);
     };
+    studyBridge.toggleTask = (key) => {
+      const g = gameRef.current;
+      const q = g.state.quests.find((x) => x.academy?.simId === key);
+      if (!q) return;
+      if (q.completedAt) { g.act((s) => undoQuest(s, q.id)); sfx.undo(); }
+      else g.act((s) => completeQuest(s, q.id, Date.now()), 'Tope diario de XP por misiones alcanzado: la misión cuenta igual.', { sound: 'reward' });
+    };
     void pull(true);
-    const onVisible = () => document.visibilityState === 'visible' && void pull();
+    // El plan de todos los exámenes se calcula aquí también (sin abrir Academy): sus tareas son misiones.
+    const budgets = () => { studyBridge.budgetMin ??= gameRef.current.state.academyBudgetMin ?? null; studyBridge.examBudgetMin ??= gameRef.current.state.academyExamBudgetMin ?? null; };
+    const replan = (force: boolean) => { budgets(); void import('./academy/ui/ExamDates').then((m) => m.refreshPlans(force)); };
+    replan(false);
+    const onPlan = () => setCache({});
+    const onSimsChanged = () => replan(true);
+    addEventListener(DAYPLAN_CHANGED, onPlan);
+    addEventListener(SIMS_CHANGED, onSimsChanged);
+    const onVisible = () => { if (document.visibilityState === 'visible') { void pull(); replan(false); } };
     document.addEventListener('visibilitychange', onVisible);
     return () => {
+      removeEventListener(DAYPLAN_CHANGED, onPlan);
+      removeEventListener(SIMS_CHANGED, onSimsChanged);
+      studyBridge.toggleTask = null;
       document.removeEventListener('visibilitychange', onVisible);
       studyBridge.onExamDates = null;
       studyBridge.onSims = null;
@@ -121,8 +142,13 @@ export function useAcademyExamsSync(game: Game) {
     const deadline = (x: SimSummary) => simDeadline(x, sm ?? [], list);
     const apply = (s: GameState) => {
       const a = syncAcademyExams(s, list, subs, now);
-      return sm ? syncPlannedSims(syncSimulacros(a, sm, subs, deadline, now), sm, list, subs, now) : a;
+      const withTasks = syncPlanTasks(a, readDayPlan(), list, subs, now);
+      return sm ? syncPlannedSims(syncSimulacros(withTasks, sm, subs, deadline, now), sm, list, subs, now) : withTasks;
     };
+    const done = doneTaskKeys(game.state);
+    const prev = studyBridge.doneTasks;
+    studyBridge.doneTasks = done;
+    if (!prev || prev.size !== done.size || [...done].some((k) => !prev.has(k))) dispatchEvent(new Event('academy:tasks-changed'));
     // Solo se toca la partida si algo cambió (si no, cada lectura sería un guardado).
     if (apply(game.state) !== game.state) game.act(apply);
   }, [game.state, v, userId]); // eslint-disable-line react-hooks/exhaustive-deps

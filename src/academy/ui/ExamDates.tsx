@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
-import { countNew, newTopicsToday, createExamDate, deleteExamDate, listExamDates, listExams, listExercises, listReviewsSince, loadStarted, updateExamDate, SIMS_CHANGED, type ExamSummary } from '../study/api';
+import { countNew, listAllTopics, listSubjects, newTopicsToday, createExamDate, deleteExamDate, listExamDates, listExams, listExercises, listReviewsSince, loadStarted, updateExamDate, SIMS_CHANGED, type ExamSummary } from '../study/api';
 import { adapt, topicProgress, trend, verdict, type Adaptation, type Trend, type TopicProgress, type Verdict } from '../study/progress';
-import { buildPlan, examZone, forgetDayPlan, forgetHold, saveDayPlan, heldBucket, reviewDaysOf, saveHold, LEVEL_LABEL, levelOfScore, savePlanState, targetOf, simsForExam, examTopics, FINAL_DAYS, finalReview, upcoming, type PlanDay, type PlanItem, type PlanItemKind } from '../study/plan';
+import { buildPlan, examZone, forgetDayPlan, forgetHold, saveDayPlan, planTaskKey, heldBucket, reviewDaysOf, saveHold, LEVEL_LABEL, levelOfScore, savePlanState, targetOf, simsForExam, examTopics, FINAL_DAYS, finalReview, upcoming, HORIZON_DAYS, type PlanDay, type PlanItem, type PlanItemKind } from '../study/plan';
 import { forecast, secondsPerCard } from '../study/stats';
 import { BUDGET_OPTIONS, EXAM_BUDGET_OPTIONS, examShare, minutesFor, periodOn } from '../study/budget';
 import { routeToHash } from '../study/logic';
@@ -63,6 +63,9 @@ export function ExamDatesPanel({ subjectId, topics, level = 'equilibrado' }: { s
   );
 }
 
+/** Tareas del plan que también son misión (y se tachan). */
+const TICKABLE: ReadonlySet<PlanItemKind> = new Set(['tema', 'ejercicios', 'ultimo', 'fallos']);
+
 const KIND_ICON: Record<PlanItemKind, IconName> = {
   nuevas: 'plus', repaso: 'cards', tema: 'page', ejercicios: 'pen', ultimo: 'star', simulacro: 'exam', fallos: 'undo', examen: 'exam', descanso: 'clock',
 };
@@ -97,17 +100,39 @@ async function loadPlanData(exam: ExamDate, topicIds: string[], level: Level, al
     sims: mine.map((x) => ({ id: x.id, title: x.title, grade: x.grade, finishedAt: x.finished_at, createdAt: x.created_at })) };
 }
 
-function ExamCard({ exam, allExams, everyDate, topics, level, perDay, daysLeft, open, topicIds, topicLabel, onEdit, onDelete }: {
-  exam: ExamDate; allExams: ExamDate[]; everyDate: string[]; topics: Topic[]; level: Level; perDay: number; daysLeft: number; open: boolean; topicIds: string[]; topicLabel: string; onEdit: () => void; onDelete: () => void;
-}) {
-  const [data, setData] = useState<Awaited<ReturnType<typeof loadPlanData>> | null>(null);
-  const [blockFor, setBlockFor] = useState<string | null>(null);
-  const [allDays, setAllDays] = useState(false);
-  const [simsTick, setSimsTick] = useState(0);
-  useEffect(() => { const on = () => setSimsTick((n) => n + 1); addEventListener(SIMS_CHANGED, on); return () => removeEventListener(SIMS_CHANGED, on); }, []);
-  useEffect(() => { loadPlanData(exam, topicIds, level, allExams).then(setData).catch(() => setData(null)); }, [topicIds.join(','), exam.id, exam.date, level, simsTick]);
-  const newLeft = data ? [...data.newByTopic.values()].reduce((a, b) => a + b, 0) : 0;
-  const insight = data ? (() => {
+const REFRESH_KEY = 'excelsior:acad-plans-at';
+let refreshing: Promise<void> | null = null;
+/**
+ * Calcula y guarda el plan de TODOS los exámenes próximos, sin abrirlos (Nicolas, 2026-12-11: el plan conectado a
+ * todo Academy y sus tareas como misiones). Una vez al día, o al cambiar simulacros (`force`).
+ */
+export function refreshPlans(force = false): Promise<void> {
+  const d = new Date();
+  const today = `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`;
+  try { if (!force && localStorage.getItem(REFRESH_KEY) === today) return Promise.resolve(); } catch { /* sin almacenamiento */ }
+  refreshing ??= (async () => {
+    const [exams, subjects, topics] = await Promise.all([listExamDates(), listSubjects(), listAllTopics()]);
+    const everyDate = exams.map((e) => e.date);
+    for (const e of upcoming(exams)) {
+      if (e.daysLeft > HORIZON_DAYS) continue;
+      const level: Level = subjects.find((x) => x.id === e.subject_id)?.level ?? 'equilibrado';
+      const ts = topics.filter((t) => t.subject_id === e.subject_id).sort((a, b) => a.position - b.position);
+      const topicIds = examTopics(e, () => ts.map((t) => t.id));
+      const data = await loadPlanData(e, topicIds, level, exams);
+      const plan = examPlanner({ exam: e, data, topics: ts, topicIds, perDay: LEVELS[level]?.newPerDay ?? 20, daysLeft: e.daysLeft, everyDate })
+        .makePlan(studyBridge.budgetMin, studyBridge.examBudgetMin, true);
+      if (plan) saveDayPlan(e, plan.days);
+    }
+    try { localStorage.setItem(REFRESH_KEY, today); } catch { /* sin almacenamiento */ }
+  })().catch(() => { /* sin red o sin tablas: queda el plan anterior */ }).finally(() => { refreshing = null; });
+  return refreshing;
+}
+
+/** Datos ya cargados de un examen → su «¿Voy bien?» y su plan (lo usan la tarjeta del examen y el cálculo de fondo). */
+export type PlanCtx = { exam: ExamDate; data: Awaited<ReturnType<typeof loadPlanData>>; topics: Topic[]; topicIds: string[]; perDay: number; daysLeft: number; everyDate: string[] };
+export function examPlanner({ exam, data, topics, topicIds, perDay, daysLeft, everyDate }: PlanCtx) {
+  const newLeft = [...data.newByTopic.values()].reduce((a, b) => a + b, 0);
+  const insight = (() => {
     const now = new Date();
     const num = new Map(topics.map((t, i) => [t.id, i + 1]));
     // «Última nota» = la del simulacro que hiciste más tarde, no la del que creaste más tarde (Nicolas, 2026-12-11).
@@ -124,14 +149,13 @@ function ExamCard({ exam, allExams, everyDate, topics, level, perDay, daysLeft, 
     const target = targetOf(data.level);
     savePlanState(exam.id, { dominated: prog.filter((t) => levelOfScore(t.score, target) === 'dominado').map((t) => t.id), zone: examZone(prog.map((t) => t.score), target) }, now);
     return { prog, tr, ad, v: verdict(prog, daysLeft) };
-  })() : null;
+  })();
   const makePlan = (normal: number | null, examB: number | null, save: boolean) => {
-    if (!data) return null;
     const now = new Date();
     const order = new Map(topics.map((t, i) => [t.id, i]));
     const planTopics = [...topicIds].sort((a, b) => (order.get(a) ?? 0) - (order.get(b) ?? 0))
       .map((id) => ({ id, title: topicName(topics.find((t) => t.id === id)?.title, (order.get(id) ?? 0) + 1) }));
-    const scores = insight ? new Map(insight.prog.map((t) => [t.id, t.score])) : undefined;
+    const scores = new Map(insight.prog.map((t) => [t.id, t.score]));
     const target = targetOf(data.level);
     // Tus minutos (los de siempre o los del periodo de exámenes) y la parte de este examen cada día.
     const [ey, em, ed] = exam.date.split('-').map(Number);
@@ -140,7 +164,7 @@ function ExamCard({ exam, allExams, everyDate, topics, level, perDay, daysLeft, 
       return examShare(day, exam.date, everyDate, minutesFor(day, { normal, exam: examB, dates: everyDate }));
     };
     // Temas dominados: sus tarjetas se agrupan en sus días de repaso (y Repaso hace lo mismo).
-    const held = scores ? reviewDaysOf({ daysLeft, topics: planTopics, scores, target, dayMin }, examZone(planTopics.map((t) => scores.get(t.id) ?? null), target)) : new Map<string, number[]>();
+    const held = reviewDaysOf({ daysLeft, topics: planTopics, scores, target, dayMin }, examZone(planTopics.map((t) => scores.get(t.id) ?? null), target));
     if (save) saveHold(exam.id, exam.date, held);
     const free = data.started.filter((c) => !held.has(c.topic_id));
     const fc = forecast(free, daysLeft + 1, now).map((d) => d.n);
@@ -157,8 +181,26 @@ function ExamCard({ exam, allExams, everyDate, topics, level, perDay, daysLeft, 
     const final = finalReview(free, exam.date, now, data.level, 0, true).length;
     const finalDays = Math.min(FINAL_DAYS, daysLeft);
     const dueByDay = fc.map((n, i) => n + (daysLeft - i <= FINAL_DAYS && daysLeft - i > 0 && finalDays > 0 ? Math.ceil(final / finalDays) : 0));
-    return buildPlan({ daysLeft, today: now, topics: planTopics, newByTopic: data.newByTopic, levelPerDay: perDay, dueByDay, secPerCard: data.secPerCard, sims: data.sims, newDoneToday: data.newDoneToday, newFactor: insight?.ad.newFactor, weak: insight?.ad.weak, scores, target, dayMin });
+    return buildPlan({ daysLeft, today: now, topics: planTopics, newByTopic: data.newByTopic, levelPerDay: perDay, dueByDay, secPerCard: data.secPerCard, sims: data.sims, newDoneToday: data.newDoneToday, newFactor: insight.ad.newFactor, weak: insight.ad.weak, scores, target, dayMin });
   };
+  return { newLeft, insight, makePlan };
+}
+
+function ExamCard({ exam, allExams, everyDate, topics, level, perDay, daysLeft, open, topicIds, topicLabel, onEdit, onDelete }: {
+  exam: ExamDate; allExams: ExamDate[]; everyDate: string[]; topics: Topic[]; level: Level; perDay: number; daysLeft: number; open: boolean; topicIds: string[]; topicLabel: string; onEdit: () => void; onDelete: () => void;
+}) {
+  const [data, setData] = useState<Awaited<ReturnType<typeof loadPlanData>> | null>(null);
+  const [blockFor, setBlockFor] = useState<string | null>(null);
+  const [allDays, setAllDays] = useState(false);
+  const [simsTick, setSimsTick] = useState(0);
+  useEffect(() => { const on = () => setSimsTick((n) => n + 1); addEventListener(SIMS_CHANGED, on); return () => removeEventListener(SIMS_CHANGED, on); }, []);
+  const [, setTasksTick] = useState(0);
+  useEffect(() => { const on = () => setTasksTick((n) => n + 1); addEventListener('academy:tasks-changed', on); return () => removeEventListener('academy:tasks-changed', on); }, []);
+  useEffect(() => { loadPlanData(exam, topicIds, level, allExams).then(setData).catch(() => setData(null)); }, [topicIds.join(','), exam.id, exam.date, level, simsTick]);
+  const planner = data ? examPlanner({ exam, data, topics, topicIds, perDay, daysLeft, everyDate }) : null;
+  const newLeft = planner?.newLeft ?? 0;
+  const insight = planner?.insight ?? null;
+  const makePlan = (normal: number | null, examB: number | null, save: boolean) => planner ? planner.makePlan(normal, examB, save) : null;
   const plan = makePlan(studyBridge.budgetMin, studyBridge.examBudgetMin, true);
   if (plan) saveDayPlan(exam, plan.days);
   // Si con tus minutos no caben las sesiones que necesitas (o las nuevas), el plan te dice cuántos subir.
@@ -234,11 +276,19 @@ function ExamCard({ exam, allExams, everyDate, topics, level, perDay, daysLeft, 
                 <span className="plan-items">
                   {d.items.map((it, k) => {
                     const clickable = it.kind !== 'examen' && it.kind !== 'descanso';
-                    const cls = `plan-item k-${it.kind}${it.kind === 'simulacro' ? ' sim' : ''}${it.done ? ' done' : ''}`;
-                    const body = <><Icon name={it.done ? 'check' : KIND_ICON[it.kind]} size={14} /> {it.text}{it.level && <span className={`plan-level lv-${it.level}`}>{LEVEL_LABEL[it.level]}</span>}</>;
-                    return clickable
-                      ? <button key={k} type="button" className={cls} title={it.why} onClick={() => go(it)}>{body}</button>
-                      : <span key={k} className={cls}>{body}</span>;
+                    // Tareas que son misión de Academy: se tachan aquí o en Misiones (Nicolas, 2026-12-11).
+                    const key = TICKABLE.has(it.kind) ? planTaskKey(exam.id, day, it.kind, it.topicId, it.text) : null;
+                    const done = !!it.done || (!!key && !!studyBridge.doneTasks?.has(key));
+                    const cls = `plan-item k-${it.kind}${it.kind === 'simulacro' ? ' sim' : ''}${done ? ' done' : ''}`;
+                    const body = <><Icon name={done ? 'check' : KIND_ICON[it.kind]} size={14} /> {it.text}{it.level && <span className={`plan-level lv-${it.level}`}>{LEVEL_LABEL[it.level]}</span>}</>;
+                    const tick = key && studyBridge.toggleTask && d.daysLeft > 0 && daysLeft - d.daysLeft < 7
+                      ? <button type="button" className={done ? 'plan-tick on' : 'plan-tick'} aria-pressed={done} aria-label={done ? `Desmarcar: ${it.text}` : `Hecho: ${it.text}`} title={done ? 'Desmarcar' : 'Marcar como hecha'}
+                          onClick={() => { studyBridge.toggleTask?.(key); sfx.tick(); }}><Icon name="check" size={12} /></button>
+                      : null;
+                    const item = clickable
+                      ? <button type="button" className={cls} title={it.why} onClick={() => go(it)}>{body}</button>
+                      : <span className={cls}>{body}</span>;
+                    return tick ? <span key={k} className="plan-task">{tick}{item}</span> : <span key={k} className="plan-task-solo">{item}</span>;
                   })}
                   {d.daysLeft > 0 && studyBridge.addBlock && (
                     <button type="button" className="plan-block" onClick={() => setBlockFor(blockFor === day ? null : day)} aria-expanded={blockFor === day} title="Reservar un hueco en el calendario">
