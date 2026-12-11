@@ -149,15 +149,20 @@ export const BATCH = 8;
 const SOUND: Record<number, () => void> = { 1: sfx.uncheck, 2: sfx.tick, 3: sfx.check, 4: sfx.confirm };
 
 /** La sesión de repaso: anverso → «Mostrar respuesta» → 4 botones con el intervalo de cada uno. */
-/** Repaso extra: tarjetas ya empezadas, barajadas, aunque no toquen. No guarda nada ni toca FSRS. */
+/**
+ * Repaso extra («Repasar igualmente»): aunque no toque nada.
+ * - Hasta 10 nuevas que aún no has visto: estas sí se guardan (empiezan en FSRS como siempre).
+ * - Hasta 30 ya empezadas, barajadas: estas NO se guardan (no mueven fechas de FSRS).
+ */
 async function loadExtra(subjectId?: string, topicIds?: string[]) {
   const [topics, subjects] = await Promise.all([listAllTopics(), listSubjects()]);
   const subjectOf = new Map(topics.map((t) => [t.id, t.subject_id]));
   const levelOf = new Map<string, Level>(subjects.map((s) => [s.id, s.level ?? 'equilibrado']));
   const ids = topicIds?.length ? topicIds : topics.filter((t) => !subjectId || t.subject_id === subjectId).map((t) => t.id);
-  const cards = (await loadStarted(ids)).filter((c) => !c.suspended);
+  const [fresh, started] = await Promise.all([loadNew(ids, 10), loadStarted(ids)]);
+  const cards = started.filter((c) => !c.suspended);
   for (let i = cards.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [cards[i], cards[j]] = [cards[j], cards[i]]; }
-  return { queue: cards.slice(0, 30), topics, levelOfTopic: (tid: string): Level => levelOf.get(subjectOf.get(tid) ?? '') ?? 'equilibrado' };
+  return { queue: [...fresh, ...cards.slice(0, 30)], topics, levelOfTopic: (tid: string): Level => levelOf.get(subjectOf.get(tid) ?? '') ?? 'equilibrado' };
 }
 
 export function Review({ subjectId, topicIds, extra }: { subjectId?: string; topicIds?: string[]; extra?: boolean }) {
@@ -196,6 +201,10 @@ export function Review({ subjectId, topicIds, extra }: { subjectId?: string; top
   }, [subjectId, topicIds?.join(','), extra]);
 
   const card = queue?.[0];
+  // En el repaso extra solo cuentan de verdad las nuevas (las que llegaron con state 0).
+  const realIds = useRef<Set<string>>(new Set());
+  useEffect(() => { if (extra && queue && realIds.current.size === 0) realIds.current = new Set(queue.filter((c) => c.state === 0).map((c) => c.id)); }, [extra, queue]);
+  const isReal = (c: CardRow) => !extra || realIds.current.has(c.id);
 
   const reveal = useCallback(() => { if (card && !revealed) { setRevealed(true); sfx.page(); } }, [card, revealed]);
 
@@ -204,15 +213,15 @@ export function Review({ subjectId, topicIds, extra }: { subjectId?: string; top
     const now = new Date();
     const next: Partial<CardRow> & ReturnType<typeof answer> = answer(card, grade, now, levelOf.current(card.topic_id));
     // Sanguijuela: al fallarla por 8.ª vez se aparta de los repasos (si ya existe la columna).
-    const becameLeech = !extra && leechNow(grade, card.lapses ?? 0, next.lapses ?? 0, becomesLeech) && hasCardExtras();
+    const becameLeech = isReal(card) && leechNow(grade, card.lapses ?? 0, next.lapses ?? 0, becomesLeech) && hasCardExtras();
     if (becameLeech) next.suspended = true;
     const rest = queue.slice(1);
     // Si vuelve en pocos minutos (pasos de aprendizaje), se queda en esta sesión.
     const at = becameLeech ? -1 : requeueIndex(new Date(next.due), now, rest.length);
-    if (at >= 0 && !extra) rest.splice(at, 0, { ...card, ...next });
+    if (at >= 0 && isReal(card)) rest.splice(at, 0, { ...card, ...next });
     const ms = Math.min(Date.now() - shownAt.current, 600_000);
     durations.current.push(ms);
-    const reviewId = extra ? Promise.resolve<string | null>(null) : saveReview(card.id, next, {
+    const reviewId = !isReal(card) ? Promise.resolve<string | null>(null) : saveReview(card.id, next, {
       rating: grade, state: card.state, scheduled_days: next.scheduled_days, duration_ms: ms,
     }).catch((e) => { if (!adminReadOnly()) setError(`No se ha podido guardar una respuesta: ${friendly(e.message)}`); return null; }); // en modo admin no se guarda a propósito
     history.current.push({ queue, card, reviewId });
@@ -248,7 +257,7 @@ export function Review({ subjectId, topicIds, extra }: { subjectId?: string; top
     const { id: _id, topic_id: _t, front: _f, back: _b, created_at: _c, ...before } = last.card;
     const realDue = earlyDue.current.get(last.card.id);
     before.due = dueToRestore(before.due, realDue, new Date()); // no guardar el «ahora» falso del repaso final
-    if (!extra) undoReview(last.card.id, { ...before, suspended: last.card.suspended ?? false }, last.reviewId).catch((e) => setError(`No se ha podido deshacer: ${friendly(e.message)}`));
+    if (isReal(last.card)) undoReview(last.card.id, { ...before, suspended: last.card.suspended ?? false }, last.reviewId).catch((e) => setError(`No se ha podido deshacer: ${friendly(e.message)}`));
   }, []);
 
   /** Borrar la tarjeta que está en pantalla (con «¿Seguro?»): sale de la cola y de la base de datos. */
@@ -324,7 +333,7 @@ export function Review({ subjectId, topicIds, extra }: { subjectId?: string; top
         {s.total === 0 ? (
           <>
             <h1 className="section-title">{extra ? 'Sin tarjetas para repasar' : 'Nada pendiente'}</h1>
-            <p className="muted">{extra ? 'Aún no has empezado ninguna tarjeta aquí.' : 'No hay tarjetas que toquen ahora aquí. Vuelve más tarde o añade tarjetas nuevas.'}</p>
+            <p className="muted">{extra ? 'No hay tarjetas aquí todavía.' : 'No hay tarjetas que toquen ahora aquí. Vuelve más tarde o añade tarjetas nuevas.'}</p>
             {!extra && <p><a className="secondary" href={routeToHash({ view: 'repasar', subjectId, topicIds, extra: true })} onClick={() => sfx.open()}><Icon name="play" /> Repasar igualmente</a></p>}
           </>
         ) : (
