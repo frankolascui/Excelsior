@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { countNew, newTopicsToday, createExamDate, deleteExamDate, listExamDates, listExams, listExercises, listReviewsSince, loadStarted, updateExamDate, type ExamSummary } from '../study/api';
+import { countNew, newTopicsToday, createExamDate, deleteExamDate, listExamDates, listExams, listExercises, listReviewsSince, loadStarted, updateExamDate, SIMS_CHANGED, type ExamSummary } from '../study/api';
 import { adapt, topicProgress, trend, verdict, type Adaptation, type Trend, type TopicProgress, type Verdict } from '../study/progress';
 import { buildPlan, examZone, forgetDayPlan, forgetHold, saveDayPlan, heldBucket, reviewDaysOf, saveHold, LEVEL_LABEL, levelOfScore, savePlanState, targetOf, simsForExam, examTopics, FINAL_DAYS, finalReview, upcoming, type PlanDay, type PlanItem, type PlanItemKind } from '../study/plan';
 import { forecast, secondsPerCard } from '../study/stats';
@@ -94,7 +94,7 @@ async function loadPlanData(exam: ExamDate, topicIds: string[], level: Level, al
   const newDoneToday = startedToday.filter((t) => set.has(t)).length;
   return { newByTopic, started, reviews, exercises, newDoneToday, secPerCard: secondsPerCard(reviews), level,
     simTopics: new Map(mine.map((x) => [x.id, x.topic_ids] as const)),
-    sims: mine.map((x) => ({ id: x.id, title: x.title, grade: x.grade, finishedAt: x.finished_at })) };
+    sims: mine.map((x) => ({ id: x.id, title: x.title, grade: x.grade, finishedAt: x.finished_at, createdAt: x.created_at })) };
 }
 
 function ExamCard({ exam, allExams, everyDate, topics, level, perDay, daysLeft, open, topicIds, topicLabel, onEdit, onDelete }: {
@@ -103,19 +103,23 @@ function ExamCard({ exam, allExams, everyDate, topics, level, perDay, daysLeft, 
   const [data, setData] = useState<Awaited<ReturnType<typeof loadPlanData>> | null>(null);
   const [blockFor, setBlockFor] = useState<string | null>(null);
   const [allDays, setAllDays] = useState(false);
-  useEffect(() => { loadPlanData(exam, topicIds, level, allExams).then(setData).catch(() => setData(null)); }, [topicIds.join(','), exam.id, exam.date, level]);
+  const [simsTick, setSimsTick] = useState(0);
+  useEffect(() => { const on = () => setSimsTick((n) => n + 1); addEventListener(SIMS_CHANGED, on); return () => removeEventListener(SIMS_CHANGED, on); }, []);
+  useEffect(() => { loadPlanData(exam, topicIds, level, allExams).then(setData).catch(() => setData(null)); }, [topicIds.join(','), exam.id, exam.date, level, simsTick]);
   const newLeft = data ? [...data.newByTopic.values()].reduce((a, b) => a + b, 0) : 0;
   const insight = data ? (() => {
     const now = new Date();
     const num = new Map(topics.map((t, i) => [t.id, i + 1]));
+    // «Última nota» = la del simulacro que hiciste más tarde, no la del que creaste más tarde (Nicolas, 2026-12-11).
+    const byDone = [...data.sims].sort((a, b) => (a.finishedAt ?? a.createdAt).localeCompare(b.finishedAt ?? b.createdAt));
     const prog = topicIds.map((id) => topicProgress({
       id, title: topicName(topics.find((t) => t.id === id)?.title, num.get(id)),
       started: data.started.filter((c) => c.topic_id === id), newCount: data.newByTopic.get(id) ?? 0,
       exercises: data.exercises.get(id) ?? { ok: 0, fail: 0 },
-      grades: data.sims.filter((x) => x.grade !== null && (data.simTopics.get(x.id)?.length ? data.simTopics.get(x.id)!.includes(id) : true)).map((x) => x.grade as number),
+      grades: byDone.filter((x) => x.grade !== null && (data.simTopics.get(x.id)?.length ? data.simTopics.get(x.id)!.includes(id) : true)).map((x) => x.grade as number),
     }, now));
     const tr = trend(data.reviews, now);
-    const graded = data.sims.filter((x) => x.grade !== null);
+    const graded = byDone.filter((x) => x.grade !== null);
     const ad = adapt(prog, tr, { target: LEVELS[data.level]?.retention ?? 0.85, newLeft, daysLeft, lastGrade: graded.length ? graded[graded.length - 1].grade : null });
     const target = targetOf(data.level);
     savePlanState(exam.id, { dominated: prog.filter((t) => levelOfScore(t.score, target) === 'dominado').map((t) => t.id), zone: examZone(prog.map((t) => t.score), target) }, now);
