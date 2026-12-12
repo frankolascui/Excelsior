@@ -217,9 +217,9 @@ export function QuestItem({
         {adding && canSplit && !container && <SubAdd quest={quest} inherited={quest.deadline ?? inherited} onAdd={onAddChild} onSplit={onSplit} onClose={() => setAdding(false)} />}
       </div>
       <div className="item-actions">
-        {onStart && !done && !container && (
-          <button className="ghost small" onClick={onStart} title="Hacer Deep Work en esta misión"><Icon name="play" /> Foco</button>
-        )}
+        {onStart && !done && !container && (quest.academy
+          ? <button className="ghost small" onClick={onStart} title="Abrir en Academy"><Icon name="arrow-right" /> Ir</button>
+          : <button className="ghost small" onClick={onStart} title="Hacer Deep Work en esta misión"><Icon name="play" /> Foco</button>)}
         {onUndo && done && <button className="ghost small" onClick={onUndo}><Icon name="rotate-ccw" /> Deshacer</button>}
         {hasTools && (
           <span className="item-quick" role="group" aria-label={`Acciones de ${quest.title}`}>

@@ -421,7 +421,7 @@ export function buildPlan(p: PlanInput): Plan {
         if (n <= 0) continue;
         left.set(t.id, (left.get(t.id) ?? 0) - n);
         room -= n;
-        items.push({ kind: 'nuevas', text: `${n} ${n === 1 ? 'nueva' : 'nuevas'} del ${name.get(t.id)}`, topicId: t.id, minutes: Math.ceil((n * secPerCard * 3) / 60) });
+        items.push({ kind: 'nuevas', text: `${name.get(t.id)}: ${n} ${n === 1 ? 'nueva' : 'nuevas'}`, topicId: t.id, minutes: Math.ceil((n * secPerCard * 3) / 60) });
         if (room <= 0) break;
       }
     }
@@ -545,11 +545,19 @@ export function holdFor(topicId: string, now = new Date(), store: HoldStore = re
  * minutos aunque hoy no hayas abierto ese plan (vale lo último calculado, hasta el examen).
  */
 const DAYPLAN_KEY = 'excelsior:acad-dayplan';
-export type DayTask = { subjectName?: string; color?: string; subjectId: string; examTitle: string; kind: PlanItemKind; text: string; minutes: number; topicId?: string; examId?: string };
-type DayPlanStore = Record<string, { until: string; days: Record<string, DayTask[]> }>;
+export type DayTask = { subjectName?: string; color?: string; subjectId: string; examTitle: string; kind: PlanItemKind; text: string; minutes: number; topicId?: string; examId?: string; key?: string; planExamId?: string };
+/** Aviso de «el plan guardado ha cambiado»: las misiones de Academy se rehacen (Nicolas, 2026-12-11). */
+export const DAYPLAN_CHANGED = 'academy:dayplan-changed';
+/** Clave estable de una tarea del plan: examen + día + tipo + tema (+ texto corto). Sirve de id de su misión. */
+export function planTaskKey(examId: string, day: string, kind: string, topicId: string | undefined, text: string): string {
+  let h = 0;
+  for (const ch of text) h = (h * 31 + ch.charCodeAt(0)) | 0;
+  return `${examId}-${day}-${kind}-${topicId ?? 'x'}-${(h >>> 0).toString(36)}`;
+}
+export type DayPlanStore = Record<string, { until: string; days: Record<string, DayTask[]> }>;
 const TASK_KINDS: ReadonlySet<PlanItemKind> = new Set(['tema', 'ejercicios', 'ultimo', 'simulacro', 'fallos']);
 const ymdDay = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-function readDayPlan(): DayPlanStore {
+export function readDayPlan(): DayPlanStore {
   try { return (JSON.parse(localStorage.getItem(DAYPLAN_KEY) ?? 'null') as DayPlanStore | null) ?? {}; } catch { return {}; }
 }
 export function saveDayPlan(exam: Pick<ExamDate, 'id' | 'date' | 'subject_id' | 'title'>, days: readonly PlanDay[]) {
@@ -558,15 +566,18 @@ export function saveDayPlan(exam: Pick<ExamDate, 'id' | 'date' | 'subject_id' | 
     const out: Record<string, DayTask[]> = {};
     for (const d of days) {
       const tasks = d.items.filter((x) => TASK_KINDS.has(x.kind) && !x.done)
-        .map((x) => ({ subjectId: exam.subject_id, examTitle: exam.title, kind: x.kind, text: x.text, minutes: x.minutes ?? 0, topicId: x.topicId, examId: x.examId }));
+        .map((x) => ({ subjectId: exam.subject_id, examTitle: exam.title, kind: x.kind, text: x.text, minutes: x.minutes ?? 0, topicId: x.topicId, examId: x.examId, planExamId: exam.id, key: planTaskKey(exam.id, ymdDay(d.date), x.kind, x.topicId, x.text) }));
       if (tasks.length) out[ymdDay(d.date)] = tasks;
     }
+    const before = JSON.stringify(all[exam.id] ?? null);
     all[exam.id] = { until: exam.date, days: out };
+    if (JSON.stringify(all[exam.id]) === before) return;
     localStorage.setItem(DAYPLAN_KEY, JSON.stringify(all));
+    try { window.dispatchEvent(new Event(DAYPLAN_CHANGED)); } catch { /* sin ventana */ }
   } catch { /* sin almacenamiento */ }
 }
 export function forgetDayPlan(examId: string) {
-  try { const all = readDayPlan(); delete all[examId]; localStorage.setItem(DAYPLAN_KEY, JSON.stringify(all)); } catch { /* nada */ }
+  try { const all = readDayPlan(); delete all[examId]; localStorage.setItem(DAYPLAN_KEY, JSON.stringify(all)); window.dispatchEvent(new Event(DAYPLAN_CHANGED)); } catch { /* nada */ }
 }
 /** Tareas del plan para hoy, de todos los exámenes que aún no han pasado. */
 export function tasksToday(now = new Date(), store: DayPlanStore = readDayPlan(), live?: ReadonlySet<string>): DayTask[] {

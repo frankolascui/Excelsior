@@ -2,6 +2,7 @@
 // el calendario tiene una copia como evento «examen» con id `acad-<id>`, para que salga en el mes, en Hoy y en los avisos.
 // Nombre y día mandan en Academy: si cambian en el calendario, se suben; hora y color son solo del calendario.
 import type { AcademyLink, CalendarEvent, GameState, Quest } from './types';
+import type { DayPlanStore } from './academy/study/plan';
 import type { Exam, ExamDate, Subject } from './academy/study/types';
 import { HORIZON_DAYS, loadExamZone, simDay, simDays, simsForExam, upcoming } from './academy/study/plan';
 
@@ -83,7 +84,7 @@ export function syncSimulacros(
   let changed = false;
   const quests: Quest[] = [];
   for (const q of s.quests) {
-    if (!q.academy || q.completedAt || q.academy.plan) { quests.push(q); continue; }
+    if (!q.academy || q.completedAt || q.academy.plan || q.academy.task) { quests.push(q); continue; }
     const sim = open.get(q.academy.simId);
     if (!sim) { changed = true; continue; } // entregado o borrado en Academy
     const next = simQuest(sim, names.get(sim.subject_id) ?? 'Academy', deadlineFor(sim), q);
@@ -170,3 +171,58 @@ export function simDeadline(sim: SimSummary, allSims: SimSummary[], exams: ExamD
   const n = mine.findIndex((x) => x.id === sim.id) + 1;
   return (n >= 1 ? simDay(exam.date, n, today, loadExamZone(exam.id, today)) : undefined) ?? exam.date;
 }
+
+export const TASK_QUEST_PREFIX = 'acad-task-';
+/** Días de plan que se convierten en misiones: hoy y los 6 siguientes (lo de más allá cambia al recalcular). */
+export const TASK_DAYS = 7;
+const ymd = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+
+/** A dónde lleva una tarea del plan: su tema, o la lista de simulacros (fallos). */
+export function taskHref(t: { kind: string; subjectId: string; topicId?: string }): string {
+  if (t.kind === 'fallos' || t.kind === 'simulacro') return `#academy/a/${t.subjectId}/simulacros`;
+  return t.topicId ? `#academy/a/${t.subjectId}/t/${t.topicId}` : `#academy/a/${t.subjectId}`;
+}
+
+/**
+ * Cada tarea del plan (sin tarjetas ni simulacros, que ya tienen lo suyo) de hoy a 6 días es una misión de Academy,
+ * con su día como fecha. Si el plan cambia, las pendientes que ya no están se quitan; las completadas se quedan
+ * (así el plan las ve tachadas). Las pendientes de días pasados se quitan: el plan las vuelve a repartir.
+ */
+export function syncPlanTasks(s: GameState, store: DayPlanStore, exams: ExamDate[], subjects: Pick<Subject, 'id' | 'name'>[], now: number, today = new Date(now)): GameState {
+  const names = new Map(subjects.map((x) => [x.id, x.name]));
+  const live = new Set(exams.map((e) => e.id));
+  const ignored = new Set(s.academyIgnored ?? []);
+  const days = Array.from({ length: TASK_DAYS }, (_, i) => ymd(new Date(today.getFullYear(), today.getMonth(), today.getDate() + i, 12)));
+  const wanted = new Map<string, Quest>();
+  for (const [examId, x] of Object.entries(store)) {
+    if (!live.has(examId)) continue;
+    for (const day of days) {
+      for (const t of x.days[day] ?? []) {
+        if (t.kind === 'simulacro' || !t.key) continue;
+        const subject = names.get(t.subjectId) ?? 'Academy';
+        wanted.set(t.key, {
+          id: `${TASK_QUEST_PREFIX}${t.key}`, title: `${subject}: ${t.text}`, type: 'side', impact: 'bajo', focus: 'sabiduria',
+          createdAt: now, completedAt: null, deadline: day,
+          academy: { simId: t.key, subjectId: t.subjectId, task: { examId, day, kind: t.kind, topicId: t.topicId, href: taskHref(t) } },
+        });
+      }
+    }
+  }
+  let changed = false;
+  const quests: Quest[] = [];
+  for (const q of s.quests) {
+    if (!q.academy?.task || q.completedAt) { quests.push(q); continue; }
+    const w = wanted.get(q.academy.simId);
+    if (!w) { changed = true; continue; }
+    if (w.title !== q.title || w.deadline !== q.deadline) { changed = true; quests.push({ ...q, title: w.title, deadline: w.deadline }); } else quests.push(q);
+  }
+  for (const [key, w] of wanted) {
+    if (ignored.has(key) || s.quests.some((q) => q.academy?.simId === key)) continue;
+    quests.push(w);
+    changed = true;
+  }
+  return changed ? { ...s, quests } : s;
+}
+
+/** Claves de las tareas del plan ya hechas (su misión está completada). */
+export const doneTaskKeys = (s: GameState) => new Set(s.quests.filter((q) => q.academy?.task && q.completedAt).map((q) => q.academy!.simId));

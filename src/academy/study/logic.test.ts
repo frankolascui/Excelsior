@@ -95,3 +95,11 @@ describe('hojas sin título', () => {
     expect(defaultSheetTitle('Derivadas', 2, ['derivadas ii'])).toBe('Derivadas III');
   });
 });
+
+describe('ruta de repaso extra', () => {
+  it('ida y vuelta', () => {
+    for (const r of [{ view: 'repasar', extra: true }, { view: 'repasar', subjectId: 's1', topicIds: ['t1'], extra: true }] as const) {
+      expect(parseRoute(routeToHash(r as never))).toEqual(r);
+    }
+  });
+});

@@ -996,7 +996,8 @@ export function pendingQuests(s: GameState, now = Date.now()): Quest[] {
     return hit ? prio.indexOf(hit.id) : -1;
   };
   return s.quests
-    .filter((q) => isLeaf(s, q) && !(q.startsOn && q.startsOn > today))
+    // Las tareas del plan de Academy de otros días no salen aún (solo las de hoy o atrasadas).
+    .filter((q) => isLeaf(s, q) && !(q.startsOn && q.startsOn > today) && !(q.academy?.task && q.academy.task.day > today))
     .sort((a, b) => {
       // una submisión de una misión grande elegida en Las 3 cuenta como de Las 3
       const ia = prioIndex(a), ib = prioIndex(b);

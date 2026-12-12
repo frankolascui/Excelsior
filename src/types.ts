@@ -51,8 +51,14 @@ export interface Quest {
    * Misión de un simulacro de Academy: se completa sola al entregarlo y «Empezar» lo abre.
    * Con `plan`, es un simulacro que el plan del examen pide y que aún no has creado en Academy.
    */
-  academy?: { simId: string; subjectId: string; plan?: { examId: string; n: number } };
+  academy?: { simId: string; subjectId: string; plan?: { examId: string; n: number }; task?: AcademyTaskLink };
 }
+
+/**
+ * Misión de una tarea del plan de un examen de Academy (esquema, Compruébalo, ejercicios, fallos, último repaso).
+ * `simId` es la clave de la tarea; `href` lleva a donde se hace (Nicolas, 2026-12-11).
+ */
+export interface AcademyTaskLink { examId: string; day: string; kind: string; topicId?: string; href: string }
 
 export type Impact = 'alto' | 'medio' | 'bajo';
 

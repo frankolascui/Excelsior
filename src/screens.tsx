@@ -336,11 +336,17 @@ const VIEW_KEY = 'excelsior:quests-view';
 export function Quests({ game, focusQuest, startFocus }: { game: Game; focusQuest: (q: Quest) => void; startFocus?: (label: string) => void }) {
   const { state, act } = game;
   const now = useNow(60_000);
-  const pending = pendingQuests(state, now);
-  const roots = rootsInOrder(state, now);
+  // Las misiones de Academy (simulacros y tareas del plan) van en su propio apartado (Nicolas, 2026-12-11).
+  const pending = pendingQuests(state, now).filter((q) => !q.academy);
+  const roots = rootsInOrder(state, now).filter((q) => !q.academy);
+  const today0 = new Date(now); today0.setHours(0, 0, 0, 0);
+  const academy = state.quests
+    .filter((q) => q.academy && (!q.completedAt || q.completedAt >= today0.getTime()))
+    .sort((a, b) => Number(!!a.completedAt) - Number(!!b.completedAt) || (a.deadline ?? '9999').localeCompare(b.deadline ?? '9999'));
   const scheduled = scheduledQuests(state, now);
   const prio = priorityIds(state, dayKey(now));
   const [showScheduled, setShowScheduled] = useState(false);
+  const [showAcadAll, setShowAcadAll] = useState(false);
   const [view, setView] = useState<'list' | 'calendar'>(() => {
     try {
       return localStorage.getItem(VIEW_KEY) === 'calendar' ? 'calendar' : 'list';
@@ -419,6 +425,29 @@ export function Quests({ game, focusQuest, startFocus }: { game: Game; focusQues
           </ul>
         )}
       </section>
+      {academy.length > 0 && (
+        <section className="panel academy-quests" data-testid="academy-quests">
+          <header className="panel-head"><h3><Icon name="books" /> Academy</h3><span className="count mono">{academy.filter((q) => !q.completedAt).length}</span></header>
+          <p className="hint">Tareas del plan de tus exámenes y simulacros. «Ir» te lleva a donde se hacen.</p>
+          <ul className="list">
+            {academy.filter((q) => showAcadAll || !q.academy?.task || q.academy.task.day <= dayKey(now)).map((q) => (
+              <QuestItem
+                key={q.id}
+                quest={q}
+                onComplete={() => act((st) => completeQuest(st, q.id, Date.now()), CAP_QUEST, questOpts(q))}
+                onUndo={() => act((st) => undoQuest(st, q.id))}
+                onStart={() => focusQuest(q)}
+                onDelete={() => act((st) => deleteQuest(st, q.id))}
+              />
+            ))}
+          </ul>
+          {academy.some((q) => q.academy?.task && q.academy.task.day > dayKey(now)) && (
+            <button type="button" className="link" onClick={() => setShowAcadAll(!showAcadAll)} aria-expanded={showAcadAll}>
+              {showAcadAll ? 'Ver solo las de hoy' : `Ver las de los próximos días (${academy.filter((q) => q.academy?.task && q.academy.task.day > dayKey(now)).length})`}
+            </button>
+          )}
+        </section>
+      )}
       {scheduled.length > 0 && (
         <section className="panel">
           <header className="panel-head">

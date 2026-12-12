@@ -1226,3 +1226,29 @@ html.wb-open .acad .reader { max-width: 860px; }
 .acad .plan-level.lv-reforzar { color: #d97706; border-color: #d97706; }
 .acad .plan-level.lv-a-fondo { color: #dc2626; border-color: #dc2626; }
 .acad .plan-why { display: block; flex-basis: 100%; grid-column: 1 / -1; margin-top: 2px; }
+.acad .extra-note { margin: 0 0 8px; text-align: center; }
+.acad .plan-rest { list-style: none; padding: 6px 14px; }
+.acad .plan-level { white-space: nowrap; flex-shrink: 0; }
+.acad .today-week { margin-top: 8px; border-top: 1px solid var(--line); padding-top: 8px; }
+.acad .today-week summary { cursor: pointer; font-size: 13px; color: var(--muted); }
+.acad .today-week ul { list-style: none; margin: 6px 0 0; padding: 0; display: grid; gap: 6px; }
+.acad .today-week li { display: grid; grid-template-columns: 64px 1fr; gap: 8px; font-size: 13px; }
+.acad .today-week-day { color: var(--muted); text-transform: capitalize; }
+.acad .today-week-tasks { display: grid; gap: 2px; }
+.acad .today-week-tasks a { color: inherit; text-decoration: none; }
+.acad .today-week-tasks a:hover { text-decoration: underline; }
+.acad .today-week-tasks .dot { display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: var(--spine); margin-right: 4px; vertical-align: middle; }
+.acad .today-tune { margin: 8px 0 0; color: var(--muted); }
+.acad .fail-cards .stack { padding: 10px 14px; gap: 10px; }
+.acad .fail-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.acad .fail-list label { display: grid; grid-template-columns: auto 1fr; gap: 10px; align-items: start; cursor: pointer; text-align: left; }
+.acad .fail-list input[type=checkbox] { width: auto; margin: 4px 0 0; }
+.acad .fail-card { display: grid; gap: 2px; }
+.acad .fail-card p { margin: 0; }
+.acad .fail-list li { border-bottom: 1px solid var(--line); padding-bottom: 6px; }
+.acad .fail-cards .row { flex-wrap: wrap; align-items: center; }
+.acad .plan-task, .acad .plan-task-solo { display: inline-flex; align-items: center; gap: 4px; }
+.acad .plan-tick { width: 20px; height: 20px; min-height: 0; padding: 0; border-radius: 50%; border: 1.5px solid var(--line); background: transparent; color: transparent; display: inline-grid; place-items: center; flex-shrink: 0; cursor: pointer; }
+.acad .plan-tick:hover { border-color: var(--c2); color: var(--muted); }
+.acad .plan-tick.on { background: var(--success, #16a34a); border-color: var(--success, #16a34a); color: #fff; }
+.acad .plan-item.done { text-decoration: line-through; opacity: .6; }

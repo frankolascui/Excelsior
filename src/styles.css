@@ -2064,3 +2064,20 @@ svg .node-icon { color: var(--fg); }
 .theme-swatch.on { border-color: var(--c1); background: color-mix(in srgb, var(--c1) 12%, var(--surface-2)); }
 .segmented .seg[aria-checked='true'] { color: var(--fg); }
 @media (max-width: 600px) { .set-line { align-items: flex-start; } }
+
+/* ---------- Menú inferior del móvil: siempre pegado abajo ----------
+   Antes la barra se movía o desaparecía al hacer scroll (barra de direcciones del navegador que se esconde,
+   blur sobre un elemento fijo y fondo fijo del body). Ahora: capa propia, sin blur, fondo sólido,
+   anclada con left/right/bottom y sin depender de la altura de la ventana. */
+@media (max-width: 760px) {
+  body { background-attachment: scroll; }
+  .nav {
+    position: fixed; top: auto; left: 0; right: 0; bottom: 0; height: auto; width: auto;
+    transform: translate3d(0, 0, 0); -webkit-transform: translate3d(0, 0, 0); will-change: transform;
+    backface-visibility: hidden; -webkit-backface-visibility: hidden;
+    backdrop-filter: none; -webkit-backdrop-filter: none;
+    background: var(--surface); box-shadow: 0 -6px 18px rgba(0, 0, 0, 0.25);
+    z-index: 40; touch-action: manipulation;
+  }
+  html, body { overscroll-behavior-y: none; }
+}
