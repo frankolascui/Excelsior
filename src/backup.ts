@@ -31,7 +31,12 @@ export function parseBackup(text: string): ImportResult {
   if (data.state.version < 1 || data.state.version > emptyState().version) {
     return { ok: false, error: 'La copia es de una versión más nueva de Excelsior.' };
   }
-  const state = migrate(data.state as { version: number } & Record<string, unknown>);
+  let state: ReturnType<typeof migrate>;
+  try {
+    state = migrate(data.state as { version: number } & Record<string, unknown>);
+  } catch {
+    return { ok: false, error: 'La copia está dañada.' };
+  }
   if (!state.profile) return { ok: false, error: 'La copia no tiene personaje.' };
   const prefs = Object.fromEntries(Object.entries(data.prefs ?? {}).filter(([k, v]) => PREF_KEYS.includes(k) && typeof v === 'string'));
   return { ok: true, state, prefs };

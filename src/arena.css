@@ -50,7 +50,6 @@
 .arena .boss-tags { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
 .arena .boss-name { font-size: 25px; line-height: 1.1; text-wrap: balance; }
 .arena .boss-lore { font-style: italic; color: color-mix(in srgb, var(--fg) 72%, var(--muted)); font-size: 15px; }
-.arena .boss-hp-row { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; flex-wrap: wrap; }
 .arena .boss-hp { font-size: 17px; font-weight: 700; }
 .arena .boss-meta { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 13.5px; color: var(--muted); }
 .arena .boss-meta .urgent { color: #fda4af; font-weight: 600; }
