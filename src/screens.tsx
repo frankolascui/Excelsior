@@ -38,6 +38,7 @@ import { AchievementsPanel } from './achievements-ui';
 import { Inventory } from './inventory';
 import { Icon } from './icons';
 import { AcademyPanel, TodayStrip } from './today';
+import { SssPanel } from './sss-today-ui';
 import { QuestNode } from './tree-ui';
 import { effectiveDeadline, hasOpenChildren, pathLabel, treeProgress } from './tree';
 import { addSubQuest, rootsInOrder, splitIntoSessions } from './tree-actions';
@@ -261,6 +262,7 @@ export function Dashboard({
 
       <div className={state.habits.length > 0 ? 'columns' : 'columns one'}>
         <div className="col-stack">
+        <SssPanel game={game} />
         <AcademyPanel state={state} now={now} />
         {(pending.length > 0 || !fresh) && <TomorrowPanel game={game} now={now} />}
         <RemindersPanel game={game} now={now} />
