@@ -1264,3 +1264,6 @@ html.wb-open .acad .reader { max-width: 860px; }
 .acad .plan-tick:hover { border-color: var(--c2); color: var(--muted); }
 .acad .plan-tick.on { background: var(--success, #16a34a); border-color: var(--success, #16a34a); color: #fff; }
 .acad .plan-item.done { text-decoration: line-through; opacity: .6; }
+
+.acad .ai-pick { max-width: 220px; min-height: 34px; }
+.acad .ai-msg { flex-basis: 100%; margin: 0; }
