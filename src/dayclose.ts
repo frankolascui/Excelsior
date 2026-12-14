@@ -101,3 +101,14 @@ export function plusHour(time: string): string {
   const [h, m] = time.split(':').map(Number);
   return h >= 23 ? '23:59' : `${String(h + 1).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
 }
+
+const UNLOCK_KEY = 'excelsior:close-unlocked';
+/** Botón temporal de prueba: deja salir de la pantalla del reloj durante esta sesión. */
+export const loadUnlocked = (): string | null => { try { return sessionStorage.getItem(UNLOCK_KEY); } catch { return null; } };
+export function markUnlocked(day: string) { try { sessionStorage.setItem(UNLOCK_KEY, day); } catch { /* sin almacenamiento */ } }
+
+/** Día cerrado y aún dentro de la franja: la app se queda en el reloj hasta que acabe. */
+export function isLocked(s: GameState, now: number, w: CloseWindow, unlocked: string | null, hs?: Pick<HealthSettings, 'levantar' | 'horas'>): boolean {
+  const day = dayKey(closingRef(now, w, hs));
+  return w.auto && inWindow(now, w, hs) && dayClosed(s, day) && unlocked !== day;
+}

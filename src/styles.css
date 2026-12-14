@@ -2056,3 +2056,24 @@ svg .node-icon { color: var(--fg); }
   }
   html, body { overscroll-behavior-y: none; }
 }
+
+/* Cierre del día: diseño por pasos, calendario de mañana y pantalla del reloj */
+.dc-card { gap: 14px; padding: 26px; transition: width 0.2s; }
+.dc-card.wide { width: min(940px, 100%); }
+.dc-bars span { height: 4px; }
+.dc-bars span.done { opacity: 0.55; }
+.dc-card h2 { font-size: 26px; }
+.dc-card .eyebrow { margin: 4px 0 0; }
+.dc-list li { padding: 10px 12px; background: var(--surface-2); border-color: transparent; }
+.dc-actions { padding-top: 10px; border-top: 1px solid var(--line); }
+.dc-cols { display: grid; grid-template-columns: minmax(240px, 300px) 1fr; gap: 20px; align-items: start; }
+.dc-side { display: flex; flex-direction: column; gap: 10px; }
+.dc-prio { flex-wrap: wrap; }
+.dc-hint { margin: 0; }
+.dc-grid { min-width: 0; }
+.dc-grid .tg-scroll { max-height: 400px; }
+@media (max-width: 760px) { .dc-cols { grid-template-columns: 1fr; } .dc-grid .tg-scroll { max-height: 300px; } }
+.dc-lock { position: fixed; inset: 0; z-index: 300; background: #000; color: #fff; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; }
+.dc-lock-time { font-size: min(26vw, 260px); line-height: 1; letter-spacing: -0.02em; margin: 0; }
+.dc-lock-sub { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 20px; color: rgba(255, 255, 255, 0.6); }
+.dc-lock-back { position: absolute; bottom: 24px; opacity: 0.6; }
