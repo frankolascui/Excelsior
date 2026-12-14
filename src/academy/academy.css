@@ -1228,19 +1228,19 @@ html.wb-open .acad .reader { max-width: 860px; }
 .acad .plan-why { display: block; flex-basis: 100%; grid-column: 1 / -1; margin-top: 2px; }
 
 /* Barra «Crear con IA» del cuaderno */
-.acad .ai-bar { display: grid; gap: 12px; padding: 14px 16px; border-radius: 16px; border: 1px solid color-mix(in srgb, var(--gold, #fbbf24) 45%, transparent);
-  background: linear-gradient(135deg, color-mix(in srgb, var(--gold, #fbbf24) 16%, transparent), color-mix(in srgb, var(--gold, #fbbf24) 4%, transparent)); }
+.acad .ai-bar { display: grid; gap: 12px; padding: 14px 16px; border-radius: 16px; border: 1px solid var(--line, rgba(255,255,255,.12));
+  background: color-mix(in srgb, currentColor 4%, transparent); }
 .acad .ai-bar-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; }
-.acad .ai-bar-label { display: inline-flex; align-items: center; gap: 8px; font-weight: 700; font-size: 16px; color: var(--gold, #fbbf24); }
+.acad .ai-bar-label { display: inline-flex; align-items: center; gap: 8px; font-weight: 700; font-size: 16px; }
 .acad .ai-bar-note { font-size: 13px; opacity: .8; }
 .acad .ai-pick { margin-left: auto; max-width: 240px; min-height: 34px; }
 .acad .ai-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
 .acad .ai-btn { display: flex; align-items: center; gap: 12px; min-height: 56px; padding: 10px 14px; border-radius: 14px; text-align: left;
-  border: 1px solid color-mix(in srgb, var(--gold, #fbbf24) 55%, transparent); background: color-mix(in srgb, var(--gold, #fbbf24) 10%, transparent); color: inherit; font: inherit; cursor: pointer;
+  border: 1px solid var(--line, rgba(255,255,255,.14)); background: color-mix(in srgb, currentColor 5%, transparent); color: inherit; font: inherit; cursor: pointer;
   transition: background .15s, transform .12s, box-shadow .15s; }
-.acad .ai-btn:hover:not(:disabled) { background: color-mix(in srgb, var(--gold, #fbbf24) 24%, transparent); transform: translateY(-1px); box-shadow: 0 6px 18px -8px color-mix(in srgb, var(--gold, #fbbf24) 70%, transparent); }
+.acad .ai-btn:hover:not(:disabled) { background: color-mix(in srgb, currentColor 11%, transparent); transform: translateY(-1px); }
 .acad .ai-btn:active:not(:disabled) { transform: scale(.98); }
-.acad .ai-btn:focus-visible { outline: 2px solid var(--gold, #fbbf24); outline-offset: 2px; }
+.acad .ai-btn:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
 .acad .ai-btn:disabled { opacity: .5; cursor: not-allowed; }
 .acad .ai-btn-text { display: grid; line-height: 1.25; }
 .acad .ai-btn-text strong { font-size: 15px; }
