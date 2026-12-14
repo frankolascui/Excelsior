@@ -77,7 +77,7 @@ Deno.serve(async (req) => {
 
   const key = Deno.env.get('GEMINI_API_KEY');
   if (!key) return json({ error: 'Falta el secreto GEMINI_API_KEY en Supabase.' }, 500);
-  const model = Deno.env.get('GEMINI_MODEL') ?? 'gemini-3.5-flash-lite';
+  const models = [Deno.env.get('GEMINI_MODEL') ?? 'gemini-3.5-flash-lite', Deno.env.get('GEMINI_FALLBACK_MODEL') ?? 'gemini-3.1-flash-lite'];
 
   let text = '';
   let mode: Mode = 'cards';
@@ -103,17 +103,26 @@ Deno.serve(async (req) => {
     : { type: 'OBJECT', properties: { markdown: { type: 'STRING' } }, required: ['markdown'] };
 
   try {
-    const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
-      body: JSON.stringify({
-        contents: [{ role: 'user', parts: [{ text: PROMPTS[mode](text, count) }] }],
-        generationConfig: { responseMimeType: 'application/json', responseSchema: schema, temperature: 0.3 },
-      }),
+    const body = JSON.stringify({
+      contents: [{ role: 'user', parts: [{ text: PROMPTS[mode](text, count) }] }],
+      generationConfig: { responseMimeType: 'application/json', responseSchema: schema, temperature: 0.3 },
     });
+    // Gemini a veces responde 503 (saturado): se reintenta y, si sigue, se prueba el modelo de reserva.
+    let res!: Response;
+    outer: for (const model of models) {
+      for (let attempt = 0; attempt < 2; attempt++) {
+        res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
+          method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key }, body,
+        });
+        if (res.ok || ![500, 503, 404].includes(res.status)) break outer;
+        if (res.status === 404) break; // modelo desconocido: salta al siguiente
+        await new Promise((r) => setTimeout(r, 1500 * (attempt + 1)));
+      }
+    }
     if (!res.ok) {
       await release(user, kind, day);
-      return json({ error: res.status === 429 ? 'Límite de Gemini alcanzado. Espera un minuto.' : `Gemini respondió con error ${res.status}.` }, res.status === 429 ? 429 : 502);
+      const detail = (await res.text().catch(() => '')).replace(/\s+/g, ' ').slice(0, 160);
+      return json({ error: res.status === 429 ? 'Límite de Gemini alcanzado. Espera un minuto.' : res.status === 503 ? 'Gemini está saturado ahora mismo. Prueba en unos minutos; no se gastó tu uso de hoy.' : `Gemini respondió con error ${res.status}. ${detail}` }, res.status === 429 ? 429 : 502);
     }
     const data = await res.json();
     const parsed = JSON.parse(data?.candidates?.[0]?.content?.parts?.[0]?.text ?? '{}');
