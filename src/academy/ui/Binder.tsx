@@ -14,7 +14,7 @@ import { askConfirm, askText } from './Dialog';
 import { CardsPanel } from './CardsPanel';
 import { ExamsPanel } from './Exams';
 import { ExercisesPanel } from './Exercises';
-import { MaterialPanel } from './Material';
+import { AiBar, MaterialPanel } from './Material';
 import { ExamDatesPanel } from './ExamDates';
 import { Icon } from './Icon';
 import { DropZone, Menu, Modal } from './Kit';
@@ -174,6 +174,7 @@ interface PanelProps {
 /** Las hojas de un tema, con las acciones del tema arriba. */
 function TopicPanel({ subjectId, topic, subject, access, onMove, onRename, onDelete, onTopicsChanged }: PanelProps) {
   const [pages, setPages] = useState<PageSummary[] | null>(null);
+  const [bump, setBump] = useState(0); // al crear con IA, las pestañas se recargan
   // Pestaña elegida (hojas o tarjetas); se recuerda en este navegador.
   type Mode = 'hojas' | 'tarjetas' | 'ejercicios' | 'material';
   const [saved, setMode] = useState<Mode>(() => { try { const v = sessionStorage.getItem('modo'); return v === 'tarjetas' || v === 'ejercicios' || v === 'material' ? v : 'hojas'; } catch { return 'hojas'; } });
@@ -264,6 +265,8 @@ function TopicPanel({ subjectId, topic, subject, access, onMove, onRename, onDel
         ]} />}
       </header>
 
+      {access === 'owner' && <AiBar topicId={topic.id} onCreated={(m) => { setBump((n) => n + 1); if (m === 'notes') reload(); }} />}
+
       <div className="mode-tabs" role="tablist">
         <button role="tab" aria-selected={mode === 'hojas'} onClick={() => pick('hojas')}><Icon name="page" size={16} /> Hojas{pages ? ` (${pages.length})` : ''}</button>
         <button role="tab" aria-selected={mode === 'tarjetas'} onClick={() => pick('tarjetas')}><Icon name="cards" size={16} /> Tarjetas</button>
@@ -274,9 +277,9 @@ function TopicPanel({ subjectId, topic, subject, access, onMove, onRename, onDel
       {mode === 'material' ? (
         <MaterialPanel topicId={topic.id} topicTitle={topic.title} />
       ) : mode === 'ejercicios' ? (
-        <ExercisesPanel topicId={topic.id} />
+        <ExercisesPanel key={bump} topicId={topic.id} />
       ) : mode === 'tarjetas' ? (
-        <CardsPanel subjectId={subjectId} topicId={topic.id} onTopicsChanged={onTopicsChanged} access={access} source={{ subject, topic }} />
+        <CardsPanel key={bump} subjectId={subjectId} topicId={topic.id} onTopicsChanged={onTopicsChanged} access={access} source={{ subject, topic }} />
       ) : !pages ? (
         <p className="muted">Cargando hojas…</p>
       ) : (
