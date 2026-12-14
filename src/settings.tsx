@@ -2,7 +2,6 @@
 import { CloseWindowSetting } from './dayclose-ui';
 import { NewsHistory, VersionButton } from './news-ui';
 import { useFold } from './fold';
-import { WeeklyReviewForm } from './priorities-ui';
 import { weeklyReview } from './review';
 import { CopyReportButton, XpHistory } from './history-ui';
 import { useRef, useState, type ChangeEvent, type FormEvent } from 'react';
@@ -275,7 +274,6 @@ export function WeeklyChronicle({ game, guide, now, go }: { game: Game; guide: s
   const { state, act } = game;
   const w = weekSummary(state, now);
   const [hidden, setHidden] = useState(() => seenWeek() === w.weekKey);
-  const [reviewing, setReviewing] = useState(false);
   // revisada en cualquier dispositivo = cerrada (la revisión viaja con la partida)
   if (hidden || weeklyReview(state, w.weekKey) || (w.xp === 0 && w.prevXp === 0)) return null;
   // El reto respeta la escalera: si el boss de tu punto débil aún está bloqueado, se propone otro disponible.
@@ -310,15 +308,14 @@ export function WeeklyChronicle({ game, guide, now, go }: { game: Game; guide: s
       </div>
       {challenge && <p>Reto: derrota a <strong><Icon name={challenge.icon} /> {challenge.name}</strong> esta semana.</p>}
       <ChronicleOath state={state} />
-      {reviewing && <WeeklyReviewForm game={game} week={w.weekKey} onSaved={close} />}
+      <p className="muted small-text">La revisión de la semana (qué funcionó, qué cambias) se hace en SSS.</p>
       <div className="settings-row">
-        {!reviewing && <button className="primary" onClick={() => setReviewing(true)}><Icon name="scroll" /> Revisar la semana</button>}
         {canSummon && (
           <button className="secondary" onClick={() => { act((s) => summonBoss(s, challenge!.id, Date.now()).state); sfx.summon(); go('arena'); close(); }}>
             Aceptar el reto
           </button>
         )}
-        <button className="ghost" onClick={close}>{reviewing ? 'Ahora no' : 'Entendido'}</button>
+        <button className="ghost" onClick={close}>Entendido</button>
         <CopyReportButton state={state} monday={w.weekKey} />
       </div>
     </section>
