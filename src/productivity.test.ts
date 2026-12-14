@@ -3,7 +3,7 @@ import { productiveHours, rateSession, senseOf, sessionProductivity } from './pr
 import { reportDistraction } from './core';
 import type { DeepWorkSession, GameState } from './types';
 
-const base: DeepWorkSession = { id: 'a', questId: null, label: 'Deep Work libre', area: 'general', startedAt: 0, endedAt: 3_000_000, minutes: 50 };
+const base: DeepWorkSession = { id: 'a', questId: null, label: 'Deep Work libre', startedAt: 0, endedAt: 3_000_000, minutes: 50 };
 
 describe('productividad', () => {
   it('sentido según misión, intención o libre', () => {

@@ -5,8 +5,8 @@ import { useState } from 'react';
 import type { Game } from './screens';
 import type { GameState, RitualAnswer } from './types';
 import {
-  AVATARS, avatarInfo, completeRitual, deleteGoal, dueReview, extendGoal, formatAttrXp, goalProgress, recordReview, setGoalTarget, updateGoal,
-} from './attributes';
+  AVATARS, avatarInfo, completeRitual, deleteGoal, dueReview, extendGoal, formatNum, goalProgress, recordReview, setGoalTarget, updateGoal,
+} from './avatars';
 import { GuidePortrait } from './tutorial';
 import { confetti } from './confetti';
 import { sfx } from './sfx';
@@ -240,7 +240,7 @@ export function TimedGoals({ game }: { game: Game }) {
                 <span className="item-title">{g.name}</span>
                 <div className="attr-bar"><div style={{ width: `${p * 100}%` }} /></div>
                 <span className="mono muted small-text">
-                  {formatAttrXp(g.current)} / {formatAttrXp(g.target)} {g.unit} · {Math.floor(p * 100)} % · {p >= 1 ? 'cumplido' : left > 0 ? `quedan ${left} días` : 'plazo terminado'}
+                  {formatNum(g.current)} / {formatNum(g.target)} {g.unit} · {Math.floor(p * 100)} % · {p >= 1 ? 'cumplido' : left > 0 ? `quedan ${left} días` : 'plazo terminado'}
                   {avatar ? ` · requisito de ${avatar.name}` : ''}
                 </span>
               </div>
@@ -360,7 +360,7 @@ export function ReviewDialog({ game, guide, onClose }: { game: Game; guide: stri
                   <span className="item-title">{g.name}</span>
                   <div className="attr-bar"><div style={{ width: `${p * 100}%` }} /></div>
                   <span className="mono muted small-text">
-                    {formatAttrXp(g.current)} / {formatAttrXp(g.target)} {g.unit} · {Math.floor(p * 100)} % · {p >= 1 ? 'cumplido' : left > 0 ? `quedan ${left} días` : 'plazo terminado'}
+                    {formatNum(g.current)} / {formatNum(g.target)} {g.unit} · {Math.floor(p * 100)} % · {p >= 1 ? 'cumplido' : left > 0 ? `quedan ${left} días` : 'plazo terminado'}
                   </span>
                   {due.final && p < 1 && (
                     <span className="renegotiate">

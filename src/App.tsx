@@ -7,7 +7,7 @@ import { useHealthBridge } from './health-ui';
 import { DeepWorkTabs } from './deepwork-tabs';
 import { useGame } from './store';
 import { addHabit, deleteHabit, hasSeenTour, levelInfo, markTour, totalXp, xpForLevel } from './game';
-import { avatarInfo } from './attributes';
+import { avatarInfo } from './avatars';
 import { isMuted, setMuted, sfx } from './sfx';
 import { Arena, CoinBadge } from './arena';
 import { AmbientDock } from './ambient-ui';
@@ -29,6 +29,7 @@ import { isUnlocked, unlockedBetween, unlockLevel, UNLOCKS } from './unlocks';
 import { ADMIN, setAdmin } from './admin';
 import { onReviewRequest, onRitualRequest, openRitual, ReviewDialog, RitualDialog } from './ritual';
 import { Glyph, Icon, rich, type IconName } from './icons';
+import { DayCloseGate } from './dayclose-ui';
 
 const TABS: { id: Tab; label: string; glyph: IconName }[] = [
   { id: 'hoy', label: 'Hoy', glyph: 'nav-hoy' },
@@ -109,6 +110,8 @@ export default function App() {
   useEffect(() => onReviewRequest(() => setReview(true)), []);
   const avatar = avatarInfo(state, Date.now());
   const alerts = useSocialAlerts(game);
+
+  const closeBlocked = !!tour || ritual || review || !!game.levelUp || !!game.conflict || handoff || !introSeen || !!(cloud.email && !game.cloudChecked) || !state.profile;
 
   // El ritual se abre desde la tarjeta de avatar, el camino del héroe o la subida de nivel.
   useEffect(() => onRitualRequest((force) => {
@@ -208,6 +211,7 @@ export default function App() {
 
   function focusQuest(q: Quest | null) {
     // La misión de un simulacro abre el simulacro en Academy.
+    if (q?.academy?.task) { location.hash = q.academy.task.href; return; }
     if (q?.academy) { location.hash = `#academy/a/${q.academy.subjectId}/simulacros${q.academy.plan ? '' : `/${q.academy.simId}`}`; return; }
     setPreselect(q?.id ?? null);
     setPresetIntent('');
@@ -356,6 +360,8 @@ export default function App() {
 
       {ritual && !tour && <RitualDialog game={game} guide={tutorial.guide} onClose={() => setRitual(false)} />}
       {review && !tour && !ritual && <ReviewDialog game={game} guide={tutorial.guide} onClose={() => setReview(false)} />}
+
+      <DayCloseGate game={game} blocked={closeBlocked} />
 
       <SureHost />
       <HealthHandoff toast={game.toast} onDone={endHandoff}

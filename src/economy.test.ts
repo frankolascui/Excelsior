@@ -6,38 +6,33 @@ import {
   addReward, buyReward, COIN_RULES, coinBalance, coinsEarned, consumePurchase, defaultRewards, unusedPurchases, nextReward, purchaseCounts, refundPurchase, rewardCategory, updateReward,
 } from './economy';
 import { addBoss, bossReward, bossStatus, summonTemplate } from './bosses';
-import { attributeXp } from './attributes';
 import { addKingdom } from './kingdoms';
 
 const NOW = new Date(2026, 9, 4, 10, 0).getTime();
 const DAY = 86_400_000;
 const base = () => createProfile(emptyState(), 'Nico', [], NOW);
 
-describe('XP y atributos a medida', () => {
-  it('una misión puede dar XP propio y varios atributos', () => {
-    let s = addQuest(base(), 'Llamar a mamá', 'side', NOW, { xp: 35, rewards: { conexion: 6, voluntad: 2, sabiduria: 0 } });
-    expect(s.quests[0].rewards).toEqual({ conexion: 6, voluntad: 2 });
+describe('XP a medida', () => {
+  it('una misión puede dar XP propio', () => {
+    let s = addQuest(base(), 'Llamar a mamá', 'side', NOW, { xp: 35 });
     s = completeQuest(s, s.quests[0].id, NOW).state;
     expect(totalXp(s)).toBe(35);
-    expect(attributeXp(s)).toMatchObject({ conexion: 6, voluntad: 2 });
   });
 
   it('respeta los límites y editar vuelve a automático si se quita lo personalizado', () => {
-    let s = addQuest(base(), 'X', 'main', NOW, { xp: 999, rewards: { maestria: 80 } });
-    expect(s.quests[0]).toMatchObject({ xp: 100, rewards: { maestria: 20 } });
+    let s = addQuest(base(), 'X', 'main', NOW, { xp: 999 });
+    expect(s.quests[0]).toMatchObject({ xp: 100 });
     s = updateQuest(s, s.quests[0].id, { title: 'Y' });
     expect(s.quests[0].xp).toBeUndefined();
-    expect(s.quests[0].rewards).toBeUndefined();
     expect(s.quests[0].title).toBe('Y');
   });
 
-  it('un hábito editado da su nuevo XP y atributos a partir de ahora', () => {
+  it('un hábito editado da su nuevo XP a partir de ahora', () => {
     let s = addHabit(base(), 'Leer', NOW);
     s = toggleHabit(s, s.habits[0].id, NOW - DAY).state;
-    s = updateHabit(s, s.habits[0].id, { name: 'Leer 20 páginas', xp: 15, rewards: { sabiduria: 3, creacion: 1 } });
+    s = updateHabit(s, s.habits[0].id, { name: 'Leer 20 páginas', xp: 15 });
     s = toggleHabit(s, s.habits[0].id, NOW).state;
     expect(totalXp(s)).toBe(25);
-    expect(attributeXp(s)).toMatchObject({ sabiduria: 6, creacion: 1 });
   });
 });
 
@@ -150,7 +145,7 @@ describe('crónica semanal', () => {
     s = completeQuest(s, s.quests[0].id, mon - 3 * DAY).state; // semana pasada
     s = completeQuest(s, s.quests[1].id, mon - 10 * DAY).state; // la anterior
     const w = weekSummary(s, NOW);
-    expect(w).toMatchObject({ xp: 50, prevXp: 15, quests: 1, activeDays: 1, challenge: 'esfinge' });
+    expect(w).toMatchObject({ xp: 50, prevXp: 15, quests: 1, activeDays: 1 });
     expect(w.deltaPct).toBe(233);
   });
 });

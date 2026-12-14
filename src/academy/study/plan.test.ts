@@ -245,8 +245,8 @@ describe('arreglos de la revisión del plan', () => {
     const topics = [{ id: 't1', title: 'Tema 1' }];
     const mk = (done: number) => buildPlan({ daysLeft: 8, today: NOW, topics, newByTopic: new Map([['t1', 100]]), levelPerDay: 10, dueByDay: Array(9).fill(0), secPerCard: 10, sims: [], newDoneToday: done });
     const today = (p: ReturnType<typeof mk>) => p.days[0].items.filter((x) => x.kind === 'nuevas');
-    expect(today(mk(0))[0].text).toMatch(/^17 nuevas/); // 100 en 6 días = 17
-    expect(today(mk(10))[0].text).toMatch(/^7 nuevas/);
+    expect(today(mk(0))[0].text).toMatch(/: 17 nuevas$/); // 100 en 6 días = 17
+    expect(today(mk(10))[0].text).toMatch(/: 7 nuevas$/);
     expect(today(mk(17))).toEqual([expect.objectContaining({ done: true })]);
   });
 

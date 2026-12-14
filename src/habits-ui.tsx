@@ -67,7 +67,7 @@ export function MinimumInput({ id, value, onChange }: { id: string; value: strin
   );
 }
 
-/** Opción escondida en «XP y atributos»: poder marcarlo más de una vez el mismo día (p. ej. doble entreno). */
+/** Opción escondida en «Veces, meta y XP»: poder marcarlo más de una vez el mismo día (p. ej. doble entreno). */
 export function PerDayInput({ id, value, onChange }: { id: string; value: number; onChange: (n: number) => void }) {
   return (
     <div className="perday-input" id={id}>

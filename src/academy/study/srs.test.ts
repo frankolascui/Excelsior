@@ -153,3 +153,16 @@ describe('hermanas y sanguijuelas', () => {
   });
 });
 });
+
+describe('intervalo máximo', () => {
+  it('ninguna tarjeta pasa de 60 días, aunque se responda siempre Fácil', async () => {
+    const { answer, MAX_INTERVAL_DAYS } = await import('./srs');
+    let row = { id: 'c', topic_id: 't', front: 'a', back: 'b', created_at: '', due: '2026-01-01T10:00:00Z', stability: 0, difficulty: 0, elapsed_days: 0, scheduled_days: 0, learning_steps: 0, reps: 0, lapses: 0, state: 0, last_review: null } as never as import('./types').CardRow;
+    let t = new Date('2026-01-01T10:00:00Z');
+    for (let i = 0; i < 25; i++) {
+      const next = answer(row, 4, t, 'detalle');
+      expect(new Date(next.due).getTime() - t.getTime()).toBeLessThanOrEqual(MAX_INTERVAL_DAYS * 86_400_000);
+      row = { ...row, ...next }; t = new Date(next.due);
+    }
+  });
+});

@@ -123,6 +123,15 @@ export function dedupeDerived(s: GameState): GameState {
   if (dropped.size) {
     next = { ...s, habitCompletions, xp: s.xp.filter((t) => !(t.source === 'habit' && dropped.has(t.sourceId))) };
   }
+  // XP de prácticas de SSS: una vez por práctica aunque dos dispositivos la apunten a la vez.
+  const sssSeen = new Set<string>();
+  const xpOnce = next.xp.filter((t) => {
+    if (!t.sourceId?.startsWith('sss:')) return true;
+    if (sssSeen.has(t.sourceId)) return false;
+    sssSeen.add(t.sourceId);
+    return true;
+  });
+  if (xpOnce.length !== next.xp.length) next = { ...next, xp: xpOnce };
   const works = next.health?.works;
   if (works) {
     const kw = new Set<string>();

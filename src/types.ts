@@ -1,23 +1,15 @@
 // Modelo de datos del MVP 1 (subconjunto de la Fase 3 del spec).
+import type { BuildingKind } from './kingdoms';
 
 export type QuestType = 'daily' | 'main' | 'side';
 
-export type AttributeId = 'voluntad' | 'sabiduria' | 'maestria' | 'conexion' | 'creacion';
-
-/** XP que una acción da a cada atributo (los que no aparecen reciben 0). */
-export type AttributeRewards = Partial<Record<AttributeId, number>>;
-
-/** Misión lista para añadir con un toque: nombre, tipo, XP y atributos ya pensados. */
+/** Misión lista para añadir con un toque: nombre, tipo y XP. */
 export interface QuestTemplate {
   id: string;
   title: string;
   type: QuestType;
-  rewards: AttributeRewards;
   xp?: number;
 }
-
-/** Tipo de sesión: se deduce de lo que vas a hacer. 'programacion' y 'edicion' vienen de versiones anteriores (= práctica). */
-export type DeepWorkArea = 'estudio' | 'practica' | 'general' | 'programacion' | 'edicion';
 
 export interface Profile {
   name: string;
@@ -35,9 +27,8 @@ export interface Quest {
   kingdomId?: string; // si existe, la misión es una construcción de ese reino
   /** Misión de la que es submisión (árbol sin límite de niveles; ver tree.ts). */
   parentId?: string;
-  focus?: AttributeId; // (v4) atributo elegido a mano; sin él se deduce del título
+  building?: BuildingKind; // edificio elegido al construir (solo en reinos); sin él, el de siempre según su tipo
   xp?: number; // XP a medida; sin él, el del tipo
-  rewards?: AttributeRewards; // atributos a medida (varios); sin él, se deducen
   deadline?: string; // fecha límite (YYYY-MM-DD local)
   repeat?: number[]; // días de la semana en que se repite (0 = domingo … 6 = sábado); al completarla aparece la siguiente
   startsOn?: string; // repetición programada: no sale en pendientes hasta ese día (YYYY-MM-DD local)
@@ -51,8 +42,14 @@ export interface Quest {
    * Misión de un simulacro de Academy: se completa sola al entregarlo y «Empezar» lo abre.
    * Con `plan`, es un simulacro que el plan del examen pide y que aún no has creado en Academy.
    */
-  academy?: { simId: string; subjectId: string; plan?: { examId: string; n: number } };
+  academy?: { simId: string; subjectId: string; plan?: { examId: string; n: number }; task?: AcademyTaskLink };
 }
+
+/**
+ * Misión de una tarea del plan de un examen de Academy (esquema, Compruébalo, ejercicios, fallos, último repaso).
+ * `simId` es la clave de la tarea; `href` lleva a donde se hace (Nicolas, 2026-12-11).
+ */
+export interface AcademyTaskLink { examId: string; day: string; kind: string; topicId?: string; href: string }
 
 export type Impact = 'alto' | 'medio' | 'bajo';
 
@@ -90,7 +87,6 @@ export interface Habit {
   /** Opcional: veces que se puede marcar el mismo día (2–3), p. ej. doble entreno. Sin él, una. */
   perDay?: number;
   createdAt: number;
-  rewards: AttributeRewards;
   xp?: number; // XP a medida; sin él, XP_RULES.habit
   /** Lo mínimo que cuenta en un día malo (solo un recordatorio, no se marca aparte). */
   minimum?: string;
@@ -166,7 +162,6 @@ export interface DeepWorkSession {
   id: string;
   questId: string | null;
   label: string;
-  area: DeepWorkArea;
   startedAt: number;
   endedAt: number;
   minutes: number; // minutos de foco real (sin descansos ni distracciones)
@@ -194,8 +189,6 @@ export interface XPTransaction {
   source: XPSource;
   sourceId: string;
   label: string;
-  /** XP de atributo ganado con esta acción. El XP, nivel e historial de cada atributo se derivan de aquí. */
-  attributes?: AttributeRewards;
 }
 
 export type FocusPhase = 'focus' | 'break' | 'distraction';
@@ -204,7 +197,6 @@ export interface ActiveTimer {
   startedAt: number;
   questId: string | null;
   targetMinutes: number; // 0 = sesión libre (cronómetro)
-  area?: DeepWorkArea;
   // Fases de la sesión. Opcionales para no romper un temporizador guardado por una versión anterior.
   phase?: FocusPhase;
   phaseStartedAt?: number;
@@ -271,8 +263,8 @@ export interface Purchase {
   shield?: { habitId: string; day: string };
 }
 
-/** De qué se alimenta el daño a un boss: XP global, minutos de foco, hábitos completados o XP de un atributo. */
-export type BossSource = 'xp' | 'deepwork' | 'habits' | AttributeId;
+/** De qué se alimenta el daño a un boss: XP global, minutos de foco o hábitos completados. */
+export type BossSource = 'xp' | 'deepwork' | 'habits';
 
 /** Boss: reto con vida y fecha límite. El daño se deriva de lo que haces entre createdAt y deadline. */
 export interface Boss {
@@ -351,8 +343,6 @@ export interface GameState {
   rituals?: Ritual[];
   /** Revisiones de Hiperión de los objetivos con fecha (días 30, 60, 90…). */
   reviews?: GoalReview[];
-  /** Versión del equilibrio de atributos con que se calcularon (ver rebalance). */
-  balance?: number;
   /** Medidas de tu vida real (dinero, peso…): ya no salen en la app (2026-10-24); se conservan en partidas antiguas sin usarse. */
   metrics?: Metric[];
   metricEntries?: MetricEntry[];
@@ -419,6 +409,10 @@ export interface DayLog {
   advanced?: string;
   /** ¿Qué mejorarías mañana? */
   improve?: string;
+  /** Agradecimiento del día (panel de cierre). */
+  thanks?: string;
+  /** Hora (ms) a la que cerraste el día con el panel de cierre. */
+  closedAt?: number;
 }
 
 export type EventKind = 'bloque' | 'examen' | 'lanzamiento' | 'llamada' | 'reunion' | 'otro';

@@ -106,3 +106,26 @@ describe('simulacros como misiones', () => {
     expect(syncSimulacros(s, [sim('x1')], subjects, none, now).quests.some((q) => q.academy?.plan)).toBe(true);
   });
 });
+
+describe('tareas del plan como misiones de Academy', () => {
+  const NOW2 = new Date(2026, 11, 11, 10).getTime();
+  const exam2 = { id: 'x1', subject_id: 's1', title: 'Parcial', date: '2026-12-24', topic_ids: [], created_at: '' };
+  const task = (day: string, text: string) => ({ subjectId: 's1', examTitle: 'Parcial', kind: 'tema' as const, text, minutes: 5, topicId: 't1', planExamId: 'x1', key: `x1-${day}-${text}` });
+  const store = { x1: { until: '2026-12-24', days: { '2026-12-11': [task('2026-12-11', 'Derivadas: esquema')], '2026-12-13': [task('2026-12-13', 'Integrales: ejercicios')], '2026-12-20': [task('2026-12-20', 'Lejos')] } } };
+  it('crea una misión por tarea de hoy a 6 días, con su fecha y enlace al tema', async () => {
+    const { syncPlanTasks, doneTaskKeys } = await import('./academy-exams');
+    const { emptyState, completeQuest } = await import('./game');
+    const s = syncPlanTasks(emptyState(), store, [exam2], [{ id: 's1', name: 'Mates' }], NOW2);
+    const qs = s.quests.filter((q) => q.academy?.task);
+    expect(qs.map((q) => q.deadline)).toEqual(['2026-12-11', '2026-12-13']);
+    expect(qs[0].title).toBe('Mates: Derivadas: esquema');
+    expect(qs[0].academy!.task!.href).toBe('#academy/a/s1/t/t1');
+    // idempotente
+    expect(syncPlanTasks(s, store, [exam2], [{ id: 's1', name: 'Mates' }], NOW2)).toBe(s);
+    // completada: se queda aunque el plan cambie; pendiente que ya no está: se quita
+    const done = (completeQuest(s, qs[0].id, NOW2) as { state: typeof s }).state;
+    expect(doneTaskKeys(done).has(qs[0].academy!.simId)).toBe(true);
+    const after = syncPlanTasks(done, { x1: { until: '2026-12-24', days: {} } }, [exam2], [{ id: 's1', name: 'Mates' }], NOW2);
+    expect(after.quests.filter((q) => q.academy?.task).map((q) => q.id)).toEqual([qs[0].id]);
+  });
+});

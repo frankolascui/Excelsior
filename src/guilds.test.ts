@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { addHabit, createProfile, emptyState, startTimer, stopTimer, toggleHabit, totalXp } from './game';
-import { attributeXp } from './attributes';
+import { socialLevel } from './measures';
 import {
   buildGoal, byRank, canCommand, canKick, rankOf, successor, challengeProgress, challengeState, challengeTemplate, claimReward, contributionFor, contributionWindow, countedContributions, guildLevel, guildXpFrom, memberShare,
   type ChallengeRow,
@@ -69,7 +69,7 @@ describe('aportación y recompensa', () => {
     expect(countedContributions(c, rows, ['sigue']).map((x) => x.user_id)).toEqual(['sigue', 'fundador-se-fue', 'antiguo']);
   });
 
-  it('el reto ganado da XP a Conexión y Voluntad una sola vez', () => {
+  it('el reto ganado da XP (nivel social) una sola vez', () => {
     const row: ChallengeRow = {
       id: 'r1', guild_id: 'g', template: 'dragon', goal: { deep: 960, minParticipants: 1, cap: 0.5 },
       starts_at: new Date(NOW).toISOString(), ends_at: new Date(NOW + 7 * DAY).toISOString(), completed_at: new Date(NOW + DAY).toISOString(), created_by: 'a',
@@ -77,7 +77,7 @@ describe('aportación y recompensa', () => {
     const s0 = createProfile(emptyState(), 'Nico', [], NOW);
     const s1 = claimReward(s0, row, NOW + DAY);
     expect(totalXp(s1)).toBe(120);
-    expect(attributeXp(s1)).toMatchObject({ conexion: 72, voluntad: 48 });
+    expect(socialLevel(s1).value).toBe(120);
     expect(claimReward(s1, row, NOW + DAY)).toBe(s1);
     expect(claimReward(s0, { ...row, completed_at: null }, NOW)).toBe(s0);
     expect(contributionFor(s1, NOW, NOW + 7 * DAY).xp).toBe(0);

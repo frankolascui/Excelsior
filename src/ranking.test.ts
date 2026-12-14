@@ -15,7 +15,7 @@ function played(): GameState {
   return {
     ...s,
     xp: [xp(NOW - 3600_000, 50), xp(NOW, 1000, 'admin'), xp(MON + 1, 20, 'habit'), xp(LAST, 30)],
-    sessions: [{ id: 's1', questId: null, label: 'Foco', area: 'general', startedAt: NOW - 3000_000, endedAt: NOW, minutes: 45 }],
+    sessions: [{ id: 's1', questId: null, label: 'Foco', startedAt: NOW - 3000_000, endedAt: NOW, minutes: 45 }],
     habitCompletions: [{ id: 'h1', habitId: 'h', day: '2026-10-06', at: MON + 86_400_000 }, { id: 'h2', habitId: 'h', day: '2026-09-29', at: LAST }],
   };
 }

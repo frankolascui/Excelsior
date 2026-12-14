@@ -1,7 +1,6 @@
 // Pantalla de Gremios (V2): fundar o aceptar invitación, miembros con rangos, encargos con la regla del 30 % y recompensas.
 import { useEffect, useState, type FormEvent } from 'react';
 import type { Game } from './screens';
-import { RequireAccount } from './account';
 import { useCloud } from './cloud';
 import { Face, ProfileDialog } from './friends';
 import { freshMe, Leaderboard } from './ranking-ui';
@@ -153,7 +152,7 @@ function ChallengeCard({ game, c, now }: { game: Game; c: ChallengeRow; now: num
     game.act((s) => claimReward(s, c, Date.now(), { me, guild: g.guild?.name }));
     sfx.purchase();
     confetti({ count: 140 });
-    game.toast(`+${t?.reward ?? 0} XP para ti · Conexión y Voluntad · estandarte al inventario`, 'level');
+    game.toast(`+${t?.reward ?? 0} XP para ti · sube tu nivel social · estandarte al inventario`, 'level');
     if (c.mvp === me && t) window.setTimeout(() => game.toast(`{i:medal} ¡Eres el MVP del encargo! +${mvpCoins(t)} {i:coin}`, 'level'), 900);
   }
   return (
@@ -551,17 +550,5 @@ export function GuildBody({ game }: { game: Game }) {
       )}
       {g.guild ? <InGuild game={game} now={now} /> : <NoGuild game={game} />}
     </>
-  );
-}
-
-export function Guilds({ game }: { game: Game }) {
-  const userId = useCloud().userId;
-  return (
-    <div className="screen">
-      <h1 className="screen-title">Gremios</h1>
-      <RequireAccount feature="unirte a un gremio">
-        {userId && <GuildBody game={game} />}
-      </RequireAccount>
-    </div>
   );
 }

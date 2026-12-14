@@ -45,7 +45,7 @@ describe('perfil público', () => {
     expect(f).toMatchObject({ name: 'Nicolas', bio: 'Construyo Excelsior', photo: null, level: 1, xp: 0, avatar_index: 0 });
     expect(f.avatar_name).toBeTruthy();
     expect(f.stats).toMatchObject({ achievements: 0, deepHours: 0, bosses: 0 });
-    expect(Object.keys(f.stats.attrs)).toHaveLength(5);
+    expect(f.stats.social).toBe(1);
     expect(f).not.toHaveProperty('quests');
   });
 });

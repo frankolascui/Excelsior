@@ -473,7 +473,7 @@ function Depth({ id, w, h, children }: { id: string; w: number; h: number; child
   );
 }
 
-/** Biblioteca (Sabiduría): piedra, ventanales en arco, cúpula y un libro abierto sobre la puerta. */
+/** Biblioteca: piedra, ventanales en arco, cúpula y un libro abierto sobre la puerta. */
 function Biblioteca({ built }: { built: boolean; glow?: string }) {
   return (
     <g className={built ? 'bld built' : 'bld pending'}>
@@ -509,7 +509,7 @@ function Templo({ built, glow }: { built: boolean; glow: string }) {
   );
 }
 
-/** Taberna (Conexión): casa de madera de dos alturas con cartel y ventanas cálidas. */
+/** Taberna: casa de madera de dos alturas con cartel y ventanas cálidas. */
 function Taberna({ built }: { built: boolean; glow?: string }) {
   return (
     <g className={built ? 'bld built' : 'bld pending'}>

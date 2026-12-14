@@ -91,7 +91,7 @@ export function DayClose({ game, now }: { game: Game; now: number }) {
   if (!open && new Date(now).getHours() < 18 && !dayLog(game.state, today)) {
     return (
       <section className="panel dayclose-folded" aria-label="Cierre del día">
-        <p><Icon name="moon" /> El cierre del día se abre solo a partir de las 18:00.</p>
+        <p><Icon name="moon" /> El cierre del día se abre solo en la franja de Ajustes.</p>
         <button className="ghost small" onClick={() => setOpen(true)}>Hacerlo ahora</button>
       </section>
     );
@@ -103,6 +103,7 @@ export function DayClose({ game, now }: { game: Game; now: number }) {
           <h3 id="dayclose-h">Cierre del día</h3>
           <InfoTip label="Para qué sirve"><p>Un minuto al final del día: qué has avanzado y qué mejorarías. El informe lo resume todo (XP, misiones, hábitos y tus respuestas) para pedirle feedback a una IA.</p></InfoTip>
         </div>
+        <button type="button" className="secondary small" onClick={() => dispatchEvent(new Event('excelsior:open-dayclose'))} data-testid="open-dayclose"><Icon name="moon" /> Cerrar el día paso a paso</button>
       </header>
       <DayCloseForm key={today} game={game} now={now} />
     </section>

@@ -8,7 +8,7 @@ const MON = new Date('2026-11-09T10:00:00').getTime(); // lunes, ya sin escudo g
 const D = 86_400_000;
 
 function rich(s: GameState): GameState {
-  return { ...s, xp: [...s.xp, { id: 'x', at: MON - 30 * D, amount: 5000, source: 'admin', sourceId: 'test', label: 'test', attributes: {} }] };
+  return { ...s, xp: [...s.xp, { id: 'x', at: MON - 30 * D, amount: 5000, source: 'admin', sourceId: 'test', label: 'test' }] };
 }
 
 function leer(days: string[]): { s: GameState; id: string } {
