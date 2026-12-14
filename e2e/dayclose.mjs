@@ -39,7 +39,7 @@ for (const [name, vp] of [['pc', { width: 1440, height: 900 }], ['movil', { widt
   await panel.getByRole('button', { name: /Marcar Leer/ }).click();
   await panel.getByRole('button', { name: '→ mañana' }).first().click();
   await panel.getByTestId('dayclose-next').click();
-  check((await panel.innerText()).includes('Examen de mates'), `${name}: enseña el calendario de mañana`);
+  check((await panel.getByTestId('dayclose-calendar').innerText()).includes('Examen de mates'), `${name}: enseña el calendario de mañana por horas`);
   check((await panel.innerText()).includes('Terminar el informe'), `${name}: lo pasado a mañana está en Las 3 de mañana`);
   await panel.locator('input[type=time]').first().fill('10:00');
   await panel.getByRole('button', { name: 'Bloque' }).first().click();
@@ -57,6 +57,11 @@ for (const [name, vp] of [['pc', { width: 1440, height: 900 }], ['movil', { widt
   const log = g.dayLogs?.find((l) => l.day === '2026-12-09');
   check(log?.closedAt && log.thanks === 'Mi familia', `${name}: guarda agradecimiento y cierre`);
   check(g.habitCompletions.some((c) => c.habitId === 'h1'), `${name}: marcó el hábito`);
+  const lock = p.getByTestId('dayclose-lock');
+  check(await lock.isVisible(), `${name}: cerrado el día, queda el reloj en grande`);
+  await p.screenshot({ path: `${out}/dayclose-${name}-lock.png` });
+  await p.getByTestId('dayclose-unlock').click();
+  check(!(await lock.isVisible()), `${name}: el botón temporal vuelve a la app`);
   await p.clock.runFor(120_000);
   check(!(await panel.isVisible()), `${name}: no vuelve a abrirse`);
 }

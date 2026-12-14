@@ -1226,6 +1226,18 @@ html.wb-open .acad .reader { max-width: 860px; }
 .acad .plan-level.lv-reforzar { color: #d97706; border-color: #d97706; }
 .acad .plan-level.lv-a-fondo { color: #dc2626; border-color: #dc2626; }
 .acad .plan-why { display: block; flex-basis: 100%; grid-column: 1 / -1; margin-top: 2px; }
+
+/* Barra «Crear con IA» del Material */
+.acad .ai-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px 10px; border: 1px solid var(--line, rgba(255,255,255,.12)); border-radius: 12px; background: color-mix(in srgb, var(--gold, #fbbf24) 8%, transparent); }
+.acad .ai-bar-label { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; font-size: 13px; }
+.acad .ai-bar-note { margin-left: auto; }
+.acad .ai-btn { display: inline-flex; align-items: center; gap: 6px; min-height: 34px; padding: 6px 14px; border-radius: 999px; border: 1px solid color-mix(in srgb, var(--gold, #fbbf24) 55%, transparent); background: transparent; color: inherit; font: inherit; font-size: 13px; cursor: pointer; transition: background .15s, transform .1s; }
+.acad .ai-btn:hover:not(:disabled) { background: color-mix(in srgb, var(--gold, #fbbf24) 18%, transparent); }
+.acad .ai-btn:active:not(:disabled) { transform: scale(.97); }
+.acad .ai-btn:focus-visible { outline: 2px solid var(--gold, #fbbf24); outline-offset: 2px; }
+.acad .ai-btn:disabled { opacity: .55; cursor: progress; }
+@media (max-width: 480px) { .acad .ai-bar-note { margin-left: 0; width: 100%; } .acad .ai-btn { flex: 1 1 auto; justify-content: center; } }
+
 .acad .extra-note { margin: 0 0 8px; text-align: center; }
 .acad .plan-rest { list-style: none; padding: 6px 14px; }
 .acad .plan-level { white-space: nowrap; flex-shrink: 0; }

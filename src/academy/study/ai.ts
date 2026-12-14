@@ -1,28 +1,38 @@
-// Crear tarjetas con Gemini. La clave vive en la Edge Function `gemini-cards` de Supabase, no aquí.
+// IA (Gemini) desde el Material. La clave vive en la Edge Function `gemini-cards` de Supabase, no aquí.
+// Límite en el servidor: 1 apunte y 1 mazo (flashcards o ejercicios) por día.
 import { sb } from '../cloud';
 
 export interface AiCard { front: string; back: string }
+export type AiMode = 'notes' | 'cards' | 'exercises';
 
-/** Convierte una hoja (Markdown o HTML del Material) en texto plano para enviar a la IA. */
+/** Convierte un documento del Material (HTML) en texto plano para enviar a la IA. */
 export function toPlainText(content: string): string {
   return content
     .replace(/<\/(p|div|h[1-6]|li|tr)>/gi, '\n')
     .replace(/<br\s*\/?>/gi, '\n')
     .replace(/<[^>]+>/g, '')
-    .replace(/```[\s\S]*?```/g, ' ')
     .replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>')
     .replace(/\n{3,}/g, '\n\n')
     .trim();
 }
 
-export async function generateCards(text: string, count: number): Promise<AiCard[]> {
-  const { data, error } = await sb().functions.invoke('gemini-cards', { body: { text, count } });
+async function call(mode: AiMode, text: string, count = 12): Promise<{ cards?: AiCard[]; markdown?: string }> {
+  const { data, error } = await sb().functions.invoke('gemini-cards', { body: { mode, text, count } });
   if (error) {
     const ctx = (error as { context?: Response }).context;
     const msg = await ctx?.json().then((j: { error?: string }) => j?.error).catch(() => undefined);
     throw new Error(msg ?? 'No se pudo contactar con la IA. ¿Está desplegada la función gemini-cards?');
   }
-  const cards = (data?.cards ?? []) as AiCard[];
+  return data ?? {};
+}
+
+export async function generateCards(text: string, count = 12): Promise<AiCard[]> {
+  const cards = (await call('cards', text, count)).cards ?? [];
   if (!cards.length) throw new Error('La IA no devolvió tarjetas.');
   return cards;
+}
+export async function generateMarkdown(mode: 'notes' | 'exercises', text: string): Promise<string> {
+  const md = (await call(mode, text)).markdown ?? '';
+  if (!md) throw new Error('La IA no devolvió texto.');
+  return md;
 }

@@ -1,18 +1,20 @@
 // Panel de cierre del día: se abre solo en la franja que elijas (por defecto 20–23) y cierra todo de una pasada.
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { Game } from './screens';
 import { completeQuest, dayKey, isHabitDone, shiftDay, toggleHabit } from './game';
 import { sfx } from './sfx';
 import { Icon } from './icons';
-import { addBlockFor, eventIcon, eventLabel } from './life';
+import { addBlockFor } from './life';
 import { PriorityPicker } from './priorities-ui';
 import { pushToTomorrow, priorityQuests } from './priorities';
 import { healthSettings } from './health-store';
-import { blockOf, closeDay, closingRef, plusHour, habitsToClose, pendingToday, tomorrowEvents, loadWindow, saveWindow, windowMinutes, type CloseWindow } from './dayclose';
+import { blockOf, closeDay, closingRef, plusHour, habitsToClose, pendingToday, loadWindow, saveWindow, windowMinutes, isLocked, loadDismissed, loadUnlocked, markDismissed, markUnlocked, shouldAutoOpen, type CloseWindow } from './dayclose';
 import { dayLog } from './life';
 import { healthFounded } from './health';
 import { SleepClockCard } from './health-diary-ui';
 import { openSystemHabit } from './nav-state';
+import { TimeGrid } from './agenda-ui';
+import { shortDate, useNow } from './ui';
 
 const STEPS = ['Hoy', 'Mañana', 'Tú', 'Sueño'] as const;
 
@@ -36,7 +38,6 @@ export function DayClosePanel({ game, auto, onClose, onDismiss }: { game: Game; 
   const pending = pendingToday(state, now);
   const habits = habitsToClose(state, now);
   const habitsDone = habits.filter((h) => isHabitDone(state, h.id, today)).length;
-  const events = tomorrowEvents(state, now);
   const chosen = priorityQuests(state, tomorrow);
 
   function later(id: string) {
@@ -60,9 +61,9 @@ export function DayClosePanel({ game, auto, onClose, onDismiss }: { game: Game; 
 
   return (
     <div className="dc-overlay" role="dialog" aria-modal="true" aria-labelledby="dc-h" data-testid="dayclose-panel">
-      <div className="overlay-card dc-card">
+      <div className={`overlay-card dc-card${step === 1 ? ' wide' : ''}`}>
         <div className="dc-bars" aria-hidden="true">
-          {steps.map((s, i) => <span key={s} className={i <= step ? 'on' : ''} />)}
+          {steps.map((s, i) => <span key={s} className={i < step ? 'on done' : i === step ? 'on' : ''} />)}
         </div>
         <p className="dc-step muted">{steps[step]} · {step + 1} de {steps.length}</p>
         <h2 id="dc-h"><Icon name="moon" /> {step === 0 ? 'Cierra el día' : step === 1 ? 'Prepara mañana' : step === 2 ? 'Cierra la cabeza' : 'A dormir'}</h2>
@@ -102,35 +103,38 @@ export function DayClosePanel({ game, auto, onClose, onDismiss }: { game: Game; 
         )}
 
         {step === 1 && (
-          <>
-            <p className="eyebrow"><Icon name="calendar" /> Mañana en tu calendario</p>
-            {events.length === 0
-              ? <p className="muted small-text">Nada en el calendario.</p>
-              : <ul className="dc-list">{events.slice(0, 5).map((e) => <li key={e.id}><Icon name={eventIcon(e.kind)} /><span className="dc-title">{eventLabel(e)}</span><span className="muted mono">{e.time ?? 'todo el día'}</span></li>)}</ul>}
-            <p className="eyebrow"><Icon name="sunrise" /> Las 3 de mañana</p>
-            {picking
-              ? <PriorityPicker game={game} day={tomorrow} onDone={() => setPicking(false)} compact />
-              : (
-                <>
-                  {chosen.length === 0 && <p className="muted small-text">Decídelas hoy y mañana empiezas sabiendo qué hacer.</p>}
-                  <ul className="dc-list">{chosen.map((q) => {
-                    const b = blockOf(state, q.id, tomorrow);
-                    return (
-                      <li key={q.id}>
-                        <span className="dc-title">{q.title}</span>
-                        {b
-                          ? <span className="dc-block mono"><Icon name="clock" /> {b.time}</span>
-                          : <span className="dc-time">
-                            <input type="time" aria-label={`Hora de ${q.title}`} value={times[q.id] ?? '09:00'} onChange={(e) => setTimes({ ...times, [q.id]: e.target.value })} />
-                            <button className="ghost small" onClick={() => block(q.id, q.title)}>Bloque</button>
-                          </span>}
-                      </li>
-                    );
-                  })}</ul>
-                  <button className="secondary small" onClick={() => setPicking(true)}>{chosen.length ? 'Cambiar' : 'Elegir'}</button>
-                </>
-              )}
-          </>
+          <div className="dc-cols">
+            <div className="dc-side">
+              <p className="eyebrow"><Icon name="sunrise" /> Las 3 de mañana</p>
+              {picking
+                ? <PriorityPicker game={game} day={tomorrow} onDone={() => setPicking(false)} compact />
+                : (
+                  <>
+                    {chosen.length === 0 && <p className="muted small-text">Decídelas hoy y mañana empiezas sabiendo qué hacer.</p>}
+                    <ul className="dc-list">{chosen.map((q) => {
+                      const b = blockOf(state, q.id, tomorrow);
+                      return (
+                        <li key={q.id} className="dc-prio">
+                          <span className="dc-title">{q.title}</span>
+                          {b
+                            ? <span className="dc-block mono"><Icon name="clock" /> {b.time}</span>
+                            : <span className="dc-time">
+                              <input type="time" aria-label={`Hora de ${q.title}`} value={times[q.id] ?? '09:00'} onChange={(e) => setTimes({ ...times, [q.id]: e.target.value })} />
+                              <button className="ghost small" onClick={() => block(q.id, q.title)}>Bloque</button>
+                            </span>}
+                        </li>
+                      );
+                    })}</ul>
+                    <button className="secondary small" onClick={() => setPicking(true)}>{chosen.length ? 'Cambiar' : 'Elegir'}</button>
+                  </>
+                )}
+              <p className="muted small-text dc-hint">Ponles hora y entran en el calendario de mañana.</p>
+            </div>
+            <div className="dc-grid" data-testid="dayclose-calendar">
+              <p className="eyebrow"><Icon name="calendar" /> Mañana · {shortDate(tomorrow)}</p>
+              <TimeGrid game={game} days={[tomorrow]} now={now} />
+            </div>
+          </div>
         )}
 
         {step === 2 && (
@@ -198,3 +202,49 @@ export function CloseWindowSetting() {
   );
 }
 
+
+
+/** Pantalla del reloj: con el día cerrado y dentro de la franja, la app no se usa más. */
+function ClockLock({ onBack }: { onBack: () => void }) {
+  const now = useNow(1000);
+  const d = new Date(now);
+  const hm = d.toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' });
+  return (
+    <div className="dc-lock" role="dialog" aria-modal="true" aria-label="Día cerrado" data-testid="dayclose-lock">
+      <p className="dc-lock-time mono">{hm}</p>
+      <p className="dc-lock-sub"><Icon name="moon" /> Día cerrado. Descansa.</p>
+      {/* TEMPORAL, solo para probar: se quitará */}
+      <button className="ghost small dc-lock-back" onClick={onBack} data-testid="dayclose-unlock">Volver (solo prueba)</button>
+    </div>
+  );
+}
+
+/** Abre el cierre solo en la franja, lo abre a mano desde Hoy y deja el reloj cuando el día ya está cerrado. */
+export function DayCloseGate({ game, blocked }: { game: Game; blocked: boolean }) {
+  const now = useNow(15_000);
+  const [closing, setClosing] = useState(false);
+  const [auto, setAuto] = useState(false);
+  const [unlocked, setUnlocked] = useState(loadUnlocked);
+  useEffect(() => {
+    const open = () => { setAuto(false); setClosing(true); };
+    addEventListener('excelsior:open-dayclose', open);
+    return () => removeEventListener('excelsior:open-dayclose', open);
+  }, []);
+  useEffect(() => {
+    if (closing || blocked) return;
+    const check = () => { if (shouldAutoOpen(game.state, Date.now(), loadWindow(), loadDismissed(), healthSettings())) { setAuto(true); setClosing(true); } };
+    check();
+    const id = setInterval(check, 60_000);
+    return () => clearInterval(id);
+  }, [closing, blocked, game.state]);
+  const w = loadWindow();
+  const hs = healthSettings();
+  const day = dayKey(closingRef(now, w, hs));
+  const locked = !closing && !blocked && isLocked(game.state, now, w, unlocked, hs);
+  return (
+    <>
+      {closing && <DayClosePanel game={game} auto={auto} onClose={() => setClosing(false)} onDismiss={() => { markDismissed(day); setClosing(false); }} />}
+      {locked && <ClockLock onBack={() => { markUnlocked(day); setUnlocked(day); }} />}
+    </>
+  );
+}

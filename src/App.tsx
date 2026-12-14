@@ -29,10 +29,7 @@ import { isUnlocked, unlockedBetween, unlockLevel, UNLOCKS } from './unlocks';
 import { ADMIN, setAdmin } from './admin';
 import { onReviewRequest, onRitualRequest, openRitual, ReviewDialog, RitualDialog } from './ritual';
 import { Glyph, Icon, rich, type IconName } from './icons';
-import { dayKey } from './game';
-import { DayClosePanel } from './dayclose-ui';
-import { closingRef, loadDismissed, loadWindow, markDismissed, shouldAutoOpen } from './dayclose';
-import { healthSettings } from './health-store';
+import { DayCloseGate } from './dayclose-ui';
 
 const TABS: { id: Tab; label: string; glyph: IconName }[] = [
   { id: 'hoy', label: 'Hoy', glyph: 'nav-hoy' },
@@ -114,22 +111,7 @@ export default function App() {
   const avatar = avatarInfo(state, Date.now());
   const alerts = useSocialAlerts(game);
 
-  // Cierre del día: se abre solo en la franja elegida (una vez al día) o a mano desde Hoy.
-  const [closing, setClosing] = useState(false);
-  const [closingAuto, setClosingAuto] = useState(false);
-  useEffect(() => {
-    const open = () => { setClosingAuto(false); setClosing(true); };
-    addEventListener('excelsior:open-dayclose', open);
-    return () => removeEventListener('excelsior:open-dayclose', open);
-  }, []);
   const closeBlocked = !!tour || ritual || review || !!game.levelUp || !!game.conflict || handoff || !introSeen || !!(cloud.email && !game.cloudChecked) || !state.profile;
-  useEffect(() => {
-    if (closing || closeBlocked) return;
-    const check = () => { if (shouldAutoOpen(game.state, Date.now(), loadWindow(), loadDismissed(), healthSettings())) { setClosingAuto(true); setClosing(true); } };
-    check();
-    const id = setInterval(check, 60_000);
-    return () => clearInterval(id);
-  }, [closing, closeBlocked, game.state]);
 
   // El ritual se abre desde la tarjeta de avatar, el camino del héroe o la subida de nivel.
   useEffect(() => onRitualRequest((force) => {
@@ -379,7 +361,7 @@ export default function App() {
       {ritual && !tour && <RitualDialog game={game} guide={tutorial.guide} onClose={() => setRitual(false)} />}
       {review && !tour && !ritual && <ReviewDialog game={game} guide={tutorial.guide} onClose={() => setReview(false)} />}
 
-      {closing && <DayClosePanel game={game} auto={closingAuto} onClose={() => setClosing(false)} onDismiss={() => { markDismissed(dayKey(closingRef(Date.now(), loadWindow(), healthSettings()))); setClosing(false); }} />}
+      <DayCloseGate game={game} blocked={closeBlocked} />
 
       <SureHost />
       <HealthHandoff toast={game.toast} onDone={endHandoff}
