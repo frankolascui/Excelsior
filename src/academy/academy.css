@@ -1276,3 +1276,11 @@ html.wb-open .acad .reader { max-width: 860px; }
 .acad .plan-tick.on { background: var(--success, #16a34a); border-color: var(--success, #16a34a); color: #fff; }
 .acad .plan-item.done { text-decoration: line-through; opacity: .6; }
 
+
+.acad .ai-sources { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.acad .ai-sources-label { font-size: 12px; opacity: .7; margin-right: 2px; }
+.acad .ai-chip { max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-height: 30px; padding: 4px 12px; border-radius: 999px; font: inherit; font-size: 13px; color: inherit; cursor: pointer;
+  border: 1px solid var(--line, rgba(255,255,255,.14)); background: transparent; transition: background .15s; }
+.acad .ai-chip:hover { background: color-mix(in srgb, currentColor 8%, transparent); }
+.acad .ai-chip[aria-pressed="true"] { background: color-mix(in srgb, currentColor 16%, transparent); border-color: currentColor; font-weight: 600; }
+.acad .ai-chip:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }

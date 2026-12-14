@@ -212,13 +212,13 @@ const AI_OPTIONS: { mode: AiMode; kind: 'apunte' | 'mazo'; icon: IconName; title
  */
 export function AiBar({ topicId, onCreated }: { topicId: string; onCreated?: (mode: AiMode) => void }) {
   const [docs, setDocs] = useState<Material[] | null>(null);
-  const [pick, setPick] = useState('all');
+  const [pick, setPick] = useState<string[]>([]); // vacío = todo el Material
   const [busy, setBusy] = useState<AiMode | null>(null);
   const [msg, setMsg] = useState<{ text: string; ok: boolean } | null>(null);
   const [, bump] = useState(0);
   useEffect(() => {
     let live = true;
-    setDocs(null); setPick('all');
+    setDocs(null); setPick([]);
     listMaterials(topicId).then((l) => { if (live) setDocs(l.filter((m) => m.kind === 'doc')); }).catch(() => { if (live) setDocs([]); });
     return () => { live = false; };
   }, [topicId]);
@@ -226,7 +226,7 @@ export function AiBar({ topicId, onCreated }: { topicId: string; onCreated?: (mo
   async function make(o: (typeof AI_OPTIONS)[number]) {
     const fresh = await listMaterials(topicId).then((l) => l.filter((m) => m.kind === 'doc')).catch(() => list);
     setDocs(fresh);
-    const chosen = pick === 'all' ? fresh : fresh.filter((d) => d.id === pick);
+    const chosen = pick.length ? fresh.filter((d) => pick.includes(d.id)) : fresh;
     if (!chosen.length) { setMsg({ ok: false, text: 'Primero escribe un documento en la pestaña Material: la IA crea a partir de él.' }); return; }
     const limit = o.kind === 'apunte' ? 'Solo puedes crear 1 apunte con IA al día.' : 'Solo puedes crear 1 mazo (flashcards o ejercicios) con IA al día.';
     if (!(await askConfirm({
@@ -272,13 +272,19 @@ export function AiBar({ topicId, onCreated }: { topicId: string; onCreated?: (mo
       <div className="ai-bar-head">
         <span className="ai-bar-label"><Icon name="sparkles" size={18} /> Crear con IA</span>
         <span className="ai-bar-note">Sale de tu Material · 1 apunte y 1 mazo al día</span>
-        {list.length > 1 && (
-          <select className="ai-pick" value={pick} onChange={(e) => setPick(e.target.value)} aria-label="Documento de origen">
-            <option value="all">Todo el Material</option>
-            {list.map((d) => <option key={d.id} value={d.id}>{d.title}</option>)}
-          </select>
-        )}
       </div>
+      {list.length > 1 && (
+        <div className="ai-sources" role="group" aria-label="Fuentes: documentos del Material">
+          <span className="ai-sources-label">Fuentes</span>
+          <button type="button" className="ai-chip" aria-pressed={!pick.length} onClick={() => { setPick([]); sfx.tick(); }}>Todo el Material</button>
+          {list.map((d) => (
+            <button key={d.id} type="button" className="ai-chip" aria-pressed={pick.includes(d.id)} title={d.title}
+              onClick={() => { setPick((p) => (p.includes(d.id) ? p.filter((x) => x !== d.id) : [...p, d.id])); sfx.tick(); }}>
+              {d.title}
+            </button>
+          ))}
+        </div>
+      )}
       <div className="ai-grid">
         {AI_OPTIONS.map((o) => {
           const done = usedToday(o.kind);
