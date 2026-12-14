@@ -41,17 +41,33 @@ async function reserve(user: string, kind: string, day: string): Promise<boolean
 const release = (user: string, kind: string, day: string) =>
   fetch(`${SB}/rest/v1/study_ai_usage?user_id=eq.${user}&day=eq.${day}&kind=eq.${kind}`, { method: 'DELETE', headers: svc }).catch(() => {});
 
+// Reglas basadas en evidencia (Dunlosky 2013, Bjork, efecto de generación, codificación dual, ejemplos resueltos).
+// Ver /excelsior/apuntes/reglas-apuntes-evidencia.md en los archivos del proyecto.
+const BASE =
+  'Reglas: usa solo lo que dice el material; no inventes. Si falta algo importante, escribe [NO ESTÁ EN EL MATERIAL]. ' +
+  'Pon las relaciones de forma explícita (causa, consecuencia, contraste, jerarquía), no conceptos sueltos. ' +
+  'No resumas de forma larga ni parafrasees todo el material.';
+
 const PROMPTS: Record<Mode, (text: string, n: number) => string> = {
   cards: (t, n) =>
-    `Eres un tutor. Crea hasta ${n} tarjetas de estudio (pregunta y respuesta) en español a partir del material.\n` +
-    `Reglas: una idea por tarjeta; pregunta concreta; respuesta breve (máximo 2 frases); solo información del material; no inventes; no repitas.\n\nMATERIAL:\n${t}`,
+    `Eres un tutor. Crea hasta ${n} tarjetas de estudio en español a partir del material. ${BASE}\n` +
+    `Una idea por tarjeta. Pregunta abierta que obligue a recordar y producir la respuesta (evita sí/no y evita elegir entre opciones). ` +
+    `Incluye algunas de "¿por qué?" y de diferencia entre dos conceptos. Respuesta breve (máximo 2 frases). No repitas tarjetas.\n\nMATERIAL:\n${t}`,
   notes: (t) =>
-    `Eres un tutor. Escribe unos apuntes de estudio claros en español, en Markdown, solo con lo que dice el material (no inventes).\n` +
-    `Formato: título con #, secciones con ##, listas cortas, **negrita** en lo clave. Marca con ★ al final del título las secciones que probablemente caigan en examen. ` +
-    `Usa recuadros así: "> [!OJO] texto" para errores típicos y "> [!MODELO] texto" para ejemplos. ` +
-    `Termina con "**Compruébalo**", una lista numerada de 3 a 5 preguntas, y luego "## Soluciones" con las respuestas numeradas.\n\nMATERIAL:\n${t}`,
+    `Eres un tutor. Escribe un apunte de estudio en español, en Markdown. El apunte es una herramienta para recuperar de memoria, no un texto para releer. ${BASE}\n` +
+    `Estructura, en este orden:\n` +
+    `- Título con #.\n` +
+    `- "## Idea central": máximo 3 frases.\n` +
+    `- "## Conceptos clave": cada concepto con una definición breve y un ejemplo concreto. Añade ★ al final del título de la sección que probablemente caiga en examen.\n` +
+    `- Si aporta estructura (proceso, jerarquía, comparación), un esquema en un bloque de código sin lenguaje, pegado a la explicación. Nada de adorno.\n` +
+    `- Si la materia es de cálculo o procedimientos: "## Ejemplo resuelto" con el porqué de cada paso, y "## Tu turno" con un problema parecido con los pasos en blanco (____).\n` +
+    `- "> [!OJO] texto" para errores típicos y trampas de examen.\n` +
+    `- Al final "**Compruébalo**" con 4 a 8 preguntas abiertas numeradas que se respondan sin mirar (mezcla "¿por qué?", diferencias y "explícalo con tus palabras"), y después "## Soluciones" con las respuestas numeradas.\n` +
+    `Ajusta el detalle: ofrece más andamiaje en lo básico y menos en lo avanzado.\n\nMATERIAL:\n${t}`,
   exercises: (t) =>
-    `Eres un profesor. Escribe una hoja de ejercicios en español, en Markdown, con 6 a 10 ejercicios de dificultad creciente basados solo en el material.\n` +
+    `Eres un profesor. Escribe una hoja de ejercicios en español, en Markdown, de 6 a 10 ejercicios con dificultad creciente. ${BASE}\n` +
+    `El primero es un ejemplo resuelto con el porqué de cada paso; el segundo repite la idea con pasos en blanco (____); los demás los resuelve el alumno. ` +
+    `Mezcla tipos de ejercicio de distintos temas del material en vez de agruparlos. ` +
     `Formato: un título con #; los ejercicios como lista numerada "1. …", "2. …"; después "## Soluciones" con una lista numerada con la respuesta de cada uno.\n\nMATERIAL:\n${t}`,
 };
 
