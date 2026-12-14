@@ -55,6 +55,7 @@ import { InfoTip } from './infotip';
 import { QuestHistory } from './quest-history';
 import { CleanupPanel, PriorityPicker, TomorrowPanel } from './priorities-ui';
 import { currentChange, weekFocus } from './review';
+import { useSssWeek } from './sss-review';
 import { RitualCTA } from './ritual';
 import { IMPACTS, priorityIds, priorityOf, priorityQuests, pushToTomorrow, setQuestImpact } from './priorities';
 import { ACHIEVEMENTS } from './achievements';
@@ -147,8 +148,9 @@ export function Dashboard({
   // el resto de «Las 3 de hoy» va debajo de la principal; las demás misiones, en Misiones
   const restPrio = prioQs.filter((q) => q.id !== heroPrio);
   const more = pending.filter((q) => q.id !== hero?.id && !priorityOf(state, today, q)).length;
-  const focus = weekFocus(state, now);
-  const change = currentChange(state, now);
+  const sssWeek = useSssWeek(now);
+  const focus = sssWeek?.focus ?? weekFocus(state, now);
+  const change = sssWeek?.change ?? currentChange(state, now);
   const complete = (q: Quest) => act((st) => completeQuest(st, q.id, Date.now()), CAP_QUEST, questOpts(q));
   // «Pasar a mañana»: sale de Las 3 de hoy y entra en las de mañana (si mañana aún tiene hueco)
   const toTomorrow = (sub: Quest) => {

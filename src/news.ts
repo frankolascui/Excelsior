@@ -24,6 +24,11 @@ export const NEWS: NewsEntry[] = [
         'Social sube solo con los gremios y no bloquea ningún título.',
         'Los títulos piden horas de Deep Work, rachas y hazañas. Los que ya tienes se quedan.',
       ] },
+      { name: 'Revisiones', items: [
+        'La revisión semanal pasa a SSS. Allí ves tus hábitos, Deep Work y medibles de la semana.',
+        'Excelsior solo conserva la revisión de objetivos de Hiperión. Las revisiones antiguas se mantienen.',
+        'En Hoy sigues viendo lo importante de la semana y el cambio que decidiste en SSS.',
+      ] },
       { name: 'Arena y reinos', items: [
         'Los bosses se hieren con XP, Deep Work u hábitos.',
         'Al construir eliges el edificio directamente.',

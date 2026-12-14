@@ -1,15 +1,13 @@
 // Priorización estratégica en pantalla: «Las 3 de hoy», elegir las de mañana, limpieza de misiones viejas
 // y la revisión semanal dentro de la crónica.
 import { sureThen } from './confirm';
-import { useState, type FormEvent } from 'react';
+import { useState } from 'react';
 import type { Game } from './screens';
-import type { Quest, WeeklyReview } from './types';
+import type { Quest } from './types';
 import { dayKey, impactOf, shiftDay } from './game';
 import {
   IMPACTS, MAX_PRIORITIES, dropQuest, keepQuest, postponeQuest, priorityCandidates, priorityIds, priorityQuests, setPriorities, staleAge, staleQuests, tomorrowQuests,
 } from './priorities';
-import { previousReview, saveWeeklyReview, VERDICTS, weeklyReview } from './review';
-import { STALE_KINGDOM_DAYS, staleKingdoms } from './kingdoms';
 import { Icon } from './icons';
 import { hasOpenChildren, pathLabel, treeProgress } from './tree';
 import './priorities.css';
@@ -151,52 +149,5 @@ export function CleanupPanel({ game, now }: { game: Game; now: number }) {
         ))}
       </ul>
     </section>
-  );
-}
-
-/** Dentro de la crónica: tres preguntas y si sirvió el cambio de la semana anterior. */
-export function WeeklyReviewForm({ game, week, onSaved }: { game: Game; week: string; onSaved: () => void }) {
-  const { state, act, toast } = game;
-  const saved = weeklyReview(state, week);
-  const prev = previousReview(state, week);
-  const [worked, setWorked] = useState(saved?.worked ?? '');
-  const [failed, setFailed] = useState(saved?.failed ?? '');
-  const [change, setChange] = useState(saved?.change ?? '');
-  const [focus, setFocus] = useState(saved?.focus ?? '');
-  const [verdict, setVerdict] = useState<WeeklyReview['prevVerdict']>(saved?.prevVerdict);
-  const stale = staleQuests(state, Date.now()).length;
-  const idleKingdoms = staleKingdoms(state, Date.now());
-  function submit(e: FormEvent) {
-    e.preventDefault();
-    act((s) => saveWeeklyReview(s, week, { worked, failed, change, focus, prevVerdict: verdict }, Date.now()));
-    sfx.saved();
-    toast('Revisión guardada', 'info');
-    onSaved();
-  }
-  return (
-    <form className="weekly-review" onSubmit={submit}>
-      <p className="eyebrow">Revisión semanal</p>
-      {prev?.change && (
-        <div className="wr-prev">
-          <p>La semana pasada decidiste probar: <em>{prev.change}</em>. ¿Te sirvió?</p>
-          <div className="segmented" role="radiogroup" aria-label="¿Sirvió el cambio?">
-            {VERDICTS.map((v) => (
-              <button key={v.id} type="button" role="radio" aria-checked={verdict === v.id} className={verdict === v.id ? 'seg on' : 'seg'} onClick={() => setVerdict(v.id)}>{v.name}</button>
-            ))}
-          </div>
-        </div>
-      )}
-      <label className="field"><span>¿Qué funcionó?</span>
-        <textarea id="wr-worked" rows={2} maxLength={400} value={worked} onChange={(e) => setWorked(e.target.value)} placeholder="Lo que te hizo avanzar y quieres repetir" /></label>
-      <label className="field"><span>¿Qué no funcionó?</span>
-        <textarea id="wr-failed" rows={2} maxLength={400} value={failed} onChange={(e) => setFailed(e.target.value)} placeholder="Dónde perdiste tiempo o energía" /></label>
-      <label className="field"><span>¿Qué cambio pruebas esta semana?</span>
-        <input id="wr-change" maxLength={200} value={change} onChange={(e) => setChange(e.target.value)} placeholder="Uno solo y concreto. Ej.: Deep Work antes de mirar el móvil" /></label>
-      <label className="field"><span>¿Qué es lo más importante esta semana?</span>
-        <input id="wr-focus" maxLength={200} value={focus} onChange={(e) => setFocus(e.target.value)} placeholder="El resultado que, si lo consigues, hace buena la semana" /></label>
-      {stale > 0 && <p className="muted small-text"><Icon name="info" /> Tienes {stale} {stale === 1 ? 'misión' : 'misiones'} para limpiar en Misiones.</p>}
-      {idleKingdoms.length > 0 && <p className="muted small-text"><Icon name="hourglass" /> {idleKingdoms.length === 1 ? `El reino ${idleKingdoms[0].name} lleva` : `${idleKingdoms.length} reinos llevan`} {STALE_KINGDOM_DAYS} días o más parado{idleKingdoms.length === 1 ? '' : 's'}: sigue con él o ciérralo como monumento en Reinos.</p>}
-      <button type="submit" className="primary"><Icon name="save" /> Guardar la revisión</button>
-    </form>
   );
 }
