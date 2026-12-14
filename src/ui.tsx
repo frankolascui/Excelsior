@@ -1,12 +1,14 @@
 // Piezas de interfaz compartidas entre pantallas.
 import { sureThen } from './confirm';
 import { useEffect, useLayoutEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
-import type { AttributeRewards, GameState, Habit, Impact, Quest, QuestType } from './types';
-import { ATTRIBUTES, attributeHistory, attributeLevel, attributeXp, formatAttrXp, habitRewards, questRewards } from './attributes';
+import type { GameState, Habit, Impact, Quest, QuestType } from './types';
+import { avatarInfo, formatNum } from './avatars';
+import { measures } from './measures';
+import type { IconName } from './icon-data';
 import {
   daysUntil, CUSTOM_LIMITS, dayKey, deepWorkMinutesOnDay, FOCUS_HABIT_RULES, habitAtRisk, habitPausedOn, impactOf, TYPE_IMPACT, habitDayCount, habitStreak, habitWeekCount, habitXp, isHabitDone, levelInfo, QUEST_LABEL, repeatLabel, questXp, shiftDay, totalXp, XP_RULES,
 } from './game';
-import { CustomizeToggle, InlineEdit, RewardEditor, sameRewards, type CustomValue } from './customize';
+import { CustomizeToggle, InlineEdit, XpEditor, type CustomValue } from './customize';
 import { DatePicker, dayWords, ImpactPicker, RepeatPicker } from './pickers';
 import { IMPACTS } from './priorities';
 
@@ -160,11 +162,11 @@ export function QuestItem({
   const canSplit = !done && !!onAddChild;
   const hasTools = !done && !!(onDeadline || canSplit || onRepeat || onEdit || onDelete || onBlock);
   if (editing && onEdit) {
-    const initial: CustomValue = { xp: quest.xp, rewards: quest.rewards ?? (quest.focus ? questRewards(quest.type, quest.title, quest.focus) : undefined) };
+    const initial: CustomValue = { xp: quest.xp };
     return (
       <li className="item editing">
         <InlineEdit
-          name={quest.title} label="Nombre de la misión" autoXp={XP_RULES.quest[quest.type]} autoRewards={(t) => questRewards(quest.type, t)}
+          name={quest.title} label="Nombre de la misión" autoXp={XP_RULES.quest[quest.type]}
           initial={initial} maxXp={CUSTOM_LIMITS.questXp} idPrefix={`edit-${quest.id}`}
           onSave={(t, v) => { onEdit(t, v); setEditing(false); }} onCancel={() => setEditing(false)}
         />
@@ -262,13 +264,12 @@ export function QuickAddQuest({
   const [custom, setCustom] = useState<CustomValue>({});
   const [more, setMore] = useState(false);
   const [open, setOpen] = useState(false);
-  const isCustom = custom.xp !== undefined || custom.rewards !== undefined;
+  const isCustom = custom.xp !== undefined;
   const extras = !!deadline || !!repeat || isCustom;
   function submit(e: FormEvent) {
     e.preventDefault();
     if (!title.trim()) return;
-    const rewards = custom.rewards && !sameRewards(custom.rewards, questRewards(type, title)) ? custom.rewards : undefined;
-    onAdd(title, type, { xp: custom.xp, rewards, deadline: fixedDeadline ?? (deadline || undefined), repeat: repeat ?? undefined, impact: TYPE_IMPACT[type] });
+    onAdd(title, type, { xp: custom.xp, deadline: fixedDeadline ?? (deadline || undefined), repeat: repeat ?? undefined, impact: TYPE_IMPACT[type] });
     setTitle('');
     setDeadline('');
     setRepeat(null);
@@ -310,7 +311,7 @@ export function QuickAddQuest({
         </div>
       )}
       {more && open && (
-        <RewardEditor autoXp={XP_RULES.quest[type]} autoRewards={questRewards(type, title)} value={custom} onChange={setCustom} maxXp={CUSTOM_LIMITS.questXp} idPrefix="new-quest" />
+        <XpEditor autoXp={XP_RULES.quest[type]} value={custom} onChange={setCustom} maxXp={CUSTOM_LIMITS.questXp} idPrefix="new-quest" />
       )}
     </form>
   );
@@ -396,7 +397,7 @@ export function HabitItem({
   onBlock?: (w: BlockWhen) => void;
   /** Asa para ordenar arrastrando (la pone la lista). */
   handle?: ReactNode;
-  /** En Hoy: sin XP ni atributos (están en Hábitos). */
+  /** En Hoy: sin XP (está en Hábitos). */
   compact?: boolean;
 }) {
   // Hábitos del sistema (apuntar la noche, repasar): no se marcan ni se editan; pulsarlos te lleva a hacerlos.
@@ -416,12 +417,11 @@ export function HabitItem({
   const [prog, setProg] = useState(() => progressionDraft(habit));
   const [perDayDraft, setPerDayDraft] = useState(habit.perDay ?? 1);
   if (editing && onEdit) {
-    const auto = habitRewards(habit.name);
     return (
       <li className="item editing">
         <InlineEdit
-          name={habit.name} label="Nombre del hábito" autoXp={XP_RULES.habit} autoRewards={(n) => habitRewards(n)}
-          initial={{ xp: habit.xp, rewards: sameRewards(habit.rewards, auto) ? undefined : habit.rewards }}
+          name={habit.name} label="Nombre del hábito" autoXp={XP_RULES.habit}
+          initial={{ xp: habit.xp }}
           maxXp={CUSTOM_LIMITS.habitXp} idPrefix={`edit-${habit.id}`}
           extra={<>
             <PerDayInput id={`edit-${habit.id}-perday`} value={perDayDraft} onChange={setPerDayDraft} />
@@ -510,7 +510,6 @@ export function HabitItem({
             {!compact && (
               <div className="habit-detail-foot">
                 <span className="mono xp-tag">+{habitXp(habit)} XP</span>
-                <RewardTags rewards={habit.rewards} />
                 <span className="habit-detail-actions">
                   {onDelete && <button className="ghost small danger" onClick={() => sureThen({ title: `¿Borrar el hábito «${habit.name}»?`, message: 'Se borra también su historial y su racha.', confirmLabel: 'Borrar hábito' }, onDelete)} aria-label={`Borrar ${habit.name}`} title="Borrar"><Icon name="trash" /> Borrar</button>}
                 </span>
@@ -547,72 +546,33 @@ export function ConfirmButton({ label, confirmLabel, onConfirm }: { label: strin
   );
 }
 
-/** Símbolos compactos del XP de atributo que da una acción (p. ej. [puño]+5 [martillo]+5). */
-export function RewardTags({ rewards }: { rewards: AttributeRewards }) {
-  const items = ATTRIBUTES.filter((a) => (rewards[a.id] ?? 0) > 0);
-  if (items.length === 0) return null;
+/** Las cuatro medidas de progreso: Títulos, Social, Deep Work y Salud (ver measures.ts). */
+export function MeasureList({ state }: { state: GameState }) {
+  const m = measures(state, Date.now());
+  const av = avatarInfo(state, Date.now());
+  const rows: { id: string; icon: IconName; name: string; level: string; progress: number; text: string; idle: boolean; tip: string }[] = [
+    { id: 'titulo', icon: m.title.icon, name: 'Título', level: m.title.name, progress: av.progress, idle: false,
+      text: av.next ? `${av.met}/${av.requirements.length} requisitos` : 'El más alto', tip: 'Tu título actual. Sube con el nivel y las hazañas de tu camino.' },
+    { id: 'social', icon: 'attr-conexion', name: 'Social', level: `Nv ${m.social.level}`, progress: m.social.progress, idle: m.social.value === 0,
+      text: m.social.value ? `${formatNum(m.social.value)} XP de gremio` : 'Sube con los gremios', tip: 'Solo sube con los encargos de gremio. No bloquea ningún título.' },
+    { id: 'deepwork', icon: 'hourglass', name: 'Deep Work', level: `Nv ${m.deepWork.level}`, progress: m.deepWork.progress, idle: m.deepWork.value === 0,
+      text: `${formatNum(Math.floor(m.deepWork.value * 10) / 10)} h de foco`, tip: 'Horas de foco acumuladas.' },
+    { id: 'salud', icon: 'caduceus', name: 'Salud', level: `Nv ${m.health.level}`, progress: m.health.progress, idle: m.health.value === 0,
+      text: `${m.health.value} ${m.health.value === 1 ? 'semana constante' : 'semanas constantes'}`, tip: 'Semanas constantes del Reino de la Salud.' },
+  ];
   return (
-    <span className="rewards mono" aria-label={items.map((a) => `+${formatAttrXp(rewards[a.id]!)} ${a.name}`).join(', ')}>
-      {items.map((a) => (
-        <span key={a.id}>
-          <Icon name={a.icon} className={`attr-ico a-${a.id}`} />+{formatAttrXp(rewards[a.id]!)}
-        </span>
+    <ul className="attrs detailed">
+      {rows.map((r) => (
+        <li key={r.id} className={r.idle ? 'attr idle' : 'attr'} title={r.tip}>
+          <span className="attr-icon" aria-hidden="true"><Icon name={r.icon} /></span>
+          <span className="attr-name">{r.name}</span>
+          <span className="attr-level mono">{r.level}</span>
+          <div className="attr-bar" role="progressbar" aria-label={`${r.name}: ${r.text}`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(r.progress * 100)}>
+            <div style={{ width: `${Math.min(100, r.progress * 100)}%` }} />
+          </div>
+          <span className="attr-xp mono">{r.text}</span>
+        </li>
       ))}
-    </span>
-  );
-}
-
-export function AttributeList({ state, detailed = false }: { state: GameState; detailed?: boolean }) {
-  const xp = attributeXp(state);
-  const level = levelInfo(totalXp(state)).level;
-  const [open, setOpen] = useState<string | null>(null);
-  // En Personaje (detailed) cada atributo es una línea; su explicación sale al pulsar el nombre.
-  const name = (a: (typeof ATTRIBUTES)[number]) => detailed
-    ? <button type="button" className="attr-name attr-open" aria-expanded={open === a.id} onClick={() => setOpen(open === a.id ? null : a.id)}>{a.name} <Icon name="chevron-down" /></button>
-    : <span className="attr-name">{a.name}</span>;
-  const desc = (a: (typeof ATTRIBUTES)[number]) => (
-    <span className="attr-desc">
-      <strong className="attr-tagline">{a.tagline}</strong> {a.desc}
-      <span className="attr-gains"><span className="eyebrow-inline">Sube con</span> {a.gains}</span>
-      <span className="muted">Ej.: {a.examples}</span>
-    </span>
-  );
-  return (
-    <ul className={detailed ? 'attrs detailed' : 'attrs'}>
-      {ATTRIBUTES.map((a) => {
-        const lvl = attributeLevel(xp[a.id]);
-        const isOpen = detailed && open === a.id;
-        const last = isOpen ? attributeHistory(state, a.id).slice(-1)[0] : undefined;
-        const asleep = a.unlockLevel !== undefined && level < a.unlockLevel;
-        if (asleep) {
-          return (
-            <li key={a.id} className="attr idle asleep" title={detailed ? undefined : `${a.tagline} ${a.desc}`}>
-              <span className="attr-icon" aria-hidden="true"><Icon name="lock" /></span>
-              {name(a)}
-              <span className="attr-level mono">Nv {a.unlockLevel}</span>
-              <span className="attr-asleep-text">{detailed ? `Se despierta en el nivel ${a.unlockLevel}` : `Atributo avanzado: se despierta en el nivel global ${a.unlockLevel}. Lo que hagas antes ya cuenta.`}</span>
-              {isOpen && desc(a)}
-            </li>
-          );
-        }
-        return (
-          <li key={a.id} className={xp[a.id] === 0 ? 'attr idle' : 'attr'} title={detailed ? undefined : `${a.tagline} ${a.desc}`}>
-            <span className={`attr-icon a-${a.id}`} aria-hidden="true"><Icon name={a.icon} /></span>
-            {name(a)}
-            <span className="attr-level mono">Nv {lvl.level}</span>
-            <div className="attr-bar" role="progressbar" aria-label={`${a.name}: ${formatAttrXp(lvl.current)} de ${lvl.needed} XP`} aria-valuemin={0} aria-valuemax={lvl.needed} aria-valuenow={lvl.current}>
-              <div style={{ width: `${Math.min(100, lvl.progress * 100)}%` }} />
-            </div>
-            <span className="attr-xp mono">{formatAttrXp(xp[a.id])} XP</span>
-            {isOpen && desc(a)}
-            {isOpen && (
-              <span className="attr-last">
-                {last ? `Último: +${formatAttrXp(last.amount)} · ${last.label}` : 'Aún sin progreso'}
-              </span>
-            )}
-          </li>
-        );
-      })}
     </ul>
   );
 }

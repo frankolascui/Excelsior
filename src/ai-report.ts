@@ -1,9 +1,8 @@
 // Informe semanal para la IA: todo lo que apuntaste en una semana (lunes a domingo), en texto Markdown
 // compacto para copiarlo y pegarlo en un chat con una IA. Solo lee la partida y las noches: no guarda nada.
-import type { AttributeId, DeepWorkSession, GameState, Habit, Quest } from './types';
+import type { DeepWorkSession, GameState, Habit, Quest } from './types';
 import type { Night } from './health';
 import { nightStats } from './health';
-import { ATTRIBUTES } from './attributes';
 import { ACHIEVEMENTS } from './achievements';
 import { bossStatus } from './bosses';
 import { dayKey, habitDayCount, habitPausedOn, impactOf, isHabitDone, levelInfo, shiftDay, totalXp } from './game';
@@ -98,8 +97,6 @@ export function weeklyAiReport(s: GameState, monday: string, now: number, nights
   const weekNights = nights.filter((n) => inDays(n.fecha)).sort((a, b) => a.fecha.localeCompare(b.fecha));
   const logs = (s.dayLogs ?? []).filter((d) => inDays(d.day)).sort((a, b) => a.day.localeCompare(b.day));
   const activeDays = new Set(txs.map((t) => dayKey(t.at))).size;
-  const gains = Object.fromEntries(ATTRIBUTES.map((a) => [a.id, 0])) as Record<AttributeId, number>;
-  for (const t of txs) for (const [id, n] of Object.entries(t.attributes ?? {})) gains[id as AttributeId] += n ?? 0;
   const habits = [...s.habits, ...(s.retiredHabits ?? []).filter((h) => s.habitCompletions.some((c) => c.habitId === h.id && inDays(c.day)))]
     .filter((h) => dayKey(h.createdAt) <= sunday);
 
@@ -114,7 +111,6 @@ export function weeklyAiReport(s: GameState, monday: string, now: number, nights
   if (sessions.length) L.push(`- Deep Work: ${hm(dwMin)} de foco en ${sessions.length} ${sessions.length === 1 ? 'sesión' : 'sesiones'}${focus !== null ? ` · foco medio ${focus} %` : ''}${productive ? ` · ${productive.toFixed(1).replace('.', ',')} h productivas (sesiones valoradas)` : ''}`);
   if (study.length) L.push(`- Academy: ${study.length} repasos, ${study.reduce((n, x) => n + (x.study?.cards ?? 0), 0)} tarjetas`);
   L.push(`- Misiones cerradas: ${closed.length} · hábitos marcados: ${s.habitCompletions.filter((c) => inDays(c.day)).length}`);
-  L.push(`- Atributos ganados: ${ATTRIBUTES.filter((a) => gains[a.id] > 0).map((a) => `${a.name} +${Math.round(gains[a.id] * 10) / 10}`).join(', ') || 'ninguno'}`);
   if (weekNights.length) {
     const sleeps = weekNights.map((n) => nightStats(n).sleepMin).filter((m): m is number => m != null);
     const kgs = weekNights.map((n) => n.cuerpo.peso_kg).filter((k): k is number => k != null);

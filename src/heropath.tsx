@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { useFold } from './fold';
 import type { GameState } from './types';
-import { AVATARS, avatarInfo, avatarRequirements, requirementStatus } from './attributes';
+import { AVATARS, avatarInfo, avatarRequirements, requirementStatus } from './avatars';
 import { AvatarPortrait, initialOf } from './portrait';
 import { DEFAULT_GUIDE } from './tutorial';
 import { Birds, Clouds, Mist, ShootingStars } from './sky-fx';

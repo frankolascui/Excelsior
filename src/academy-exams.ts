@@ -70,7 +70,7 @@ export function simQuestTitle(sim: Pick<SimSummary, 'title'>, subject: string): 
 }
 
 /**
- * Cada simulacro sin entregar es una misión (impacto medio, Sabiduría). Su fecha límite la da `deadlineFor`
+ * Cada simulacro sin entregar es una misión (impacto medio, biblioteca). Su fecha límite la da `deadlineFor`
  * (el día que el plan del examen le asigna). Un simulacro entregado o borrado en Academy quita su misión pendiente;
  * las misiones ya completadas no se tocan. Las que borraste a mano (`academyIgnored`) no vuelven.
  */
@@ -102,7 +102,7 @@ export function syncSimulacros(
 function simQuest(sim: SimSummary, subject: string, deadline: string | undefined, prev?: Quest, now = 0): Quest {
   const q: Quest = prev
     ? { ...prev, title: simQuestTitle(sim, subject) }
-    : { id: simQuestId(sim.id), title: simQuestTitle(sim, subject), type: 'side', impact: 'medio', focus: 'sabiduria', createdAt: now, completedAt: null, academy: { simId: sim.id, subjectId: sim.subject_id } };
+    : { id: simQuestId(sim.id), title: simQuestTitle(sim, subject), type: 'side', impact: 'medio', building: 'biblioteca', createdAt: now, completedAt: null, academy: { simId: sim.id, subjectId: sim.subject_id } };
   if (deadline) q.deadline = deadline; else delete q.deadline;
   return q;
 }
@@ -131,7 +131,7 @@ export function syncPlannedSims(
       const id = planSimId(exam.id, n);
       wanted.set(id, {
         id: `${SIM_QUEST_PREFIX}${id}`, title: `Simulacro ${n} de ${subject}${exam.title.trim() ? ` (${exam.title.trim()})` : ''}`,
-        type: 'side', impact: 'medio', focus: 'sabiduria', createdAt: now, completedAt: null,
+        type: 'side', impact: 'medio', building: 'biblioteca', createdAt: now, completedAt: null,
         deadline: simDay(exam.date, n, today, zone) ?? exam.date,
         academy: { simId: id, subjectId: exam.subject_id, plan: { examId: exam.id, n } },
       });
@@ -201,7 +201,7 @@ export function syncPlanTasks(s: GameState, store: DayPlanStore, exams: ExamDate
         if (t.kind === 'simulacro' || !t.key) continue;
         const subject = names.get(t.subjectId) ?? 'Academy';
         wanted.set(t.key, {
-          id: `${TASK_QUEST_PREFIX}${t.key}`, title: `${subject}: ${t.text}`, type: 'side', impact: 'bajo', focus: 'sabiduria',
+          id: `${TASK_QUEST_PREFIX}${t.key}`, title: `${subject}: ${t.text}`, type: 'side', impact: 'bajo', building: 'biblioteca',
           createdAt: now, completedAt: null, deadline: day,
           academy: { simId: t.key, subjectId: t.subjectId, task: { examId, day, kind: t.kind, topicId: t.topicId, href: taskHref(t) } },
         });

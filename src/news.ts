@@ -16,6 +16,21 @@ export interface NewsEntry {
 /** La más nueva primero. Al publicar una versión, añade su entrada arriba y sube APP_VERSION en version.ts. */
 export const NEWS: NewsEntry[] = [
   {
+    version: '4.1', date: '2026-12-14', title: 'Menos números, más claro',
+    groups: [
+      { name: 'Progreso', items: [
+        'Adiós a los atributos (Voluntad, Sabiduría, Maestría, Conexión e Impacto).',
+        'En Personaje ves cuatro medidas: Título, Social, Deep Work y Salud.',
+        'Social sube solo con los gremios y no bloquea ningún título.',
+        'Los títulos piden horas de Deep Work, rachas y hazañas. Los que ya tienes se quedan.',
+      ] },
+      { name: 'Arena y reinos', items: [
+        'Los bosses se hieren con XP, Deep Work u hábitos.',
+        'Al construir eliges el edificio directamente.',
+      ] },
+    ],
+  },
+  {
     version: '4.0', date: '2026-12-07', title: 'Estudio a tu medida',
     groups: [
       { name: 'Plan de estudio', items: [

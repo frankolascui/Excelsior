@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import type { GameState } from './types';
 import { tok } from './icons';
 import { emptyState, levelInfo, migrate, totalXp } from './game';
-import { avatarInfo, ensureAscended, rebalance } from './attributes';
+import { avatarInfo, ensureAscended } from './avatars';
 import { sfx } from './sfx';
 import { confetti } from './confetti';
 import { bossLoot, bossStatus } from './bosses';
@@ -32,7 +32,7 @@ function load(): GameState {
     raw = localStorage.getItem(KEY);
     if (raw) {
       const parsed = JSON.parse(raw);
-      if (supportsSave(parsed)) return rebalance(ensureAscended(migrate(parsed), Date.now())); // primero se congela el avatar, luego se reequilibra
+      if (supportsSave(parsed)) return ensureAscended(migrate(parsed), Date.now()); // se congela el avatar de las partidas anteriores a los rituales
     }
   } catch {
     /* almacenamiento no disponible o partida ilegible */
@@ -113,7 +113,7 @@ export function useGame() {
     reconciled.current = userId;
     const sync = startSync({
       get: () => latest.current, adopt: (remote) => adopt(remote), conflict: setConflict, supports: supportsSave,
-      normalize: (remote) => rebalance(ensureAscended(migrate(remote as unknown as Parameters<typeof migrate>[0]), Date.now())),
+      normalize: (remote) => ensureAscended(migrate(remote as unknown as Parameters<typeof migrate>[0]), Date.now()),
       merged: () => toast('Partida unida con la de tu otro dispositivo', 'info'),
       outdated: () => toast('Tu partida de la nube es de una versión más nueva. Recarga la página para actualizar la app.', 'info', 9000),
     });
@@ -137,7 +137,7 @@ export function useGame() {
 
   /** Sustituye la partida en pantalla por otra (de la nube o de otra pestaña) sin celebrar lo que ya pasó. */
   function adopt(remote: GameState, normalize = true): GameState {
-    const next = normalize ? rebalance(ensureAscended(migrate(remote as unknown as Parameters<typeof migrate>[0]), Date.now())) : remote;
+    const next = normalize ? ensureAscended(migrate(remote as unknown as Parameters<typeof migrate>[0]), Date.now()) : remote;
     prevLevel.current = levelInfo(totalXp(next)).level;
     prevReady.current = readyFor(next);
     prevDefeated.current = defeatedIds(next);

@@ -4,7 +4,6 @@ import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'rea
 import type { Game } from './screens';
 import { adminReadOnly, useCloud } from './cloud';
 import { sfx } from './sfx';
-import { ATTRIBUTES } from './attributes';
 import { AvatarPortrait, initialOf } from './portrait';
 import { freshMe, Leaderboard } from './ranking-ui';
 import {
@@ -41,7 +40,6 @@ export function ProfileDialog({ game, p, onClose }: { game: Game; p: PublicProfi
   const me = useCloud().userId!;
   const rel = relationWith(me, p.user_id, rows);
   const [confirm, setConfirm] = useState(false);
-  const attrs = p.stats?.attrs ?? {};
   return (
     <div className="overlay" role="dialog" aria-modal="true" aria-labelledby="pf-h" onClick={onClose}>
       <div className="overlay-card profile-card" onClick={(e) => e.stopPropagation()}>
@@ -56,14 +54,10 @@ export function ProfileDialog({ game, p, onClose }: { game: Game; p: PublicProfi
           </div>
         </div>
         {p.bio ? <p className="profile-bio">{p.bio}</p> : <p className="muted small-text">Sin biografía todavía.</p>}
-        <ul className="profile-attrs">
-          {ATTRIBUTES.filter((a) => attrs[a.id]).map((a) => (
-            <li key={a.id}><Icon name={a.icon} className={`attr-ico a-${a.id}`} /> {a.name} <strong className="mono">Nv {attrs[a.id]}</strong></li>
-          ))}
-        </ul>
         <div className="profile-stats mono">
           <span><Icon name="trophy" /> {p.stats?.achievements ?? 0} logros</span>
           {!!p.stats?.trophies && <span><Icon name="medal" /> {p.stats.trophies} {p.stats.trophies === 1 ? 'trofeo' : 'trofeos'}</span>}
+          {(p.stats?.social ?? 1) > 1 && <span><Icon name="attr-conexion" /> Nivel social {p.stats?.social}</span>}
           <span><Icon name="hourglass" /> {p.stats?.deepHours ?? 0} h de Deep Work</span>
           <span><Icon name="crossed-swords" /> {p.stats?.bosses ?? 0} bosses</span>
         </div>

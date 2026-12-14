@@ -152,7 +152,7 @@ function ChallengeCard({ game, c, now }: { game: Game; c: ChallengeRow; now: num
     game.act((s) => claimReward(s, c, Date.now(), { me, guild: g.guild?.name }));
     sfx.purchase();
     confetti({ count: 140 });
-    game.toast(`+${t?.reward ?? 0} XP para ti · Conexión y Voluntad · estandarte al inventario`, 'level');
+    game.toast(`+${t?.reward ?? 0} XP para ti · sube tu nivel social · estandarte al inventario`, 'level');
     if (c.mvp === me && t) window.setTimeout(() => game.toast(`{i:medal} ¡Eres el MVP del encargo! +${mvpCoins(t)} {i:coin}`, 'level'), 900);
   }
   return (

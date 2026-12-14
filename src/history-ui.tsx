@@ -1,7 +1,6 @@
 // Historial en Ajustes: el informe semanal para la IA (cualquier semana) y lo último que has ganado.
 import { useState } from 'react';
 import type { GameState } from './types';
-import { RewardTags } from './ui';
 import { Fold } from './fold';
 import { Icon } from './icons';
 import { useHealth } from './health-store';
@@ -73,7 +72,7 @@ export function XpHistory({ state }: { state: GameState }) {
           {history.map((t) => (
             <li key={t.id} className="row-between">
               <span><span className="muted">{SOURCE[t.source]} · </span>{t.label}</span>
-              <span className="mono"><RewardTags rewards={t.attributes ?? {}} /> +{t.amount} <span className="muted">{new Date(t.at).toLocaleDateString('es-ES', { day: 'numeric', month: 'short' })}</span></span>
+              <span className="mono">+{t.amount} <span className="muted">{new Date(t.at).toLocaleDateString('es-ES', { day: 'numeric', month: 'short' })}</span></span>
             </li>
           ))}
         </ul>

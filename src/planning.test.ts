@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { addQuest, createProfile, daysUntil, emptyState, pendingQuests, setQuestDeadline } from './game';
-import { completeRitual, dueReview, extendGoal, recordReview, reviewDays } from './attributes';
+import { completeRitual, dueReview, extendGoal, recordReview, reviewDays } from './avatars';
 import { monthGrid } from './calendar';
 
 const NOW = new Date(2026, 9, 6, 10, 0).getTime();

@@ -385,13 +385,11 @@ input:focus, textarea:focus { outline: none; border-color: var(--gold); }
 .attr-xp { font-size: 13px; color: var(--muted); text-align: right; }
 .attr-bar { height: 8px; border-radius: 99px; background: var(--surface-2); overflow: hidden; }
 .attr-bar > div { height: 100%; background: var(--gold); border-radius: 99px; transition: width 0.5s ease; }
-.attr-last { grid-column: 2 / -1; font-size: 13px; color: var(--muted); margin-top: -6px; overflow-wrap: anywhere; }
 .today-line { color: var(--muted); font-size: 14.5px; }
 .today-line strong { color: var(--fg); font-weight: 500; }
 @media (max-width: 480px) {
   .attr { grid-template-columns: 24px 1fr 44px 56px; }
   .attr-bar { grid-column: 2 / -1; grid-row: 2; }
-  .attr-last { grid-row: 3; margin-top: 0; }
 }
 .reqs { list-style: none; margin: 4px 0 0; padding: 0; display: flex; flex-direction: column; gap: 4px; font-size: 14px; }
 .req { color: var(--muted); }
@@ -790,8 +788,6 @@ button.mode-card:hover { transform: translateY(-2px); box-shadow: 0 0 0 1px colo
 .chronicle { border: 1.5px solid transparent; background: linear-gradient(#0e0e15, #09090e) padding-box, var(--grad) border-box; box-shadow: var(--glow); }
 .chron-stats { display: flex; flex-wrap: wrap; gap: 8px 18px; margin: 8px 0; }
 .chron-stats b { font-size: 18px; }
-.chron-attrs { display: flex; gap: 12px; flex-wrap: wrap; font-family: var(--mono); font-size: 14px; margin-bottom: 6px; }
-.chron-attrs .weak { color: var(--danger); }
 .tour-portrait svg { width: 82%; height: 82%; }
 .guide-eye { filter: drop-shadow(0 0 3px var(--c1)); animation: eye-glow 2.4s ease-in-out infinite; }
 @keyframes eye-glow { 50% { opacity: 0.45; } }
@@ -1030,9 +1026,6 @@ i.q-side { background: var(--side); }
 .chron-oath p { margin: 0; }
 
 /* Deep Work: tipo de trabajo */
-.attr-desc { grid-column: 2 / -1; font-size: 13.5px; line-height: 1.45; margin-top: -4px; }
-.attr.asleep .attr-asleep-text { grid-column: 4 / -1; font-size: 12.5px; color: var(--muted); }
-@media (max-width: 640px) { .attr.asleep .attr-asleep-text { grid-column: 2 / -1; } }
 
 /* Hábitos semanales */
 .freq-select { width: auto; background: var(--bg); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; color: inherit; font: inherit; color-scheme: dark; }
@@ -1256,7 +1249,6 @@ i.q-side { background: var(--side); }
 /* Deep Work: qué vas a hacer y Pomodoro */
 .dw-intent { display: grid; gap: 6px; margin-bottom: 4px; font-size: 15px; }
 .dw-intent input { width: 100%; }
-.dw-area { margin: 0 0 12px; }
 .pomo-dots { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; max-width: 220px; margin: 0 auto; }
 .pomo-dots i { width: 12px; height: 12px; border-radius: 50%; border: 2px solid color-mix(in srgb, var(--c1) 60%, transparent); }
 .pomo-dots i.on { background: var(--c1); box-shadow: 0 0 10px color-mix(in srgb, var(--c1) 70%, transparent); border-color: var(--c1); }
@@ -1327,7 +1319,6 @@ i.q-side { background: var(--side); }
 .profile-card { position: relative; width: min(480px, 100%); }
 .close-x { position: absolute; top: 10px; right: 10px; font-size: 22px; }
 .profile-bio { white-space: pre-wrap; overflow-wrap: anywhere; }
-.profile-attrs { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 6px; font-size: 14px; }
 .profile-stats { display: flex; flex-wrap: wrap; gap: 6px 16px; color: var(--muted); font-size: 13px; }
 .danger-text { color: var(--danger); }
 @media (max-width: 760px) {
@@ -1414,11 +1405,8 @@ i.q-side { background: var(--side); }
 .guild-fight { display: flex; flex-direction: column; align-items: center; gap: 10px; text-align: center; padding: 10px 0 4px; }
 
 /* Descripción de atributos: frase, qué es, con qué sube y ejemplos */
-.attr-desc { display: flex; flex-direction: column; gap: 2px; }
 /* Personaje: con la explicación de cada atributo, dos columnas en pantallas anchas para no alargar la página. */
 @media (min-width: 900px) { .attrs.detailed { display: grid; grid-template-columns: 1fr 1fr; gap: 14px 28px; } }
-.attr-tagline { color: var(--fg); font-weight: 600; }
-.attr-gains { color: color-mix(in srgb, var(--fg) 82%, var(--muted)); }
 .eyebrow-inline { font-family: var(--mono); font-size: 10.5px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--c1); margin-right: 4px; }
 .day-cal-scroll { max-width: 100%; overflow-x: auto; scrollbar-width: thin; }
 
@@ -1705,16 +1693,7 @@ svg .node-icon { color: var(--fg); }
 .item.done:has(> .item-body > .habit-detail) > :not(.check) { opacity: 1; }
 
 /* ---------- Personaje más tranquilo (V3.5) ---------- */
-.attr-open { background: none; border: 0; padding: 0; color: inherit; font: inherit; font-weight: 500; cursor: pointer; text-align: left; display: inline-flex; align-items: center; gap: 4px; }
-.attr-open .ico-line { opacity: .45; transition: transform .2s; }
-.attr-open[aria-expanded='true'] .ico-line { transform: rotate(180deg); }
-.attr-open:hover { color: var(--c1); }
-.attrs.detailed .attr-desc { margin-top: 0; font-size: 13px; color: var(--muted); }
-.attrs.detailed .attr-desc .attr-tagline { color: var(--fg); }
-.attrs.detailed .attr-last { margin-top: 0; }
-.attrs.detailed .attr.asleep .attr-asleep-text { font-size: 12.5px; }
 @media (min-width: 900px) { .attrs.detailed { gap: 10px 28px; align-items: start; } }
-@media (max-width: 480px) { .attrs.detailed .attr-last { grid-row: auto; } }
 .attr-bar { height: 6px; }
 .heat-1 { fill: color-mix(in srgb, var(--c2) 22%, #0b0b0f); background: color-mix(in srgb, var(--c2) 22%, #0b0b0f); }
 .heat-2 { fill: color-mix(in srgb, var(--c2) 42%, #0b0b0f); background: color-mix(in srgb, var(--c2) 42%, #0b0b0f); }

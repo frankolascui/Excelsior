@@ -1,13 +1,12 @@
 // Academy dentro del juego (V3): repasar tarjetas cuenta como Deep Work de estudio y es un hábito.
 // - Cada sesión de repaso se guarda como una sesión de Deep Work (área «estudio»): da 1 XP por minuto
-//   de repaso real, como cualquier foco, y sube Sabiduría. El tiempo se mide por tarjeta (máximo 2 min cada una)
+//   de repaso real, como cualquier foco. El tiempo se mide por tarjeta (máximo 2 min cada una)
 //   para que dejar la pantalla abierta no cuente.
 // - El hábito del sistema «Estudiar» se marca solo el día que vacías la cola, repasas una ronda (8 tarjetas)
 //   o entregas un simulacro (V3.5: antes solo contaban las tarjetas y se llamaba «Repasar las tarjetas»).
 // - Vaciar la cola del día da un pequeño bonus (una vez al día).
 import type { DeepWorkSession, GameState, Habit } from './types';
 import { checkFocusHabit, completeQuest, dayKey, toggleHabit, uid, XP_RULES, type ActionResult } from './game';
-import { deepWorkRewards } from './attributes';
 import { pendingSimQuest } from './academy-exams';
 
 export const ACADEMY_HABIT_ID = 'sys-academy';
@@ -25,7 +24,7 @@ export const academyFounded = (s: GameState) => s.habits.some((h) => h.id === AC
 
 export function foundAcademy(s: GameState, now: number): GameState {
   if (academyFounded(s)) return s;
-  const habit: Habit = { id: ACADEMY_HABIT_ID, name: ACADEMY_HABIT_NAME, frequency: 'daily', createdAt: now, rewards: { sabiduria: 1 }, system: 'academy' };
+  const habit: Habit = { id: ACADEMY_HABIT_ID, name: ACADEMY_HABIT_NAME, frequency: 'daily', createdAt: now, system: 'academy' };
   return { ...s, habits: [...s.habits, habit] };
 }
 
@@ -60,20 +59,20 @@ export function recordStudy(s: GameState, run: StudyRun, now: number): ActionRes
   let capped = false;
   const minutes = Math.min(studyMinutes(run), XP_RULES.maxSessionMinutes);
   const session: DeepWorkSession = {
-    id: uid(), questId: null, label: run.label ? `Repaso · ${run.label}` : 'Repaso de tarjetas', area: 'estudio',
+    id: uid(), questId: null, label: run.label ? `Repaso · ${run.label}` : 'Repaso de tarjetas',
     startedAt: run.startedAt, endedAt: now, minutes, focusPct: 100,
     study: { cards: run.durations.length, cleared: run.cleared },
   };
   state = { ...state, sessions: [...state.sessions, session] };
   if (minutes >= XP_RULES.minSessionMinutes) {
     const amount = minutes * XP_RULES.deepWorkPerMinute;
-    state = { ...state, xp: [...state.xp, { id: uid(), at: now, amount, source: 'deepwork', sourceId: session.id, label: session.label, attributes: deepWorkRewards(minutes, 'estudio') }] };
+    state = { ...state, xp: [...state.xp, { id: uid(), at: now, amount, source: 'deepwork', sourceId: session.id, label: session.label }] };
     xp += amount;
   }
   const today = dayKey(now);
   const bonusId = `study-clear:${today}`;
   if (run.cleared && !state.xp.some((t) => t.sourceId === bonusId)) {
-    state = { ...state, xp: [...state.xp, { id: uid(), at: now, amount: STUDY_RULES.clearBonus, source: 'deepwork', sourceId: bonusId, label: 'Cola de repaso vacía', attributes: { sabiduria: 1, voluntad: 1 } }] };
+    state = { ...state, xp: [...state.xp, { id: uid(), at: now, amount: STUDY_RULES.clearBonus, source: 'deepwork', sourceId: bonusId, label: 'Cola de repaso vacía' }] };
     xp += STUDY_RULES.clearBonus;
   }
   const done = state.habitCompletions.some((c) => c.habitId === ACADEMY_HABIT_ID && c.day === today);
@@ -108,11 +107,11 @@ export function recordExam(s: GameState, run: ExamRun, now: number): ActionResul
   const minutes = run.seconds === null ? 0 : Math.min(Math.floor(run.seconds / 60), XP_RULES.maxSessionMinutes);
   if (minutes >= XP_RULES.minSessionMinutes) {
     const session: DeepWorkSession = {
-      id: uid(), questId: null, label: `Simulacro · ${run.label}`, area: 'estudio',
+      id: uid(), questId: null, label: `Simulacro · ${run.label}`,
       startedAt: run.startedAt, endedAt: now, minutes, focusPct: 100,
     };
     const amount = minutes * XP_RULES.deepWorkPerMinute;
-    state = { ...state, sessions: [...state.sessions, session], xp: [...state.xp, { id: uid(), at: now, amount, source: 'deepwork', sourceId: session.id, label: session.label, attributes: deepWorkRewards(minutes, 'estudio') }] };
+    state = { ...state, sessions: [...state.sessions, session], xp: [...state.xp, { id: uid(), at: now, amount, source: 'deepwork', sourceId: session.id, label: session.label }] };
     xp += amount;
   }
   const today = dayKey(now);

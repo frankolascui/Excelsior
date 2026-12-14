@@ -11,7 +11,7 @@ const START = at(DECAY_RULES.since);
 /** Partida en nivel 5 con 150 XP de progreso, creada antes del cambio. */
 function player(): GameState {
   let s = createProfile(emptyState(), 'N', [], START - 30 * DAY);
-  s = { ...s, xp: [{ id: 'x', at: START - 10 * DAY, amount: xpForLevel(5) + 150, source: 'quest', sourceId: 'q', label: 'Antes', attributes: {} }] };
+  s = { ...s, xp: [{ id: 'x', at: START - 10 * DAY, amount: xpForLevel(5) + 150, source: 'quest', sourceId: 'q', label: 'Antes' }] };
   return addHabit(s, 'Leer', START - 20 * DAY);
 }
 

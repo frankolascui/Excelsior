@@ -1,10 +1,9 @@
 // Reglas del juego: funciones puras sobre GameState. Toda la lógica de XP,
 // niveles, rachas y límites anti-farmeo vive aquí para poder probarla.
 import type {
-  ActiveTimer, AttributeId, AttributeRewards, GameState, Habit, Quest, QuestType, XPSource, XPTransaction, DeepWorkSession, DeepWorkArea, FocusPhase, StudyPause,
+  ActiveTimer, GameState, Habit, Quest, QuestType, XPSource, XPTransaction, DeepWorkSession, FocusPhase, StudyPause,
 } from './types';
 import { ancestors, descendants, effectiveDeadline, hasOpenChildren, isLeaf } from './tree';
-import { deepWorkRewards, habitRewards, inferDeepWorkArea, questRewards } from './attributes';
 import { defaultRewards } from './economy';
 import { ADMIN } from './admin';
 
@@ -62,15 +61,34 @@ export function emptyState(): GameState {
 }
 
 /**
- * Migra datos de versiones anteriores: (re)calcula las recompensas de atributo de hábitos y
- * el XP de atributo de cada acción pasada con las reglas actuales (v1 no tenía atributos;
- * v2 no daba Conexión/Creación y redondeaba la Voluntad del Deep Work).
+ * Migra datos de versiones anteriores. Desde la V4.1 no hay atributos: se ignoran los que traigan las partidas
+ * (el XP global no cambia) y el atributo elegido en una construcción pasa a ser su edificio.
  */
 export function migrate(raw: { version: number } & Record<string, unknown>): GameState {
-  const s = renameStudyHabit(stepsToChildren(migrateToV4(raw)));
+  const s = dropAttributes(renameStudyHabit(stepsToChildren(migrateToV4(raw))));
   // v4 → v5: aparecen monedas, tienda de recompensas y bosses.
   if (raw.version < 5) return { ...s, rewards: defaultRewards(Date.now()), purchases: [], bosses: [] };
   return s;
+}
+
+const BUILDING_OF_OLD: Record<string, string> = {
+  voluntad: 'cuartel', sabiduria: 'biblioteca', maestria: 'forja', conexion: 'taberna', creacion: 'templo',
+};
+
+/**
+ * Quita lo que dependía de los atributos. No borra nada de lo guardado (la versión anterior de la web sigue
+ * leyendo esas partidas): el atributo elegido en una construcción pasa a ser su edificio y un boss que se hería
+ * con un atributo pasa a herirse con XP (1 de atributo ≈ 3 XP). Idempotente.
+ */
+function dropAttributes(s: GameState): GameState {
+  const focusOf = (q: Quest) => (q as Quest & { focus?: string }).focus;
+  if (!s.quests.some((q) => !q.building && focusOf(q)) && !s.bosses.some((b) => b.source in BUILDING_OF_OLD)) return s;
+  const quests = s.quests.map((q) => {
+    const f = focusOf(q);
+    return !q.building && f && BUILDING_OF_OLD[f] ? { ...q, building: BUILDING_OF_OLD[f] as Quest['building'] } : q;
+  });
+  const bosses = s.bosses.map((b) => (b.source in BUILDING_OF_OLD ? { ...b, source: 'xp' as const, hp: b.hp * 3 } : b));
+  return { ...s, quests, bosses };
 }
 
 /** V3.5: el hábito de Academy pasa de «Repasar las tarjetas» a «Estudiar» (también cuenta un simulacro). */
@@ -105,22 +123,7 @@ function migrateToV4(raw: { version: number } & Record<string, unknown>): GameSt
   // Solo los reinos de la v3 (con su `progress` viejo) se rehacen; desde la v4 se conservan enteros.
   if (raw.version === 3) return { ...base, kingdoms: base.kingdoms.map(({ id, name, createdAt }) => ({ id, name, createdAt: createdAt ?? Date.now() })) };
   if (raw.version > 3) return { ...base, kingdoms: base.kingdoms.map((k) => ({ ...k, createdAt: k.createdAt ?? Date.now() })) };
-  const habits = base.habits.map((h) => ({ ...h, rewards: habitRewards(h.name) }));
-  const sessions = base.sessions.map((x) => ({ ...x, area: x.area ?? ('general' as const) }));
-  const xp = base.xp.map((t) => {
-    if (t.source === 'quest') {
-      const q = base.quests.find((x) => x.id === t.sourceId);
-      return q ? { ...t, attributes: questRewards(q.type, q.title) } : t;
-    }
-    if (t.source === 'habit') {
-      const c = base.habitCompletions.find((x) => x.id === t.sourceId);
-      const h = c && habits.find((x) => x.id === c.habitId);
-      return h ? { ...t, attributes: h.rewards } : t;
-    }
-    const session = sessions.find((x) => x.id === t.sourceId);
-    return session ? { ...t, attributes: deepWorkRewards(session.minutes, session.area) } : t;
-  });
-  return { ...base, habits, sessions, xp };
+  return base;
 }
 
 export function uid(): string {
@@ -418,9 +421,8 @@ export function createProfile(s: GameState, name: string, habitNames: string[], 
   return {
     ...s,
     profile: { name: name.trim(), createdAt: now },
-    habits: habitNames.map((n) => ({ id: uid(), name: n, frequency: 'daily' as const, createdAt: now, rewards: habitRewards(n) })),
+    habits: habitNames.map((n) => ({ id: uid(), name: n, frequency: 'daily' as const, createdAt: now })),
     rewards: s.rewards.length ? s.rewards : defaultRewards(now),
-    balance: 2, // equilibrio de atributos actual
     ascended: [], // se asciende de avatar con los rituales de Hiperión
   };
 }
@@ -428,25 +430,14 @@ export function createProfile(s: GameState, name: string, habitNames: string[], 
 // ---------- Misiones ----------
 
 /** Límites de lo personalizable: los topes diarios siguen protegiendo del farmeo. */
-export const CUSTOM_LIMITS = { questXp: 100, habitXp: 50, attribute: 20 };
+export const CUSTOM_LIMITS = { questXp: 100, habitXp: 50 };
 
 const clamp = (n: number, max: number) => Math.max(0, Math.min(max, Math.round(n * 10) / 10));
 
-/** Limpia unas recompensas a medida: sin negativos, sin ceros y con tope por atributo. */
-export function cleanRewards(r: AttributeRewards): AttributeRewards {
-  const out: AttributeRewards = {};
-  for (const [id, n] of Object.entries(r)) {
-    const v = clamp(Number(n) || 0, CUSTOM_LIMITS.attribute);
-    if (v > 0) out[id as AttributeId] = v;
-  }
-  return out;
-}
-
 export interface QuestOptions {
   kingdomId?: string;
-  focus?: AttributeId;
+  building?: Quest['building'];
   xp?: number;
-  rewards?: AttributeRewards;
   deadline?: string;
   repeat?: number[];
   impact?: Quest['impact'];
@@ -458,10 +449,6 @@ export function questXp(q: Quest): number {
   return q.xp ?? XP_RULES.quest[IMPACT_TYPE[impactOf(q)]];
 }
 
-export function questAttributeRewards(q: Quest): AttributeRewards {
-  return q.rewards ?? questRewards(q.type, q.title, q.focus);
-}
-
 export function addQuest(s: GameState, title: string, type: QuestType, now: number, opts: QuestOptions = {}): GameState {
   const parent = opts.parentId ? s.quests.find((q) => q.id === opts.parentId) : undefined;
   if (opts.parentId) {
@@ -471,9 +458,8 @@ export function addQuest(s: GameState, title: string, type: QuestType, now: numb
   // el impacto manda sobre el tipo (son lo mismo desde la V2.1)
   const quest: Quest = { id: uid(), title: title.trim(), type: opts.impact ? IMPACT_TYPE[opts.impact] : type, createdAt: now, completedAt: null };
   if (opts.kingdomId) quest.kingdomId = opts.kingdomId;
-  if (opts.focus) quest.focus = opts.focus;
+  if (opts.building) quest.building = opts.building;
   if (opts.xp !== undefined) quest.xp = Math.round(clamp(opts.xp, CUSTOM_LIMITS.questXp));
-  if (opts.rewards) quest.rewards = cleanRewards(opts.rewards);
   if (opts.deadline) quest.deadline = opts.deadline;
   quest.impact = opts.impact ?? TYPE_IMPACT[type];
   const repeat = cleanRepeat(opts.repeat);
@@ -559,9 +545,9 @@ export function daysUntil(day: string | undefined, now: number): number | null {
   return Math.round((new Date(y, m - 1, d).getTime() - new Date(today.getFullYear(), today.getMonth(), today.getDate()).getTime()) / 86_400_000);
 }
 
-/** Edita una misión. `xp`/`rewards` a undefined vuelven al valor automático. Lo ya ganado no cambia. */
+/** Edita una misión. `xp` a undefined vuelven al valor automático. Lo ya ganado no cambia. */
 export function updateQuest(
-  s: GameState, id: string, patch: { title?: string; type?: QuestType; xp?: number; rewards?: AttributeRewards },
+  s: GameState, id: string, patch: { title?: string; type?: QuestType; xp?: number },
 ): GameState {
   return {
     ...s,
@@ -569,10 +555,7 @@ export function updateQuest(
       if (q.id !== id) return q;
       const next: Quest = { ...q, title: patch.title?.trim() || q.title, type: patch.type ?? q.type };
       delete next.xp;
-      delete next.rewards;
-      delete next.focus;
       if (patch.xp !== undefined) next.xp = Math.round(clamp(patch.xp, CUSTOM_LIMITS.questXp));
-      if (patch.rewards) next.rewards = cleanRewards(patch.rewards);
       return next;
     }),
   };
@@ -594,7 +577,7 @@ export function completeQuest(s: GameState, id: string, now: number): ActionResu
     quests = [...quests.map((x) => (x.id === id ? { ...x, spawnedId: copy.id } : x)), copy];
   }
   let state: GameState = { ...s, quests };
-  state = withXp(state, { at: now, amount, source: 'quest', sourceId: id, label: q.title, attributes: questAttributeRewards(q) });
+  state = withXp(state, { at: now, amount, source: 'quest', sourceId: id, label: q.title });
   // «Las 3 de hoy»: cerrar las tres prioridades del día da un bonus pequeño y fijo (una vez por día)
   const day = dayKey(now);
   const prio = dayPriorityIds(state, day);
@@ -603,7 +586,7 @@ export function completeQuest(s: GameState, id: string, now: number): ActionResu
   if (prio.includes(id) && prio.length === 3 && !state.xp.some((t) => t.sourceId === bonusId)
     && prio.every((pid) => state.quests.some((x) => x.id === pid && x.completedAt))) {
     bonus = cappedAmount(state, 'quest', PRIORITY_BONUS, now);
-    state = withXp(state, { at: now, amount: bonus, source: 'quest', sourceId: bonusId, label: 'Las 3 de hoy', attributes: { voluntad: 2 } });
+    state = withXp(state, { at: now, amount: bonus, source: 'quest', sourceId: bonusId, label: 'Las 3 de hoy' });
   }
   return { state, xp: amount + bonus, capped: amount < base };
 }
@@ -658,11 +641,10 @@ export function habitXp(h: Habit): number {
 export const MINIMUM_MAX = 80;
 
 export function addHabit(
-  s: GameState, name: string, now: number, opts: { focus?: AttributeId; xp?: number; rewards?: AttributeRewards; perWeek?: number; minimum?: string; perDay?: number } = {},
+  s: GameState, name: string, now: number, opts: { xp?: number; perWeek?: number; minimum?: string; perDay?: number } = {},
 ): GameState {
   const habit: Habit = {
     id: uid(), name: name.trim(), frequency: 'daily', createdAt: now,
-    rewards: opts.rewards ? cleanRewards(opts.rewards) : habitRewards(name, opts.focus),
   };
   const perDay = Math.max(1, Math.min(PER_DAY_MAX, Math.round(opts.perDay ?? 1)));
   if (perDay > 1) habit.perDay = perDay;
@@ -676,12 +658,12 @@ export function addHabit(
 }
 
 /** Edita un hábito; los cambios valen para los próximos días (lo ya ganado no cambia). */
-export function updateHabit(s: GameState, id: string, patch: { name?: string; xp?: number; rewards?: AttributeRewards; minimum?: string; perDay?: number }): GameState {
+export function updateHabit(s: GameState, id: string, patch: { name?: string; xp?: number; minimum?: string; perDay?: number }): GameState {
   return {
     ...s,
     habits: s.habits.map((h) => {
       if (h.id !== id) return h;
-      const next: Habit = { ...h, name: patch.name?.trim() || h.name, rewards: patch.rewards ? cleanRewards(patch.rewards) : habitRewards(patch.name ?? h.name) };
+      const next: Habit = { ...h, name: patch.name?.trim() || h.name };
       delete next.xp;
       if (patch.xp !== undefined) next.xp = Math.round(clamp(patch.xp, CUSTOM_LIMITS.habitXp));
       if (patch.perDay !== undefined) {
@@ -768,7 +750,7 @@ export function toggleHabit(s: GameState, habitId: string, now: number, day = da
   }
   const amount = cappedAmount(s, 'habit', base, now);
   let state: GameState = { ...s, habitCompletions: [...s.habitCompletions, completion] };
-  state = withXp(state, { at: now, amount, source: 'habit', sourceId: completion.id, label: habit.name, attributes: habit.rewards });
+  state = withXp(state, { at: now, amount, source: 'habit', sourceId: completion.id, label: habit.name });
   return { state, xp: amount, capped: amount < base };
 }
 
@@ -803,13 +785,12 @@ export function setHabitDayCount(s: GameState, habitId: string, n: number, now: 
 /** `targetMinutes = 0` es una sesión libre (cronómetro); > 0 es una cuenta atrás de minutos de foco. */
 export function startTimer(
   s: GameState, questId: string | null, targetMinutes: number, now: number,
-  opts: { area?: DeepWorkArea; intent?: string; pomodoro?: { focus: number; rest: number } } = {},
+  opts: { intent?: string; pomodoro?: { focus: number; rest: number } } = {},
 ): GameState {
   if (s.activeTimer) return s;
   const intent = opts.intent?.trim().slice(0, 80) || undefined;
-  const quest = questId ? s.quests.find((q) => q.id === questId) : undefined;
   const timer: ActiveTimer = {
-    startedAt: now, questId, targetMinutes, area: opts.area ?? inferDeepWorkArea(intent ?? quest?.title),
+    startedAt: now, questId, targetMinutes,
     phase: 'focus', phaseStartedAt: now, focusMs: 0, breakMs: 0, distractionMs: 0, distractions: 0,
   };
   if (intent) timer.intent = intent;
@@ -917,7 +898,6 @@ export function stopTimer(s: GameState, now: number): StopResult {
     id: uid(),
     questId: quest?.id ?? null,
     label: quest?.title ?? t.intent ?? 'Deep Work libre',
-    area: t.area ?? 'general',
     startedAt: t.startedAt,
     endedAt: now,
     minutes,
@@ -930,7 +910,7 @@ export function stopTimer(s: GameState, now: number): StopResult {
   const amount = minutes * XP_RULES.deepWorkPerMinute;
   let state: GameState = { ...s, activeTimer: null, sessions: [...s.sessions, session] };
   state = withXp(state, {
-    at: now, amount, source: 'deepwork', sourceId: session.id, label: session.label, attributes: deepWorkRewards(minutes, session.area),
+    at: now, amount, source: 'deepwork', sourceId: session.id, label: session.label
   });
   const focus = checkFocusHabit(state, now);
   return { state: focus.state, xp: amount + focus.xp, session, capped: elapsed > XP_RULES.maxSessionMinutes || focus.capped };
@@ -949,7 +929,7 @@ export function setFocusHabit(s: GameState, minutes: number, now: number): Actio
   const has = s.habits.some((h) => h.id === FOCUS_HABIT_ID);
   const habits = has
     ? s.habits.map((h) => (h.id === FOCUS_HABIT_ID ? { ...h, focusMin } : h))
-    : [...s.habits, { id: FOCUS_HABIT_ID, name: 'Deep Work', frequency: 'daily' as const, createdAt: now, rewards: { voluntad: 1, maestria: 1 }, system: 'deepwork' as const, focusMin }];
+    : [...s.habits, { id: FOCUS_HABIT_ID, name: 'Deep Work', frequency: 'daily' as const, createdAt: now, system: 'deepwork' as const, focusMin }];
   return checkFocusHabit({ ...s, habits }, now);
 }
 
@@ -1032,12 +1012,10 @@ export function markTour(s: GameState, id: string): GameState {
   return hasSeenTour(s, id) ? s : { ...s, tours: [...(s.tours ?? []), id] };
 }
 
-/** Modo admin: XP de prueba repartido entre todos los atributos (solo en la partida de pruebas). */
+/** Modo admin: XP de prueba (solo en la partida de pruebas). */
 export function grantAdminXp(s: GameState, amount: number, now: number): GameState {
-  const per = Math.round((amount / 10) * 10) / 10;
   const tx: XPTransaction = {
     id: uid(), at: now, amount, source: 'admin', sourceId: 'admin', label: 'Modo admin',
-    attributes: { voluntad: per, sabiduria: per, maestria: per, conexion: per, creacion: per },
   };
   return { ...s, xp: [...s.xp, tx] };
 }
@@ -1061,15 +1039,15 @@ export function simulatePastDays(s: GameState, days: number, now: number): GameS
       if (isHabitDone(next, h.id, day)) continue;
       const completion = { id: uid(), habitId: h.id, day, at };
       next = withXp({ ...next, habitCompletions: [...next.habitCompletions, completion] }, {
-        at, amount: habitXp(h), source: 'habit', sourceId: completion.id, label: h.name, attributes: h.rewards,
+        at, amount: habitXp(h), source: 'habit', sourceId: completion.id, label: h.name,
       });
     }
     if (!next.sessions.some((x) => dayKey(x.endedAt) === day)) {
       const session: DeepWorkSession = {
-        id: uid(), questId: null, label: 'Sesión simulada', area: 'general', startedAt: at - 3600000, endedAt: at, minutes: 60, focusPct: 100,
+        id: uid(), questId: null, label: 'Sesión simulada', startedAt: at - 3600000, endedAt: at, minutes: 60, focusPct: 100,
       };
       next = withXp({ ...next, sessions: [...next.sessions, session] }, {
-        at, amount: 60 * XP_RULES.deepWorkPerMinute, source: 'deepwork', sourceId: session.id, label: session.label, attributes: deepWorkRewards(60, 'general'),
+        at, amount: 60 * XP_RULES.deepWorkPerMinute, source: 'deepwork', sourceId: session.id, label: session.label,
       });
     }
   }

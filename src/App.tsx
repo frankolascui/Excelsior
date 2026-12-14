@@ -7,7 +7,7 @@ import { useHealthBridge } from './health-ui';
 import { DeepWorkTabs } from './deepwork-tabs';
 import { useGame } from './store';
 import { addHabit, deleteHabit, hasSeenTour, levelInfo, markTour, totalXp, xpForLevel } from './game';
-import { avatarInfo } from './attributes';
+import { avatarInfo } from './avatars';
 import { isMuted, setMuted, sfx } from './sfx';
 import { Arena, CoinBadge } from './arena';
 import { AmbientDock } from './ambient-ui';

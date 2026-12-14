@@ -1,7 +1,7 @@
 // Bosses: retos con vida y fecha límite inspirados en la mitología griega.
 // El daño no se guarda: se deriva de lo que haces entre que aparece el boss y su fecha límite.
 // Los de la escalera se desbloquean por nivel global y, dentro de cada saga, derrotando al anterior.
-import type { AttributeId, Boss, BossSource, GameState, XPTransaction } from './types';
+import type { Boss, BossSource, GameState, XPTransaction } from './types';
 import type { IconName } from './icon-data';
 import { dayKey, levelInfo, totalXp, uid } from './game';
 
@@ -12,16 +12,11 @@ export const SOURCE_LABEL: Record<BossSource, { name: string; unit: string; hint
   xp: { name: 'Cualquier XP', unit: 'XP', hint: 'cada XP que ganes es un tajo' },
   deepwork: { name: 'Deep Work', unit: 'min de foco', hint: 'solo le hiere tu foco real' },
   habits: { name: 'Hábitos', unit: 'hábitos', hint: 'cada hábito completado es un golpe' },
-  voluntad: { name: 'Voluntad', unit: 'XP de Voluntad', hint: 'solo le hiere la Voluntad' },
-  sabiduria: { name: 'Sabiduría', unit: 'XP de Sabiduría', hint: 'solo le hiere la Sabiduría' },
-  maestria: { name: 'Maestría', unit: 'XP de Maestría', hint: 'solo le hiere la Maestría' },
-  conexion: { name: 'Conexión', unit: 'XP de Conexión', hint: 'solo le hiere la Conexión' },
-  creacion: { name: 'Impacto', unit: 'XP de Impacto', hint: 'solo le hiere el Impacto' },
 };
 
 // Cuánto «XP equivalente» vale un punto de daño de cada fuente (para calcular el botín de los bosses propios).
 const XP_EQUIVALENT: Record<BossSource, number> = {
-  xp: 1, deepwork: 1, habits: 10, voluntad: 3, sabiduria: 3, maestria: 3, conexion: 3, creacion: 3,
+  xp: 1, deepwork: 1, habits: 10,
 };
 
 /** Botín en monedas de un boss propio: un extra sobre lo que ya ganarías (1 moneda / 5 XP), según la dificultad. */
@@ -102,8 +97,6 @@ export function abilityText(a: BossAbility, source: BossSource): string {
 
 const WEAK_UNIT: Record<BossSource, [string, string]> = {
   xp: ['XP', 'XP'], deepwork: ['min de foco', 'min de foco'], habits: ['hábito', 'hábitos'],
-  voluntad: ['XP de Voluntad', 'XP de Voluntad'], sabiduria: ['XP de Sabiduría', 'XP de Sabiduría'], maestria: ['XP de Maestría', 'XP de Maestría'],
-  conexion: ['XP de Conexión', 'XP de Conexión'], creacion: ['XP de Impacto', 'XP de Impacto'],
 };
 
 /** «Cada 10 min de foco le quita 1 extra», «Cada hábito le quita 5 extra». */
@@ -137,7 +130,7 @@ export const BOSS_TEMPLATES: BossTemplate[] = [
   // Saga del Héroe
   { id: 'hidra', short: 'la Hidra', name: 'Hidra de la Procrastinación', icon: 'hydra', source: 'xp', hp: 700, days: 7, saga: 'heroe', tier: 1, level: 5, reward: 90,
     epithet: 'La de las nueve cabezas',
-    ability: { kind: 'regen', pct: 6, name: 'Cabezas que rebrotan' }, weakness: { source: 'voluntad', per: 2, name: 'Fuego de Yolao' },
+    ability: { kind: 'regen', pct: 6, name: 'Cabezas que rebrotan' }, weakness: { source: 'xp', per: 1 / 2, name: 'Fuego de Yolao' },
     lore: 'Por cada tarea que aplazas le crecen dos cabezas.' },
   { id: 'medusa', short: 'Medusa', name: 'Medusa de la Distracción', icon: 'medusa', source: 'deepwork', hp: 300, days: 7, saga: 'heroe', tier: 2, level: 8, requires: 'hidra', reward: 140,
     epithet: 'La mirada que petrifica',
@@ -148,48 +141,48 @@ export const BOSS_TEMPLATES: BossTemplate[] = [
     ability: { kind: 'regen', pct: 5, name: 'Laberinto sin salida' }, weakness: { source: 'deepwork', per: 1 / 30, name: 'Hilo de Ariadna' },
     lore: 'Vive en el laberinto de los días iguales. Tu hilo de Ariadna: un hábito cada día.' },
   // Saga del Inframundo
-  { id: 'cerbero', short: 'Cerbero', name: 'Cerbero de la Pereza', icon: 'wolf', source: 'voluntad', hp: 150, days: 7, saga: 'inframundo', tier: 1, level: 5, reward: 80,
+  { id: 'cerbero', short: 'Cerbero', name: 'Cerbero de la Pereza', icon: 'wolf', source: 'xp', hp: 450, days: 7, saga: 'inframundo', tier: 1, level: 5, reward: 80,
     epithet: 'Guardián de las puertas del Hades',
     ability: { kind: 'cap', pct: 34, name: 'Tres cabezas' }, weakness: { source: 'habits', per: 5, name: 'Torta de miel' },
     lore: 'Tres cabezas: «luego», «mañana» y «total, para qué».' },
   { id: 'caronte', short: 'Caronte', name: 'Caronte el Barquero', icon: 'boat', source: 'xp', hp: 1400, days: 10, saga: 'inframundo', tier: 2, level: 10, requires: 'cerbero', reward: 150,
     epithet: 'El que cruza la laguna Estigia',
-    ability: { kind: 'cap', pct: 20, name: 'Peaje diario' }, weakness: { source: 'conexion', per: 4, name: 'Rama dorada' },
+    ability: { kind: 'cap', pct: 20, name: 'Peaje diario' }, weakness: { source: 'habits', per: 5, name: 'Rama dorada' },
     lore: 'Cobra en XP el paso de la laguna Estigia. Sin óbolo, te quedas en la orilla.' },
   { id: 'hades', short: 'Hades', name: 'Hades, señor de las Sombras', icon: 'skull', source: 'deepwork', hp: 900, days: 14, saga: 'inframundo', tier: 3, level: 18, requires: 'caronte', reward: 320,
     epithet: 'Rey del Inframundo',
-    ability: { kind: 'regen', pct: 4, name: 'Reino de las sombras' }, weakness: { source: 'voluntad', per: 2, name: 'Lira de Orfeo' },
+    ability: { kind: 'regen', pct: 4, name: 'Reino de las sombras' }, weakness: { source: 'xp', per: 1 / 2, name: 'Lira de Orfeo' },
     lore: 'Reina sobre todos los que se fueron «un ratito» a las redes y nunca volvieron.' },
   // Saga del Ingenio
-  { id: 'esfinge', short: 'la Esfinge', name: 'Esfinge de la Ignorancia', icon: 'sphinx', source: 'sabiduria', hp: 80, days: 7, saga: 'ingenio', tier: 1, level: 5, reward: 75,
+  { id: 'esfinge', short: 'la Esfinge', name: 'Esfinge de la Ignorancia', icon: 'sphinx', source: 'xp', hp: 240, days: 7, saga: 'ingenio', tier: 1, level: 5, reward: 75,
     epithet: 'Guardiana de los enigmas',
     ability: { kind: 'cap', pct: 34, name: 'Un enigma al día' }, weakness: { source: 'deepwork', per: 1 / 10, name: 'Respuesta de Edipo' },
     lore: 'Solo deja pasar a quien aprende algo cada día.' },
-  { id: 'quimera', short: 'la Quimera', name: 'Quimera del Perfeccionismo', icon: 'fire-breath', source: 'creacion', hp: 80, days: 10, saga: 'ingenio', tier: 2, level: 11, requires: 'esfinge', reward: 150,
+  { id: 'quimera', short: 'la Quimera', name: 'Quimera del Perfeccionismo', icon: 'fire-breath', source: 'xp', hp: 240, days: 10, saga: 'ingenio', tier: 2, level: 11, requires: 'esfinge', reward: 150,
     epithet: 'Aliento de fuego, tres bestias en una',
-    ability: { kind: 'regen', pct: 8, name: 'Fuego que se reaviva' }, weakness: { source: 'maestria', per: 1, name: 'Lanza de plomo' },
+    ability: { kind: 'regen', pct: 8, name: 'Fuego que se reaviva' }, weakness: { source: 'deepwork', per: 1 / 5, name: 'Lanza de plomo' },
     lore: 'León del miedo, cabra de la duda, serpiente del «aún no está listo». Vence publicando.' },
-  { id: 'talos', short: 'Talos', name: 'Talos, el gigante de bronce', icon: 'golem', source: 'maestria', hp: 250, days: 14, saga: 'ingenio', tier: 3, level: 16, requires: 'quimera', reward: 300,
+  { id: 'talos', short: 'Talos', name: 'Talos, el gigante de bronce', icon: 'golem', source: 'xp', hp: 750, days: 14, saga: 'ingenio', tier: 3, level: 16, requires: 'quimera', reward: 300,
     epithet: 'Coloso forjado por Hefesto',
-    ability: { kind: 'armor', min: 2, name: 'Coraza de bronce' }, weakness: { source: 'sabiduria', per: 1, name: 'El clavo del tobillo' },
+    ability: { kind: 'armor', min: 2, name: 'Coraza de bronce' }, weakness: { source: 'deepwork', per: 1 / 5, name: 'El clavo del tobillo' },
     lore: 'Forjado por Hefesto. Solo cae ante la técnica pulida golpe a golpe.' },
   // Saga de la Odisea
-  { id: 'polifemo', short: 'Polifemo', name: 'Polifemo el Solitario', icon: 'cyclops', source: 'conexion', hp: 40, days: 7, saga: 'odisea', tier: 1, level: 5, reward: 75,
+  { id: 'polifemo', short: 'Polifemo', name: 'Polifemo el Solitario', icon: 'cyclops', source: 'xp', hp: 300, days: 7, saga: 'odisea', tier: 1, level: 5, reward: 75,
     epithet: 'El cíclope de la cueva',
     ability: { kind: 'regen', pct: 10, name: 'Cueva cerrada' }, weakness: { source: 'habits', per: 2, name: 'Vino de Ulises' },
     lore: 'Un solo ojo y ningún amigo. No acabes como él.' },
-  { id: 'sirenas', short: 'las Sirenas', name: 'Las Sirenas del Scroll', icon: 'mermaid', source: 'voluntad', hp: 220, days: 10, saga: 'odisea', tier: 2, level: 13, requires: 'polifemo', reward: 150,
+  { id: 'sirenas', short: 'las Sirenas', name: 'Las Sirenas del Scroll', icon: 'mermaid', source: 'xp', hp: 660, days: 10, saga: 'odisea', tier: 2, level: 13, requires: 'polifemo', reward: 150,
     epithet: 'El canto que hunde barcos',
     ability: { kind: 'regen', pct: 6, name: 'Canto que vuelve' }, weakness: { source: 'deepwork', per: 1 / 10, name: 'Cera en los oídos' },
     lore: 'Su canto es una notificación infinita. Átate al mástil como Ulises.' },
   { id: 'escila', short: 'Escila y Caribdis', name: 'Escila y Caribdis', icon: 'whirlpool', source: 'habits', hp: 45, days: 14, saga: 'odisea', tier: 3, level: 20, requires: 'sirenas', reward: 320,
     epithet: 'Entre el monstruo y el remolino',
-    ability: { kind: 'cap', pct: 15, name: 'Dos peligros' }, weakness: { source: 'voluntad', per: 1 / 5, name: 'Mástil de Ulises' },
+    ability: { kind: 'cap', pct: 15, name: 'Dos peligros' }, weakness: { source: 'xp', per: 1 / 15, name: 'Mástil de Ulises' },
     lore: 'A un lado, el exceso que te quema; al otro, el remolino de no hacer nada. Pasa por el medio: constancia.' },
   // Saga Primordial
-  { id: 'caos', short: 'Caos', name: 'Caos primordial', icon: 'vortex', source: 'creacion', hp: 60, days: 7, saga: 'primordial', tier: 2, level: 15, reward: 200,
+  { id: 'caos', short: 'Caos', name: 'Caos primordial', icon: 'vortex', source: 'xp', hp: 180, days: 7, saga: 'primordial', tier: 2, level: 15, reward: 200,
     epithet: 'El vacío antes de todo',
-    ability: { kind: 'regen', pct: 8, name: 'Vacío que todo lo traga' }, weakness: { source: 'maestria', per: 1, name: 'La primera forma' },
+    ability: { kind: 'regen', pct: 8, name: 'Vacío que todo lo traga' }, weakness: { source: 'deepwork', per: 1 / 5, name: 'La primera forma' },
     lore: 'Antes del mundo solo había Caos. Vence creando algo.' },
   { id: 'cronos', short: 'Cronos', name: 'Cronos, devorador del tiempo', icon: 'hourglass', source: 'deepwork', hp: 1500, days: 21, saga: 'primordial', tier: 4, level: 24, requires: 'caos', reward: 550,
     epithet: 'Rey de los Titanes',
@@ -283,7 +276,7 @@ export const PACE_PUSH = 1.2;
 const PACE_MIN = 0.4;
 const PACE_MAX = 3;
 
-/** Unidades al día de una fuente (XP, minutos de foco, hábitos o XP de un atributo) en tus últimos 14 días. */
+/** Unidades al día de una fuente (XP, minutos de foco o hábitos) en tus últimos 14 días. */
 export function dailyPace(s: GameState, source: BossSource, now: number): number {
   const since = s.profile?.createdAt ?? now;
   const days = Math.min(PACE_DAYS, Math.max(3, (now - since) / DAY));
@@ -375,11 +368,7 @@ function sourceHits(s: GameState, source: BossSource, b: Boss, crits: boolean, w
   if (source === 'habits') {
     return s.xp.filter((t) => t.source === 'habit' && inWindow(t.at)).map((t) => mk(t.at, 1, t.label || 'Hábito', crits && txCrit(s, t)));
   }
-  if (source === 'xp') return s.xp.filter((t) => inWindow(t.at) && t.amount > 0).map((t) => mk(t.at, t.amount, t.label || 'XP', crits && txCrit(s, t)));
-  const id = source as AttributeId;
-  return s.xp
-    .filter((t) => inWindow(t.at) && (t.attributes?.[id] ?? 0) > 0)
-    .map((t) => mk(t.at, t.attributes![id]!, t.label || SOURCE_LABEL[source].name, crits && txCrit(s, t)));
+  return s.xp.filter((t) => inWindow(t.at) && t.amount > 0).map((t) => mk(t.at, t.amount, t.label || 'XP', crits && txCrit(s, t)));
 }
 
 const round1 = (n: number) => Math.round(n * 10) / 10;

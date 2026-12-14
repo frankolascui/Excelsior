@@ -6,7 +6,6 @@ import { useEffect, useSyncExternalStore } from 'react';
 import type { GameState, XPTransaction } from './types';
 import { cloudClient, getUserId, useCloud } from './cloud';
 import { dailyCap, dayKey, shiftDay, uid, xpOnDay } from './game';
-import { questRewards } from './attributes';
 import { ADMIN } from './admin';
 
 export interface SssPractice {
@@ -43,7 +42,7 @@ export function reconcileSssXp(s: GameState, rows: SssPractice[], now: number): 
       if (amount <= 0) continue;
       const tx: XPTransaction = {
         id: uid(), at: now, amount, source: 'quest', sourceId: sid,
-        label: `Camino: ${p.title}`, attributes: questRewards('daily', `${p.pathTitle} ${p.title}`),
+        label: `Camino: ${p.title}`,
       };
       state = { ...state, xp: [...state.xp, tx] };
       gained += amount;

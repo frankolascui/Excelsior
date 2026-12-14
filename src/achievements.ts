@@ -2,7 +2,8 @@
 // conseguidos, se guardan con su fecha para no perderlos (p. ej. si se rompe una racha).
 import type { GameState } from './types';
 import type { IconName } from './icon-data';
-import { attributeLevel, attributeXp, avatarInfo } from './attributes';
+import { avatarInfo } from './avatars';
+import { deepWorkLevel, healthLevel } from './measures';
 import { bossStatus } from './bosses';
 import { kingdomFinished } from './kingdoms';
 import { dayKey, habitStreakDays, levelInfo, totalXp } from './game';
@@ -37,8 +38,8 @@ export interface Stats {
   dayLogs: number;
   purchases: number;
   avatar: number;
-  bestAttrLevel: number;
-  minBaseAttrLevel: number;
+  dwLevel: number;
+  dwHealthLevel: number;
   dawnSessions: number;
   nightSessions: number;
   perfectHour: number;
@@ -54,8 +55,6 @@ export function stats(s: GameState, now: number): Stats {
   const dwByDay = new Map<string, number>();
   for (const t of s.xp) byDay.set(dayKey(t.at), (byDay.get(dayKey(t.at)) ?? 0) + t.amount);
   for (const x of s.sessions) dwByDay.set(dayKey(x.endedAt), (dwByDay.get(dayKey(x.endedAt)) ?? 0) + x.minutes);
-  const attrs = attributeXp(s);
-  const lv = (id: keyof typeof attrs) => attributeLevel(attrs[id]).level;
   const hour = (ts: number) => new Date(ts).getHours();
   return {
     dwMinutes: s.sessions.reduce((n, x) => n + x.minutes, 0),
@@ -73,8 +72,8 @@ export function stats(s: GameState, now: number): Stats {
     dayLogs: (s.dayLogs ?? []).length,
     purchases: s.purchases.length,
     avatar: s.profile ? avatarInfo(s, now).index : 0,
-    bestAttrLevel: Math.max(lv('voluntad'), lv('sabiduria'), lv('maestria'), lv('conexion'), lv('creacion')),
-    minBaseAttrLevel: Math.min(lv('voluntad'), lv('sabiduria'), lv('maestria'), lv('conexion')),
+    dwLevel: deepWorkLevel(s).level,
+    dwHealthLevel: Math.min(deepWorkLevel(s).level, healthLevel(s).level),
     dawnSessions: s.sessions.filter((x) => x.minutes >= 25 && hour(x.startedAt) >= 4 && hour(x.startedAt) < 7).length,
     nightSessions: s.sessions.filter((x) => x.minutes >= 25 && (hour(x.startedAt) >= 23 || hour(x.startedAt) < 3)).length,
     perfectHour: s.sessions.filter((x) => x.minutes >= 60 && (x.focusPct ?? 100) === 100).length,
@@ -125,8 +124,8 @@ const DEFS: Def[] = [
   { id: 'avatar-3', name: 'Escudo Forjado', icon: 'shield', desc: 'Asciende a Disciplinado.', tier: 'bronce', category: 'Nivel', stat: 'avatar', goal: 2 },
   { id: 'avatar-6', name: 'Alma de Fragua', icon: 'anvil', desc: 'Asciende a Forjador.', tier: 'oro', category: 'Nivel', stat: 'avatar', goal: 6 },
   { id: 'avatar-10', name: 'Siempre Más Alto', icon: 'rising-star', desc: 'Asciende a Excelsior, el último avatar.', tier: 'leyenda', category: 'Nivel', stat: 'avatar', goal: 9 },
-  { id: 'attr-5', name: 'Maestro de un Arte', icon: 'ribbon-medal', desc: 'Un atributo a nivel 5.', tier: 'plata', category: 'Nivel', stat: 'bestAttrLevel', goal: 5 },
-  { id: 'attr-balance', name: 'Equilibrio de Apolo', icon: 'yin-yang', desc: 'Voluntad, Sabiduría, Maestría y Conexión a nivel 3 o más.', tier: 'oro', category: 'Nivel', stat: 'minBaseAttrLevel', goal: 3 },
+  { id: 'attr-5', name: 'Maestro de un Arte', icon: 'ribbon-medal', desc: 'Deep Work a nivel 5 (100 h de foco).', tier: 'plata', category: 'Nivel', stat: 'dwLevel', goal: 5 },
+  { id: 'attr-balance', name: 'Equilibrio de Apolo', icon: 'yin-yang', desc: 'Deep Work y Salud a nivel 3 o más.', tier: 'oro', category: 'Nivel', stat: 'dwHealthLevel', goal: 3 },
 
   // Misiones
   { id: 'quest-1', name: 'Primer Juramento', icon: 'scroll', desc: 'Completa tu primera misión.', tier: 'bronce', category: 'Misiones', stat: 'quests', goal: 1 },

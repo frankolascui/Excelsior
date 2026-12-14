@@ -53,16 +53,16 @@ describe('cerrar un reino como monumento', () => {
 
 describe('edificios por atributo', () => {
   it('el atributo decide el edificio y las antiguas siguen con el suyo', async () => {
-    const { buildingKind, guessBuildingAttr, buildingScale } = await import('./kingdoms');
-    expect(buildingKind({ type: 'side', focus: 'sabiduria' })).toBe('biblioteca');
-    expect(buildingKind({ type: 'main', focus: 'creacion' })).toBe('templo');
+    const { buildingKind, guessBuilding, buildingScale } = await import('./kingdoms');
+    expect(buildingKind({ type: 'side', building: 'biblioteca' })).toBe('biblioteca');
+    expect(buildingKind({ type: 'main', building: 'templo' })).toBe('templo');
     expect(buildingKind({ type: 'main' })).toBe('cuartel');
     expect(buildingKind({ type: 'daily' })).toBe('forja');
     expect(buildingKind({ type: 'side' })).toBe('casa');
-    expect(guessBuildingAttr('Estudiar el tema 3')).toBe('sabiduria');
-    expect(guessBuildingAttr('Llamar al cliente')).toBe('conexion');
-    expect(guessBuildingAttr('Publicar la web')).toBe('creacion');
-    expect(guessBuildingAttr('Terminar la calculadora')).toBe('maestria');
+    expect(guessBuilding('Estudiar el tema 3')).toBe('biblioteca');
+    expect(guessBuilding('Llamar al cliente')).toBe('taberna');
+    expect(guessBuilding('Publicar la web')).toBe('templo');
+    expect(guessBuilding('Terminar la calculadora')).toBe('forja');
     expect(buildingScale({ type: 'side', impact: 'alto' })).toBeGreaterThan(buildingScale({ type: 'side', impact: 'bajo' }));
   });
 });

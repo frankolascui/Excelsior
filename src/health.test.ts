@@ -177,7 +177,7 @@ describe('constancia a largo plazo: semanas constantes y monumentos', () => {
   it('la ciudad dibuja los monumentos y cada obra con su edificio', () => {
     const b = healthBuildings(withTemplos(mondays(4)));
     expect(b.filter((q) => q.id.startsWith('monumento-'))).toHaveLength(1);
-    expect(b.find((q) => q.title === 'Templo del Sueño')?.focus).toBe('creacion');
-    expect(b.find((q) => q.title === 'Palestra')?.focus).toBe('voluntad');
+    expect(b.find((q) => q.title === 'Templo del Sueño')?.building).toBe('templo');
+    expect(b.find((q) => q.title === 'Palestra')?.building).toBe('cuartel');
   });
 });

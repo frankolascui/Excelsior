@@ -7,7 +7,7 @@ import { weeklyReview } from './review';
 import { CopyReportButton, XpHistory } from './history-ui';
 import { useRef, useState, type ChangeEvent, type FormEvent } from 'react';
 import type { Game, Tab } from './screens';
-import { avatarInfo, ATTRIBUTES, formatAttrXp } from './attributes';
+import { avatarInfo } from './avatars';
 import { loadModePref, MODES, saveMode, type ModePref } from './mode';
 import { applyTheme, CUSTOM_ID, loadTheme, saveTheme, THEMES, type Theme } from './theme';
 import { exportBackup, parseBackup, restorePrefs, type ImportResult } from './backup';
@@ -99,7 +99,7 @@ function AdminPanel({ game, startTour }: { game: Game; startTour: (id: string) =
     <section className="panel admin-panel">
       <h3><Icon name="wrench" /> Modo admin</h3>
       <p className="hint">Partida de pruebas: nivel {levelInfo(totalXp(state)).level}, {totalXp(state)} XP, avatar {avatar.current.name}. Aquí no hay topes diarios de XP.</p>
-      <h4 className="sub-h">XP de prueba (sube nivel, atributos y monedas)</h4>
+      <h4 className="sub-h">XP de prueba (sube nivel y monedas)</h4>
       <div className="settings-row">
         {[100, 500, 2000].map((n) => (
           <button key={n} className="secondary" onClick={() => act((s) => ({ state: grantAdminXp(s, n, Date.now()), xp: n }))}>+{n} XP</button>
@@ -279,8 +279,7 @@ export function WeeklyChronicle({ game, guide, now, go }: { game: Game; guide: s
   // revisada en cualquier dispositivo = cerrada (la revisión viaja con la partida)
   if (hidden || weeklyReview(state, w.weekKey) || (w.xp === 0 && w.prevXp === 0)) return null;
   // El reto respeta la escalera: si el boss de tu punto débil aún está bloqueado, se propone otro disponible.
-  const preferred = BOSS_TEMPLATES.find((t) => t.id === w.challenge);
-  const challenge = isUnlocked(state, 'arena') ? [preferred, ...BOSS_TEMPLATES].find((t) => t && summonCheck(state, t.id, now).ok) ?? null : null;
+  const challenge = isUnlocked(state, 'arena') ? BOSS_TEMPLATES.find((t) => summonCheck(state, t.id, now).ok) ?? null : null;
   const canSummon = challenge !== null;
   const fmt = (ts: number) => new Date(ts).toLocaleDateString('es-ES', { day: 'numeric', month: 'short' });
   function close() {
@@ -309,14 +308,7 @@ export function WeeklyChronicle({ game, guide, now, go }: { game: Game; guide: s
         {w.bossesDefeated > 0 && <span><b className="mono">{w.bossesDefeated}</b> bosses caídos</span>}
         {w.priorities.planned > 0 && <span><b className="mono">{w.priorities.closed}/{w.priorities.planned}</b> días con las 3 cerradas</span>}
       </div>
-      <p className="chron-attrs">
-        {ATTRIBUTES.map((a) => (
-          <span key={a.id} className={a.id === w.weakest.id ? 'weak' : ''}><Icon name={a.icon} className={`attr-ico a-${a.id}`} /> +{formatAttrXp(w.gains[a.id])}</span>
-        ))}
-      </p>
-      <p>
-        Tu punto débil fue <strong><Icon name={w.weakest.icon} /> {w.weakest.name}</strong>.{challenge && <> Reto: derrota a <strong><Icon name={challenge.icon} /> {challenge.name}</strong> esta semana.</>}
-      </p>
+      {challenge && <p>Reto: derrota a <strong><Icon name={challenge.icon} /> {challenge.name}</strong> esta semana.</p>}
       <ChronicleOath state={state} />
       {reviewing && <WeeklyReviewForm game={game} week={w.weekKey} onSaved={close} />}
       <div className="settings-row">

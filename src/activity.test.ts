@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { addHabit, addQuest, completeQuest, createProfile, emptyState, startTimer, stopTimer, toggleHabit } from './game';
 import { activeDayStreak, activityByDay, bestDayStreak, heatLevel, niceTicks } from './activity';
-import { attributeXp, habitRewards, questRewards } from './attributes';
 
 const NOW = new Date(2026, 9, 4, 10, 0).getTime();
 const DAY = 86_400_000;
@@ -34,12 +33,3 @@ describe('actividad diaria', () => {
   });
 });
 
-describe('atributo elegido a mano', () => {
-  it('sustituye a la deducción por el nombre', () => {
-    expect(questRewards('side', 'Llamar a mi abuela', 'creacion')).toEqual({ voluntad: 3, creacion: 3 });
-    expect(habitRewards('Entrenar', 'sabiduria')).toEqual({ sabiduria: 4 });
-    let s = addQuest(base(), 'Algo', 'main', NOW, { focus: 'conexion' });
-    s = completeQuest(s, s.quests[0].id, NOW).state;
-    expect(attributeXp(s)).toMatchObject({ voluntad: 5, maestria: 5, conexion: 3 });
-  });
-});

@@ -223,7 +223,7 @@ export const healthFounded = (s: GameState) => s.habits.some((h) => h.id === HEA
 /** Funda el Reino de la Salud: crea el hábito «Apuntar la noche» (se marca solo al guardar la noche). */
 export function foundHealth(s: GameState, now: number): GameState {
   if (s.habits.some((h) => h.id === HEALTH_HABIT_ID)) return s;
-  const habit: Habit = { id: HEALTH_HABIT_ID, name: HEALTH_HABIT_NAME, frequency: 'daily', createdAt: now, rewards: { voluntad: 1 }, system: 'health' };
+  const habit: Habit = { id: HEALTH_HABIT_ID, name: HEALTH_HABIT_NAME, frequency: 'daily', createdAt: now, system: 'health' };
   return { ...s, habits: [...s.habits, habit], health: s.health ?? { works: [] } };
 }
 
@@ -354,10 +354,10 @@ export const healthCoins = (s: GameState) =>
 
 // Cómo se dibuja cada obra en la ciudad: el Templo del Sueño como templo, la Palestra como cuartel,
 // el Reloj de Sol como biblioteca (astronomía) y la Balanza como cabaña.
-const WORK_LOOK: Record<WorkKind, Pick<Quest, 'focus' | 'impact'>> = {
-  templo: { focus: 'creacion', impact: 'medio' },
-  reloj: { focus: 'sabiduria', impact: 'medio' },
-  palestra: { focus: 'voluntad', impact: 'medio' },
+const WORK_LOOK: Record<WorkKind, Pick<Quest, 'building' | 'impact'>> = {
+  templo: { building: 'templo', impact: 'medio' },
+  reloj: { building: 'biblioteca', impact: 'medio' },
+  palestra: { building: 'cuartel', impact: 'medio' },
   balanza: { impact: 'bajo' },
 };
 
@@ -368,7 +368,7 @@ export function healthBuildings(s: GameState): Quest[] {
     return { id: w.id, title: d.name, type: d.size, ...WORK_LOOK[w.kind], createdAt: w.at, completedAt: w.at } as Quest;
   });
   const monuments = healthMonuments(s).map((m) => (
-    { id: `monumento-${m.id}`, title: m.name, type: 'main', focus: 'creacion', impact: 'alto', createdAt: m.at, completedAt: m.at } as Quest
+    { id: `monumento-${m.id}`, title: m.name, type: 'main', building: 'templo', impact: 'alto', createdAt: m.at, completedAt: m.at } as Quest
   ));
   return [...monuments, ...works];
 }

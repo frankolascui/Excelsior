@@ -2,7 +2,8 @@
 import { useSyncExternalStore } from 'react';
 import type { GameState } from './types';
 import { levelInfo, totalXp } from './game';
-import { attributeLevel, attributeXp, avatarInfo } from './attributes';
+import { avatarInfo } from './avatars';
+import { socialLevel } from './measures';
 import { bossStatus } from './bosses';
 import { ADMIN } from './admin';
 import { ADMIN_READONLY_MSG, adminReadOnly, cloudClient, getUserId } from './cloud';
@@ -14,7 +15,8 @@ export const BIO_MAX = 280;
 export const PHOTO_MAX = 60000;
 
 export interface PublicStats {
-  attrs: Record<string, number>; // nivel de cada atributo
+  /** Nivel social (gremios). Los perfiles antiguos traen `attrs` y se ignoran. */
+  social?: number;
   achievements: number;
   deepHours: number;
   bosses: number;
@@ -44,7 +46,6 @@ export interface PublicProfile {
 export function publicFields(s: GameState, now: number) {
   const xp = totalXp(s);
   const av = avatarInfo(s, now);
-  const attrs = Object.fromEntries(Object.entries(attributeXp(s)).map(([id, n]) => [id, attributeLevel(n).level]));
   return {
     name: (s.profile?.name ?? '').trim().slice(0, 40) || 'Héroe',
     bio: (s.profile?.bio ?? '').slice(0, BIO_MAX),
@@ -54,7 +55,7 @@ export function publicFields(s: GameState, now: number) {
     avatar_index: av.index,
     avatar_name: av.current.name,
     stats: {
-      attrs,
+      social: socialLevel(s).level,
       achievements: (s.achievements ?? []).length,
       deepHours: Math.floor(s.sessions.reduce((n, x) => n + x.minutes, 0) / 60),
       bosses: s.bosses.filter((b) => bossStatus(s, b, now).defeated).length,

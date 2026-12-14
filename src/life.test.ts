@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import { addHabit, createProfile, emptyState, habitSatisfied, habitStreak, habitStreakDays, habitWeekCount, pomodoroStatus, pomodoroStep, setPhase, startTimer, stopTimer, toggleHabit, weekStart } from './game';
-import { attributeDef, attributeXp, inferDeepWorkArea, rebalance } from './attributes';
 import { addEvent, byPriority, dailyReport, deleteEvent, eventsOn, priorityEvents, saveDayLog, upcomingEvents } from './life';
 
 const NOW = new Date(2026, 9, 6, 10, 0).getTime(); // martes
@@ -8,43 +7,10 @@ const DAY = 86_400_000;
 const MIN = 60_000;
 const base = () => createProfile(emptyState(), 'Nico', [], NOW);
 
-describe('equilibrio de Maestría', () => {
-  it('Deep Work según el tipo: estudio → Sabiduría, práctica → Maestría, general → mitad y mitad', () => {
-    const run = (area: 'estudio' | 'programacion' | 'general') => attributeXp(stopTimer(startTimer(base(), null, 0, NOW, { area }), NOW + 60 * MIN).state);
-    expect(run('estudio')).toMatchObject({ sabiduria: 30, maestria: 0, voluntad: 15 });
-    expect(run('programacion')).toMatchObject({ maestria: 30, sabiduria: 0, voluntad: 15 });
-    expect(run('general')).toMatchObject({ maestria: 15, sabiduria: 15, voluntad: 15 });
-  });
-
-  it('recalcula una sola vez las sesiones de partidas antiguas', () => {
-    const s = stopTimer(startTimer(base(), null, 0, NOW, { area: 'programacion' }), NOW + 40 * MIN).state;
-    const old = { ...s, balance: undefined, xp: s.xp.map((t) => ({ ...t, attributes: { maestria: 40, voluntad: 20 } })) };
-    const r = rebalance(old);
-    expect(attributeXp(r)).toMatchObject({ maestria: 20, voluntad: 10 });
-    expect(r.balance).toBe(2);
-    expect(rebalance(r)).toBe(r);
-  });
-
-  it('Impacto es el atributo avanzado: despierta en el nivel 10', () => {
-    expect(attributeDef('creacion').name).toBe('Impacto');
-    expect(attributeDef('creacion').unlockLevel).toBe(10);
-  });
-});
-
 describe('Deep Work: qué vas a hacer y Pomodoro', () => {
-  it('deduce teoría o práctica de lo que vas a hacer', () => {
-    expect(inferDeepWorkArea('Ejercicios de derivadas')).toBe('practica');
-    expect(inferDeepWorkArea('Programar Excelsior')).toBe('practica');
-    expect(inferDeepWorkArea('Estudiar el tema 4 de Historia')).toBe('estudio');
-    expect(inferDeepWorkArea('Leer')).toBe('estudio');
-    expect(inferDeepWorkArea('')).toBe('general');
-    expect(inferDeepWorkArea(undefined)).toBe('general');
-  });
-
-  it('la intención da nombre a la sesión y decide el atributo', () => {
+  it('la intención da nombre a la sesión', () => {
     const r = stopTimer(startTimer(base(), null, 0, NOW, { intent: '  Ejercicios de física ' }), NOW + 20 * MIN);
     expect(r.session?.label).toBe('Ejercicios de física');
-    expect(attributeXp(r.state)).toMatchObject({ maestria: 10, sabiduria: 0, voluntad: 5 });
   });
 
   it('Pomodoro 50/10: al acabar el foco empieza el descanso y cuenta el bloque', () => {
