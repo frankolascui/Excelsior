@@ -1,6 +1,6 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import {
-  createDoc, createPage, deleteMaterial, getMaterial as fetchMaterial, listMaterials, listPages, materialBlob, materialUrl, updateMaterial, uploadMaterial,
+  createDoc, createExercise, createPage, deleteMaterial, getMaterial as fetchMaterial, listExercises, listMaterials, listPages, materialBlob, materialUrl, updateMaterial, uploadMaterial,
 } from '../study/api';
 import { byPosition, nextPosition, swapWithNeighbour } from '../study/logic';
 import { tidyText } from '../study/format';
@@ -12,6 +12,8 @@ import { Icon, type IconName } from './Icon';
 import { DropZone, Menu, Modal } from './Kit';
 import { ZoomLayer } from './Zoom';
 import { flushDoc } from '../study/docsave';
+import { generateCards, generateMarkdown, toPlainText, type AiMode } from '../study/ai';
+import { addDrafts } from '../study/drafts';
 
 /** Lee un documento después de guardar lo pendiente: al reabrir, copiar o descargar sale siempre lo último escrito. */
 async function getMaterial(id: string): Promise<Material> {
@@ -246,6 +248,47 @@ function DocView({ doc, topicId, onBack, onError, error }: { doc: Material; topi
       onError('Copiado a Hojas: ya lo tienes como hoja de este tema.');
     } catch (e) { onError((e as Error).message); sfx.error(); }
   }
+  const [aiBusy, setAiBusy] = useState<AiMode | null>(null);
+  /** Crea con Gemini a partir de este documento. Límite diario en el servidor: 1 apunte y 1 mazo. */
+  async function makeAi(mode: AiMode) {
+    const ask = {
+      notes: 'un apunte nuevo (queda como hoja del tema)',
+      cards: 'un mazo de flashcards (va a la bandeja de revisión de Tarjetas)',
+      exercises: 'una hoja de ejercicios (queda en Ejercicios)',
+    }[mode];
+    const limit = mode === 'notes' ? 'Solo puedes crear 1 apunte con IA al día.' : 'Solo puedes crear 1 mazo (flashcards o ejercicios) con IA al día.';
+    if (!(await askConfirm({
+      title: `¿Crear ${ask}?`,
+      message: `${limit} Se envía el texto de este documento a Google (Gemini). En el plan gratuito Google puede usarlo para mejorar sus productos: no incluyas datos personales.`,
+      confirmLabel: 'Crear con IA',
+    }))) return;
+    setAiBusy(mode);
+    try {
+      const fresh = await getMaterial(doc.id);
+      latest.current = fresh.content;
+      const text = toPlainText(fresh.content);
+      const name = title.trim() || 'Material';
+      if (mode === 'cards') {
+        addDrafts(topicId, await generateCards(text), 'IA (Gemini)');
+        onError('Copiado a Tarjetas: revisa el mazo en la pestaña Tarjetas, en la bandeja.');
+      } else {
+        const md = await generateMarkdown(mode, text);
+        const head = md.match(/^#\s+(.+)$/m)?.[1]?.trim();
+        const body = md.replace(/^#\s+.*\n+/, '');
+        if (mode === 'notes') {
+          const pages = await listPages(topicId);
+          await createPage({ topic_id: topicId, title: (head ?? `Apuntes de ${name}`).slice(0, 200), content: body, position: nextPosition(pages) });
+          onError('Copiado a Hojas: tu apunte con IA ya está en este tema.');
+        } else {
+          const sheets = await listExercises(topicId);
+          await createExercise({ topic_id: topicId, title: (head ?? `Ejercicios de ${name}`).slice(0, 200), content: body, position: nextPosition(sheets) });
+          onError('Copiado a Ejercicios: tu hoja con IA ya está en este tema.');
+        }
+      }
+      sfx.reward();
+    } catch (e) { onError((e as Error).message); sfx.error(); }
+    finally { setAiBusy(null); }
+  }
   return (
     <div className="stack">
       <div className="ex-head">
@@ -253,6 +296,13 @@ function DocView({ doc, topicId, onBack, onError, error }: { doc: Material; topi
         <span className="row-end">
           <button type="button" className="ghost small" onClick={toSheet}><Icon name="page" size={14} /> Copiar a Hojas</button>
         </span>
+      </div>
+      <div className="ai-bar" role="group" aria-label="Crear con IA a partir de este documento">
+        <span className="ai-bar-label"><Icon name="sparkles" size={14} /> Crear con IA</span>
+        <button type="button" className="ai-btn" disabled={!!aiBusy} onClick={() => makeAi('notes')} title="1 apunte al día"><Icon name="page" size={14} /> {aiBusy === 'notes' ? 'Creando…' : 'Apunte'}</button>
+        <button type="button" className="ai-btn" disabled={!!aiBusy} onClick={() => makeAi('cards')} title="1 mazo al día (flashcards o ejercicios)"><Icon name="cards" size={14} /> {aiBusy === 'cards' ? 'Creando…' : 'Flashcards'}</button>
+        <button type="button" className="ai-btn" disabled={!!aiBusy} onClick={() => makeAi('exercises')} title="1 mazo al día (flashcards o ejercicios)"><Icon name="edit" size={14} /> {aiBusy === 'exercises' ? 'Creando…' : 'Ejercicios'}</button>
+        <span className="ai-bar-note muted small">Límite: 1 apunte y 1 mazo al día</span>
       </div>
       <Suspense fallback={<p className="muted">Abriendo documento…</p>}>
         <DocEditor id={doc.id} title={title} content={doc.content} version={doc.updated_at} onTitle={onTitle} />
