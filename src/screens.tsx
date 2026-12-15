@@ -37,6 +37,7 @@ import { RemindersPanel } from './agenda-ui';
 import { AchievementsPanel } from './achievements-ui';
 import { Inventory } from './inventory';
 import { Icon } from './icons';
+import { MinimalTimer } from './minimal-timer';
 import { AcademyPanel, TodayStrip } from './today';
 import { SssPanel } from './sss-today-ui';
 import { QuestNode } from './tree-ui';
@@ -534,6 +535,7 @@ export function DeepWork({ game, preselect, presetIntent = '', clearPreselect }:
   const [rating, setRating] = useState<string | null>(null);
   const [asking, setAsking] = useState<string | null>(null);
   const [intent, setIntent] = useState(presetIntent);
+  const [mini, setMini] = useState(false);
   const [pomo, setPomo] = useState(() => {
     try {
       return localStorage.getItem(POMO_KEY) === '90' ? 1 : 0;
@@ -633,6 +635,18 @@ export function DeepWork({ game, preselect, presetIntent = '', clearPreselect }:
     const R = 120;
     return (
       <div className={`screen dw-screen focus-screen phase-${totals.phase}`}>
+        {mini && (
+          <MinimalTimer
+            onClose={() => setMini(false)}
+            read={(t) => {
+              const tt = timerTotals(timer, t);
+              const ps = timer.pomodoro ? pomodoroStatus(timer, t) : null;
+              const ms = ps ? (ps.restLeft != null ? ps.restLeft : ps.focusLeft) : countdown ? Math.max(0, targetMs - tt.focusMs) : tt.focusMs;
+              return { ms, progress: progressAt(t), phase: tt.phase };
+            }}
+          />
+        )}
+        <button className="ghost mini-open" onClick={() => setMini(true)}><Icon name="maximize" /> Vista mínima</button>
         <p className="eyebrow">{eyebrow}</p>
         {title && <h1 className="focus-label">{title}</h1>}
         {timer.pomodoro && (
