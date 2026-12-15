@@ -6,9 +6,8 @@ import { formatClock } from './ui';
 export type MiniReading = { ms: number; progress: number; phase: 'focus' | 'break' | 'distraction' };
 const KEY = 'excelsior:mini-style';
 export const MINI_STYLES = [
-  { id: 'digitos', label: 'Números' },
+  { id: 'tarjetas', label: 'Tarjetas' },
   { id: 'anillo', label: 'Anillo' },
-  { id: 'reloj', label: 'Reloj' },
   { id: 'barra', label: 'Barra' },
 ] as const;
 type StyleId = (typeof MINI_STYLES)[number]['id'];
@@ -20,7 +19,7 @@ function loadStyle(): StyleId {
   } catch {
     /* ignorado */
   }
-  return 'digitos';
+  return 'tarjetas';
 }
 
 /** Vista mínima: solo el temporizador. Toca la pantalla para ver los controles; Esc la cierra. */
@@ -72,13 +71,21 @@ export function MinimalTimer({ read, onClose, initialStyle }: { read: (t: number
 
   const r = read(Date.now());
   const clock = formatClock(r.ms);
-  const sec = Math.floor(r.ms / 1000);
   const p = Math.max(0, Math.min(1, r.progress));
   const C = 2 * Math.PI * 130;
 
   return createPortal(
     <div ref={root} className={`mini phase-${r.phase}`} onPointerMove={reveal} onPointerDown={reveal} role="timer" aria-label={`Quedan ${clock}`}>
-      {style === 'digitos' && <span className="mini-digits mono">{clock}</span>}
+      {style === 'tarjetas' && (
+        <div className="mini-flip" aria-hidden="true">
+          {clock.split(':').map((part, i, arr) => (
+            <span key={i} className="mini-flip-group">
+              <span key={part} className="mini-card mono">{part}</span>
+              {i < arr.length - 1 && <span className="mini-flip-gap" />}
+            </span>
+          ))}
+        </div>
+      )}
       {style === 'anillo' && (
         <div className="mini-ring">
           <svg viewBox="0 0 280 280" aria-hidden="true">
@@ -87,17 +94,6 @@ export function MinimalTimer({ read, onClose, initialStyle }: { read: (t: number
           </svg>
           <span className="mini-ring-time mono">{clock}</span>
         </div>
-      )}
-      {style === 'reloj' && (
-        <svg className="mini-clock" viewBox="0 0 280 280" aria-hidden="true">
-          <circle cx="140" cy="140" r="130" className="mini-track" />
-          {Array.from({ length: 12 }, (_, i) => (
-            <line key={i} x1="140" y1="18" x2="140" y2={i % 3 === 0 ? 34 : 26} className="mini-tick" transform={`rotate(${i * 30} 140 140)`} />
-          ))}
-          <line x1="140" y1="140" x2="140" y2="46" className="mini-hand" transform={`rotate(${((sec % 3600) / 3600) * 360} 140 140)`} />
-          <line x1="140" y1="150" x2="140" y2="30" className="mini-sec" transform={`rotate(${(sec % 60) * 6} 140 140)`} />
-          <circle cx="140" cy="140" r="5" className="mini-pin" />
-        </svg>
       )}
       {style === 'barra' && (
         <div className="mini-bar-wrap">
