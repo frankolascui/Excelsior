@@ -18,7 +18,7 @@ const MAP = {
   play: 'l:play', stop: 'l:square', pause: 'l:pause', check: 'l:check', pencil: 'l:pencil', repeat: 'l:repeat', list: 'l:list',
   download: 'l:download', upload: 'l:upload', timer: 'l:timer', coffee: 'l:coffee', zap: 'l:zap', camera: 'l:camera', scale: 'l:scale',
   link: 'l:link', trend: 'l:trending-up', music: 'l:music', sparkles: 'l:sparkles', 'arrow-left': 'l:arrow-left', 'arrow-right': 'l:arrow-right',
-  x: 'l:x', plus: 'l:plus', trash: 'l:trash-2', 'user-plus': 'l:user-plus', 'user-check': 'l:user-check', users: 'l:users', user: 'l:user-round',
+  maximize: 'l:maximize-2', 'panel-left': 'l:panel-left', x: 'l:x', plus: 'l:plus', trash: 'l:trash-2', 'user-plus': 'l:user-plus', 'user-check': 'l:user-check', users: 'l:users', user: 'l:user-round',
   search: 'l:search', eye: 'l:eye', 'eye-off': 'l:eye-off', 'log-out': 'l:log-out', 'log-in': 'l:log-in', send: 'l:send', mail: 'l:mail',
   'rotate-ccw': 'l:rotate-ccw', 'chevron-left': 'l:chevron-left', 'chevron-right': 'l:chevron-right', 'chevron-down': 'l:chevron-down',
   heart: 'l:heart', star: 'l:star', flag: 'l:flag', target: 'l:target', copy: 'l:copy', palette: 'l:palette', save: 'l:save',
