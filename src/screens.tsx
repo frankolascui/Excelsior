@@ -646,7 +646,7 @@ export function DeepWork({ game, preselect, presetIntent = '', clearPreselect }:
             }}
           />
         )}
-        <button className="ghost mini-open" onClick={() => setMini(true)}><Icon name="maximize" /> Vista mínima</button>
+        <button className="icon-btn mini-open" onClick={() => setMini(true)} aria-label="Vista mínima" title="Vista mínima"><Icon name="maximize" /></button>
         <p className="eyebrow">{eyebrow}</p>
         {title && <h1 className="focus-label">{title}</h1>}
         {timer.pomodoro && (
