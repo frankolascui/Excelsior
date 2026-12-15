@@ -21,7 +21,7 @@ function FlipCard({ value }: { value: string }) {
   );
   return (
     <div className="fc" aria-hidden="true">
-      <span className="fc-size mono">{value}</span>
+      <span className="fc-size mono">00</span>
       {half(st.cur, 'top')}
       {half(st.n ? st.prev : st.cur, 'bot')}
       {st.n > 0 && half(st.prev, 'top', 'fc-flap-top', `t${st.n}`)}
@@ -103,7 +103,7 @@ export function MinimalTimer({ read, onClose, initialStyle }: { read: (t: number
   return createPortal(
     <div ref={root} className={`mini phase-${r.phase}`} onPointerMove={reveal} onPointerDown={reveal} role="timer" aria-label={`${r.up ? "Van" : "Quedan"} ${parts.h > 0 ? `${parts.h} h ` : ""}${parts.m} min`}>
       {style === 'tarjetas' && (
-        <div className="mini-flip" aria-hidden="true">
+        <div className={`mini-flip${parts.h > 0 ? " two" : ""}`} aria-hidden="true">
           {parts.h > 0 && <FlipCard value={String(parts.h)} />}
           <FlipCard value={String(parts.m).padStart(2, '0')} />
         </div>

@@ -2124,5 +2124,6 @@ svg .node-icon { color: var(--fg); }
 @keyframes fc-up { from { transform: rotateX(90deg); } to { transform: rotateX(0); } }
 .mini.phase-break .fc { opacity: 0.7; }
 .mini.phase-distraction .fc-txt { color: var(--danger); }
+@media (min-width: 601px) { .mini-flip.two .fc { font-size: clamp(100px, min(46vmin, 25vw), 520px); } }
 @media (max-width: 600px) { .mini-flip { flex-direction: column; } .fc { font-size: clamp(110px, 46vw, 280px); } }
 @media (prefers-reduced-motion: reduce) { .fc-flap-top { display: none; } .fc-flap-bot { animation: none; } }
