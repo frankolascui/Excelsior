@@ -2081,17 +2081,17 @@ svg .node-icon { color: var(--fg); }
 /* Vista mínima del temporizador: solo el tiempo */
 .mini { position: fixed; inset: 0; z-index: 500; background: var(--bg); display: grid; place-items: center; color: var(--fg); }
 .mini-digits { font-size: clamp(72px, 24vw, 280px); font-weight: 300; letter-spacing: -0.02em; line-height: 1; }
-.mini-ring, .mini-clock { width: min(78vmin, 560px); aspect-ratio: 1; position: relative; }
+.mini-ring { width: min(86vmin, 680px); aspect-ratio: 1; position: relative; }
 .mini-ring svg { width: 100%; height: 100%; }
 .mini-track { fill: none; stroke: var(--surface-2); stroke-width: 6; }
 .mini-fill { fill: none; stroke: var(--c2); stroke-width: 6; stroke-linecap: round; transition: stroke-dashoffset 0.25s linear; }
-.mini-ring-time { position: absolute; inset: 0; display: grid; place-items: center; font-size: clamp(40px, 14vmin, 120px); font-weight: 300; }
+.mini-ring-time { position: absolute; inset: 0; display: grid; place-items: center; font-size: clamp(48px, 16vmin, 150px); font-weight: 300; }
 .mini-tick { stroke: var(--muted); stroke-width: 3; stroke-linecap: round; }
 .mini-hand { stroke: var(--fg); stroke-width: 6; stroke-linecap: round; }
 .mini-sec { stroke: var(--c2); stroke-width: 2.5; stroke-linecap: round; }
 .mini-pin { fill: var(--c2); }
 .mini-bar-wrap { width: min(86vw, 900px); display: grid; gap: clamp(16px, 4vmin, 36px); justify-items: center; }
-.mini-bar-time { font-size: clamp(56px, 16vw, 180px); font-weight: 300; line-height: 1; }
+.mini-bar-time { font-size: clamp(64px, 20vw, 240px); font-weight: 300; line-height: 1; }
 .mini-bar { width: 100%; height: 4px; border-radius: 99px; background: var(--surface-2); overflow: hidden; }
 .mini-bar i { display: block; height: 100%; background: var(--c2); transition: width 0.25s linear; }
 .mini.phase-break .mini-fill, .mini.phase-break .mini-bar i, .mini.phase-break .mini-sec, .mini.phase-break .mini-pin { stroke: var(--rest); background: var(--rest); fill: var(--rest); }
@@ -2108,15 +2108,21 @@ svg .node-icon { color: var(--fg); }
 .mini-open { position: absolute; top: 8px; right: 8px; opacity: 0.45; }
 .mini-open:hover, .mini-open:focus-visible { opacity: 1; }
 
-.mini-flip { display: flex; gap: clamp(10px, 2.5vmin, 28px); align-items: center; }
-.mini-flip-group { display: contents; }
-.mini-flip-gap { display: none; }
-.mini-card {
-  position: relative; display: grid; place-items: center; padding: 0.12em 0.14em; border-radius: 0.12em;
-  font-size: clamp(80px, 34vmin, 460px); font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1; color: var(--fg);
-  background: var(--surface-2); box-shadow: inset 0 0 0 1px var(--line); min-width: 1.5ch; box-sizing: content-box;
-}
-.mini-card::after { content: ''; position: absolute; left: 0; right: 0; top: 50%; height: 3px; transform: translateY(-50%); background: var(--bg); }
-.mini.phase-break .mini-card { opacity: 0.7; }
-.mini.phase-distraction .mini-card { color: var(--danger); }
-@media (max-width: 600px) { .mini-flip { flex-direction: column; } .mini-card { font-size: clamp(80px, 52vw, 300px); padding: 0.1em 0.2em; } }
+.mini-flip { display: flex; gap: clamp(14px, 3vmin, 36px); align-items: center; }
+.fc { position: relative; font-size: clamp(120px, 46vmin, 640px); line-height: 1; height: 1.25em; perspective: 1400px; }
+.fc-size { display: block; visibility: hidden; padding: 0 0.22em; font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1.25em; white-space: nowrap; }
+.fc-half { position: absolute; left: 0; right: 0; height: 50%; overflow: hidden; background: var(--surface-2); box-shadow: inset 0 0 0 1px var(--line); backface-visibility: hidden; }
+.fc-top { top: 0; border-radius: 0.1em 0.1em 0 0; transform-origin: 50% 100%; }
+.fc-bot { bottom: 0; border-radius: 0 0 0.1em 0.1em; transform-origin: 50% 0; }
+.fc-txt { position: absolute; left: 0; right: 0; height: 200%; display: grid; place-items: center; font-weight: 700; color: var(--fg); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.fc-top .fc-txt { top: 0; }
+.fc-bot .fc-txt { bottom: 0; }
+.fc-top { border-bottom: 1.5px solid var(--bg); }
+.fc-flap-top { animation: fc-down 0.28s ease-in forwards; z-index: 2; }
+.fc-flap-bot { animation: fc-up 0.28s ease-out 0.28s both; z-index: 2; }
+@keyframes fc-down { from { transform: rotateX(0); } to { transform: rotateX(-90deg); } }
+@keyframes fc-up { from { transform: rotateX(90deg); } to { transform: rotateX(0); } }
+.mini.phase-break .fc { opacity: 0.7; }
+.mini.phase-distraction .fc-txt { color: var(--danger); }
+@media (max-width: 600px) { .mini-flip { flex-direction: column; } .fc { font-size: clamp(110px, 46vw, 280px); } }
+@media (prefers-reduced-motion: reduce) { .fc-flap-top { display: none; } .fc-flap-bot { animation: none; } }

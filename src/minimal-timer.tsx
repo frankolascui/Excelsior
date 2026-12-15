@@ -3,7 +3,32 @@ import { useEffect, useRef, useState } from 'react';
 import { Icon } from './icons';
 import { formatClock } from './ui';
 
-export type MiniReading = { ms: number; progress: number; phase: 'focus' | 'break' | 'distraction' };
+export type MiniReading = { ms: number; progress: number; phase: 'focus' | 'break' | 'distraction'; /** true si el tiempo sube (sesión libre) */ up?: boolean };
+
+/** Horas y minutos para las tarjetas. Cuenta atrás: se redondea hacia arriba (no marca 00 con segundos por delante). */
+export function splitMinutes(ms: number, up = false): { h: number; m: number } {
+  const secs = Math.max(0, Math.floor(ms / 1000));
+  const total = up ? Math.floor(secs / 60) : Math.ceil(secs / 60);
+  return { h: Math.floor(total / 60), m: total % 60 };
+}
+
+/** Tarjeta de reloj de tarjetas: la mitad de arriba cae y deja ver el número nuevo. Solo se mueve al cambiar. */
+function FlipCard({ value }: { value: string }) {
+  const [st, setSt] = useState({ cur: value, prev: value, n: 0 });
+  if (value !== st.cur) setSt({ cur: value, prev: st.cur, n: st.n + 1 });
+  const half = (v: string, pos: 'top' | 'bot', extra = '', key?: string) => (
+    <div key={key} className={`fc-half fc-${pos} ${extra}`}><span className="fc-txt mono">{v}</span></div>
+  );
+  return (
+    <div className="fc" aria-hidden="true">
+      <span className="fc-size mono">{value}</span>
+      {half(st.cur, 'top')}
+      {half(st.n ? st.prev : st.cur, 'bot')}
+      {st.n > 0 && half(st.prev, 'top', 'fc-flap-top', `t${st.n}`)}
+      {st.n > 0 && half(st.cur, 'bot', 'fc-flap-bot', `b${st.n}`)}
+    </div>
+  );
+}
 const KEY = 'excelsior:mini-style';
 export const MINI_STYLES = [
   { id: 'tarjetas', label: 'Tarjetas' },
@@ -71,19 +96,16 @@ export function MinimalTimer({ read, onClose, initialStyle }: { read: (t: number
 
   const r = read(Date.now());
   const clock = formatClock(r.ms);
+  const parts = splitMinutes(r.ms, r.up);
   const p = Math.max(0, Math.min(1, r.progress));
   const C = 2 * Math.PI * 130;
 
   return createPortal(
-    <div ref={root} className={`mini phase-${r.phase}`} onPointerMove={reveal} onPointerDown={reveal} role="timer" aria-label={`Quedan ${clock}`}>
+    <div ref={root} className={`mini phase-${r.phase}`} onPointerMove={reveal} onPointerDown={reveal} role="timer" aria-label={`${r.up ? "Van" : "Quedan"} ${parts.h > 0 ? `${parts.h} h ` : ""}${parts.m} min`}>
       {style === 'tarjetas' && (
         <div className="mini-flip" aria-hidden="true">
-          {clock.split(':').map((part, i, arr) => (
-            <span key={i} className="mini-flip-group">
-              <span key={part} className="mini-card mono">{part}</span>
-              {i < arr.length - 1 && <span className="mini-flip-gap" />}
-            </span>
-          ))}
+          {parts.h > 0 && <FlipCard value={String(parts.h)} />}
+          <FlipCard value={String(parts.m).padStart(2, '0')} />
         </div>
       )}
       {style === 'anillo' && (

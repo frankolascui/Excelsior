@@ -642,7 +642,7 @@ export function DeepWork({ game, preselect, presetIntent = '', clearPreselect }:
               const tt = timerTotals(timer, t);
               const ps = timer.pomodoro ? pomodoroStatus(timer, t) : null;
               const ms = ps ? (ps.restLeft != null ? ps.restLeft : ps.focusLeft) : countdown ? Math.max(0, targetMs - tt.focusMs) : tt.focusMs;
-              return { ms, progress: progressAt(t), phase: tt.phase };
+              return { ms, progress: progressAt(t), phase: tt.phase, up: !ps && !countdown };
             }}
           />
         )}
