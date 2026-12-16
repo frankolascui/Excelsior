@@ -2127,3 +2127,10 @@ svg .node-icon { color: var(--fg); }
 @media (min-width: 601px) { .mini-flip.two .fc { font-size: clamp(100px, min(46vmin, 25vw), 520px); } }
 @media (max-width: 600px) { .mini-flip { flex-direction: column; } .fc { font-size: clamp(110px, 46vw, 280px); } }
 @media (prefers-reduced-motion: reduce) { .fc-flap-top { display: none; } .fc-flap-bot { animation: none; } }
+
+/* Botones de la sesión: acción principal arriba; Terminar y Descartar juntos debajo */
+.focus-actions { display: grid; gap: 12px; justify-items: center; width: 100%; }
+.focus-main { min-width: min(260px, 80vw); justify-content: center; }
+.focus-sub { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; align-items: center; }
+.focus-sub .ghost.danger { color: var(--muted); }
+.focus-sub .ghost.danger:hover { color: var(--danger); }

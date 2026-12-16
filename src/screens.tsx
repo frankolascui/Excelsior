@@ -679,17 +679,17 @@ export function DeepWork({ game, preselect, presetIntent = '', clearPreselect }:
           <div className={pct >= 80 ? 'good' : pct >= 60 ? 'mid' : 'bad'}><span className="mono">{pct} %</span><span>Foco real</span></div>
         </div>
 
-        <div className="row center">
+        <div className="focus-actions">
           {totals.phase === 'focus' ? (
-            <>
-              <button className="phase-btn rest" onClick={() => phase('break')}><Icon name="coffee" /> Descanso</button>
-            </>
+            <button className="phase-btn rest focus-main" onClick={() => phase('break')}><Icon name="coffee" /> Descanso</button>
           ) : (
-            <button className="primary big" onClick={() => phase('focus')}><Icon name="play" /> {resting ? 'Siguiente pomodoro' : 'Volver al foco'}</button>
+            <button className="primary big focus-main" onClick={() => phase('focus')}><Icon name="play" /> {resting ? 'Siguiente pomodoro' : 'Volver al foco'}</button>
           )}
+          <div className="focus-sub">
+            <button className="secondary" onClick={stop}><Icon name="stop" /> Terminar sesión</button>
+            <ConfirmButton label="Descartar" confirmLabel="Sí, descartar" onConfirm={() => act(cancelTimer)} />
+          </div>
         </div>
-        <button className="ghost" onClick={stop}><Icon name="stop" /> Terminar sesión</button>
-        <ConfirmButton label="Descartar sin guardar" confirmLabel="Sí, descartar" onConfirm={() => act(cancelTimer)} />
         <AmbientPanel />
       </div>
     );
