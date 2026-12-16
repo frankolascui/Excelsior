@@ -103,8 +103,8 @@ export function MinimalTimer({ read, onClose, initialStyle }: { read: (t: number
   return createPortal(
     <div ref={root} className={`mini phase-${r.phase}`} onPointerMove={reveal} onPointerDown={reveal} role="timer" aria-label={`${r.up ? "Van" : "Quedan"} ${parts.h > 0 ? `${parts.h} h ` : ""}${parts.m} min`}>
       {style === 'tarjetas' && (
-        <div className={`mini-flip${parts.h > 0 ? " two" : ""}`} aria-hidden="true">
-          {parts.h > 0 && <FlipCard value={String(parts.h).padStart(2, "0")} />}
+        <div className={"mini-flip two"} aria-hidden="true">
+          <FlipCard value={String(parts.h).padStart(2, "0")} />
           <FlipCard value={String(parts.m).padStart(2, '0')} />
         </div>
       )}
