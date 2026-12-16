@@ -229,49 +229,14 @@ function useNow(ms: number) {
   return now;
 }
 
-const toMinutes = (t: string) => { const [h, m] = t.split(':').map(Number); return h * 60 + m; };
-
-/**
- * Esfera de 24 h (las 0:00 arriba): el arco de la noche va de la hora de acostarte a la de levantarte,
- * el punto brillante es la hora actual y en el centro, lo que falta.
- */
-function SleepDial({ bed, wake, now, left, awake }: { bed: string; wake: string; now: Date; left: number; awake: boolean }) {
-  const C = 60, R = 46;
-  const pt = (min: number, r = R) => {
-    const a = (min / 1440) * 2 * Math.PI - Math.PI / 2;
-    return [C + r * Math.cos(a), C + r * Math.sin(a)] as const;
-  };
-  const b = toMinutes(bed), w = toMinutes(wake);
-  const span = (w - b + 1440) % 1440;
-  const [x1, y1] = pt(b), [x2, y2] = pt(w);
-  const arc = `M${x1.toFixed(2)},${y1.toFixed(2)} A${R},${R} 0 ${span > 720 ? 1 : 0} 1 ${x2.toFixed(2)},${y2.toFixed(2)}`;
-  const nm = now.getHours() * 60 + now.getMinutes();
-  const [nx, ny] = pt(nm);
+/** Reloj digital: hora actual grande y, debajo, lo que falta para acostarte o levantarte. */
+function SleepDial({ now, left, awake }: { bed: string; wake: string; now: Date; left: number; awake: boolean }) {
   const h = Math.floor(left / 60), m = left % 60;
+  const hm = now.toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' });
   return (
-    <div className="sleep-dial">
-      <svg viewBox="0 0 120 120" aria-hidden="true">
-        <defs>
-          <linearGradient id="sleep-arc" x1="0" y1="0" x2="1" y2="1">
-            <stop offset="0%" style={{ stopColor: 'var(--c3)' }} />
-            <stop offset="100%" style={{ stopColor: 'var(--c2)' }} />
-          </linearGradient>
-        </defs>
-        <circle cx={C} cy={C} r={R} className="sd-track" />
-        {Array.from({ length: 24 }, (_, i) => {
-          const [ax, ay] = pt(i * 60, R - 7), [bx, by] = pt(i * 60, R - (i % 6 ? 9 : 11));
-          return <line key={i} x1={ax} y1={ay} x2={bx} y2={by} className={i % 6 ? 'sd-tick' : 'sd-tick major'} />;
-        })}
-        <path d={arc} className="sd-night" />
-        <circle cx={x1} cy={y1} r={3.2} className="sd-end" />
-        <circle cx={x2} cy={y2} r={3.2} className="sd-end" />
-        <circle cx={nx} cy={ny} r={7} className="sd-now-halo" />
-        <circle cx={nx} cy={ny} r={4} className="sd-now" />
-      </svg>
-      <div className="sleep-dial-center">
-        <b className="mono">{h ? `${h}h ${String(m).padStart(2, '0')}` : `${m} min`}</b>
-        <small>{awake ? 'para acostarte' : 'para levantarte'}</small>
-      </div>
+    <div className="sleep-digital">
+      <b className="mono sleep-digital-time">{hm}</b>
+      <small>{h ? `${h} h ${String(m).padStart(2, '0')} min` : `${m} min`} {awake ? 'para acostarte' : 'para levantarte'}</small>
     </div>
   );
 }
@@ -291,7 +256,6 @@ export function SleepClockCard({ onRecord }: { onRecord: () => void }) {
         <div className="sleep-card-times">
           <span><Icon name="moon" /> <small>Cama</small> <b className="mono">{bed}</b></span>
           <span><Icon name="sundial" /> <small>Arriba</small> <b className="mono">{settings.levantar}</b></span>
-          <span className="mono muted sleep-card-now">{now.toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' })}</span>
         </div>
         <p className="sleep-card-tip">{clock.tip}</p>
         {done
