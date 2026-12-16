@@ -2129,8 +2129,17 @@ svg .node-icon { color: var(--fg); }
 @media (prefers-reduced-motion: reduce) { .fc-flap-top { display: none; } .fc-flap-bot { animation: none; } }
 
 /* Botones de la sesión: acción principal arriba; Terminar y Descartar juntos debajo */
-.focus-actions { display: grid; gap: 12px; justify-items: center; width: 100%; }
-.focus-main { min-width: min(260px, 80vw); justify-content: center; }
-.focus-sub { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; align-items: center; }
-.focus-sub .ghost.danger { color: var(--muted); }
-.focus-sub .ghost.danger:hover { color: var(--danger); }
+.focus-actions { display: grid; gap: 10px; width: min(360px, 100%); margin-inline: auto; }
+.focus-actions button { width: 100%; justify-content: center; }
+.focus-sub { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.focus-sub:has(.confirm) { grid-template-columns: 1fr; }
+.focus-sub .confirm { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.ambient-more { margin-top: 10px; }
+.ambient-more > summary { cursor: pointer; color: var(--muted); font-size: 14px; list-style: none; padding: 4px 0; }
+.ambient-more > summary::-webkit-details-marker { display: none; }
+.ambient-more > summary::after { content: ''; display: inline-block; width: 6px; height: 6px; margin-left: 8px; border-right: 1.5px solid currentColor; border-bottom: 1.5px solid currentColor; transform: translateY(-2px) rotate(45deg); }
+.ambient-more[open] > summary::after { transform: translateY(1px) rotate(-135deg); }
+.ambient-more > * + * { margin-top: 10px; }
+.focus-screen .chip-btn { padding: 5px 11px; font-size: 14px; }
+:root[data-mode] .focus-actions .focus-sub .ghost.danger { color: var(--muted); border-color: var(--line); }
+:root[data-mode] .focus-actions .focus-sub .ghost.danger:hover { color: var(--danger); border-color: var(--danger); }
