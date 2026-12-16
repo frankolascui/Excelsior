@@ -187,3 +187,20 @@
 .sleep-digital-time { font-size: 52px; font-weight: 400; letter-spacing: -0.02em; color: var(--fg, inherit); font-variant-numeric: tabular-nums; }
 .sleep-digital small { font-size: 12px; color: var(--muted); }
 @media (max-width: 560px) { .sleep-digital-time { font-size: 38px; } .sleep-digital small { font-size: 11px; } }
+
+/* Reloj del sueño: versión elegante, una fila fina */
+.panel.sleep-card { gap: 22px; padding: 12px 22px; border-radius: 16px; background: color-mix(in srgb, var(--surface) 70%, transparent); border: 1px solid var(--line); }
+.sleep-digital { padding-right: 22px; border-right: 1px solid var(--line); gap: 4px; }
+.sleep-digital-time { font-size: 46px; font-weight: 300; letter-spacing: 0.01em; }
+.sleep-digital small { font-size: 11px; letter-spacing: 0.04em; text-transform: uppercase; }
+.sleep-card-side { gap: 4px; }
+.sleep-card-times { gap: 18px; }
+.sleep-card-times small { font-size: 10px; letter-spacing: 0.08em; text-transform: uppercase; }
+.sleep-card-times b { font-size: 15px; font-weight: 400; }
+.sleep-card-tip { font-size: 13px; color: var(--muted); }
+@media (max-width: 560px) {
+  .panel.sleep-card { gap: 14px; padding: 10px 14px; }
+  .sleep-digital { padding-right: 14px; }
+  .sleep-digital-time { font-size: 34px; }
+  .sleep-digital small { font-size: 9px; }
+}

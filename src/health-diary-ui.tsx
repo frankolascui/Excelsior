@@ -260,7 +260,7 @@ export function SleepClockCard({ onRecord }: { onRecord: () => void }) {
         <p className="sleep-card-tip">{clock.tip}</p>
         {done
           ? <span className="muted small-text"><Icon name="check" /> Noche de hoy apuntada</span>
-          : <div className="row"><button className="primary small" onClick={onRecord} data-testid="hoy-sleep-record"><Icon name="play" /> Apuntar la noche</button></div>}
+          : <div className="row"><button className="secondary small" onClick={onRecord} data-testid="hoy-sleep-record"><Icon name="play" /> Apuntar la noche</button></div>}
       </div>
     </section>
   );
