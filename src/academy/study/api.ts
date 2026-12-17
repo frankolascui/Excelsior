@@ -310,14 +310,21 @@ export async function listAllExams(): Promise<ExamSummary[]> {
 export async function getExam(id: string): Promise<Exam> {
   return check(await sb().from('study_exams').select('*').eq('id', id).single());
 }
+/** Aviso de «los simulacros han cambiado»: el plan y «¿Voy bien?» se recalculan sin recargar (Nicolas, 2026-12-11). */
+export const SIMS_CHANGED = 'academy:sims-changed';
+const simsChanged = () => { try { window.dispatchEvent(new Event(SIMS_CHANGED)); } catch { /* sin ventana (tests) */ } };
 export async function createExam(e: Pick<Exam, 'subject_id' | 'title' | 'statement' | 'topic_ids' | 'time_limit_min'>): Promise<ExamSummary> {
-  return check(await sb().from('study_exams').insert(e).select(EXAM_SUMMARY).single());
+  const row = check(await sb().from('study_exams').insert(e).select(EXAM_SUMMARY).single()) as ExamSummary;
+  simsChanged();
+  return row;
 }
 export async function updateExam(id: string, patch: Partial<Omit<Exam, 'id' | 'subject_id' | 'created_at'>>) {
   check(await sb().from('study_exams').update(patch).eq('id', id));
+  simsChanged();
 }
 export async function deleteExam(id: string) {
   check(await sb().from('study_exams').delete().eq('id', id));
+  simsChanged();
 }
 
 // ---------- Fechas de examen ----------

@@ -1,8 +1,9 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
-import { deleteExam, getExam, listSubjects, updateExam } from '../study/api';
+import { createCards, deleteExam, getExam, listSubjects, listTopics, updateExam } from '../study/api';
+import { generateCards, type AiCard } from '../study/ai';
 import { correctionPrompt, examStatus, formatClock, formatGrade, gradeFromCorrection } from '../study/exams';
 import { routeToHash } from '../study/logic';
-import type { Exam, Subject } from '../study/types';
+import type { Exam, Subject, Topic } from '../study/types';
 import { sfx } from '../sfx';
 import { studyBridge } from '../bridge';
 import { askConfirm, askText } from './Dialog';
@@ -216,6 +217,7 @@ function Result({ exam }: { exam: Exam }) {
       {exam.correction.trim()
         ? <article className="paper"><Md text={exam.correction} /></article>
         : <p className="empty-state">Guardaste solo la nota.</p>}
+      {exam.correction.trim() && <FailCards exam={exam} />}
       <Details exam={exam} />
     </div>
   );
@@ -235,5 +237,76 @@ function Details({ exam }: { exam: Exam }) {
         </details>
       )}
     </>
+  );
+}
+
+/**
+ * Tarjetas de tus fallos (Nicolas, 2026-12-11): la IA lee la corrección y propone tarjetas solo de lo que fallaste.
+ * Las revisas, eliges el tema y se guardan como nuevas. Sin IA disponible, se dice y no pasa nada.
+ */
+function FailCards({ exam }: { exam: Exam }) {
+  const [topics, setTopics] = useState<Topic[]>([]);
+  const [topicId, setTopicId] = useState('');
+  const [cards, setCards] = useState<(AiCard & { on: boolean })[] | null>(null);
+  const [busy, setBusy] = useState<string | null>(null);
+  const [done, setDone] = useState<number | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  useEffect(() => {
+    listTopics(exam.subject_id).then((ts) => {
+      setTopics(ts);
+      setTopicId((exam.topic_ids.find((id) => ts.some((t) => t.id === id)) ?? ts[0]?.id) ?? '');
+    }).catch(() => setTopics([]));
+  }, [exam.subject_id, exam.topic_ids.join(',')]);
+
+  async function make() {
+    setError(null); setDone(null); setBusy('La IA está leyendo tus fallos…');
+    try {
+      const text = `Corrección de un simulacro. Crea tarjetas SOLO de los errores y de lo que faltó, con la respuesta correcta en el reverso. Ignora lo que está bien.\n\n${exam.correction}`;
+      setCards((await generateCards(text, 8)).map((c) => ({ ...c, on: true })));
+      sfx.open();
+    } catch (e) { setError((e as Error).message); sfx.error(); }
+    setBusy(null);
+  }
+  async function save() {
+    if (!cards || !topicId) return;
+    const rows = cards.filter((c) => c.on).map((c) => ({ topic_id: topicId, front: c.front, back: c.back }));
+    if (!rows.length) return;
+    setBusy('Guardando…');
+    try { await createCards(rows); setDone(rows.length); setCards(null); sfx.saved(); } catch (e) { setError((e as Error).message); sfx.error(); }
+    setBusy(null);
+  }
+
+  return (
+    <details className="fold fail-cards" data-testid="fail-cards">
+      <summary><Icon name="cards" size={16} /> Tarjetas de tus fallos</summary>
+      <div className="stack">
+        {!cards && <p className="muted small">La IA lee la corrección y propone tarjetas de lo que fallaste. Tú eliges cuáles guardar.</p>}
+        {!cards && <button className="primary" onClick={() => void make()} disabled={!!busy}><Icon name="bulb" /> Crear tarjetas de los fallos</button>}
+        {cards && (
+          <>
+            <ul className="fail-list">
+              {cards.map((c, i) => (
+                <li key={i}>
+                  <label>
+                    <input type="checkbox" checked={c.on} onChange={() => setCards(cards.map((x, k) => (k === i ? { ...x, on: !x.on } : x)))} />
+                    <span className="fail-card"><Md text={c.front} /><span className="muted small"><Md text={c.back} /></span></span>
+                  </label>
+                </li>
+              ))}
+            </ul>
+            <div className="row">
+              <label className="small">Tema <select value={topicId} onChange={(e) => setTopicId(e.target.value)}>
+                {topics.map((t) => <option key={t.id} value={t.id}>{t.title}</option>)}
+              </select></label>
+              <button className="primary" onClick={() => void save()} disabled={!!busy || !topicId || !cards.some((c) => c.on)}><Icon name="check" /> Guardar {cards.filter((c) => c.on).length}</button>
+              <button className="ghost" onClick={() => setCards(null)}>Descartar</button>
+            </div>
+          </>
+        )}
+        {busy && <p className="muted small">{busy}</p>}
+        {done !== null && <p className="small">Guardadas {done} tarjetas nuevas. Saldrán en tus repasos.</p>}
+        {error && <p className="error">{error}</p>}
+      </div>
+    </details>
   );
 }

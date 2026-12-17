@@ -14,7 +14,7 @@ import { askConfirm, askText } from './Dialog';
 import { CardsPanel } from './CardsPanel';
 import { ExamsPanel } from './Exams';
 import { ExercisesPanel } from './Exercises';
-import { MaterialPanel } from './Material';
+import { AiBar, MaterialPanel } from './Material';
 import { ExamDatesPanel } from './ExamDates';
 import { Icon } from './Icon';
 import { DropZone, Menu, Modal } from './Kit';
@@ -174,11 +174,12 @@ interface PanelProps {
 /** Las hojas de un tema, con las acciones del tema arriba. */
 function TopicPanel({ subjectId, topic, subject, access, onMove, onRename, onDelete, onTopicsChanged }: PanelProps) {
   const [pages, setPages] = useState<PageSummary[] | null>(null);
+  const [bump, setBump] = useState(0); // al crear con IA, las pestañas se recargan
   // Pestaña elegida (hojas o tarjetas); se recuerda en este navegador.
-  type Mode = 'hojas' | 'tarjetas' | 'ejercicios' | 'material';
-  const [saved, setMode] = useState<Mode>(() => { try { const v = sessionStorage.getItem('modo'); return v === 'tarjetas' || v === 'ejercicios' || v === 'material' ? v : 'hojas'; } catch { return 'hojas'; } });
+  type Mode = 'hojas' | 'tarjetas' | 'ejercicios' | 'material' | 'ia';
+  const [saved, setMode] = useState<Mode>(() => { try { const v = sessionStorage.getItem('modo'); return v === 'tarjetas' || v === 'ejercicios' || v === 'material' || v === 'ia' ? v : 'hojas'; } catch { return 'hojas'; } });
   // Los ejercicios son solo tuyos: en asignaturas compartidas por un grupo no salen.
-  const mode: Mode = (saved === 'ejercicios' || saved === 'material') && access !== 'owner' ? 'hojas' : saved;
+  const mode: Mode = (saved === 'ejercicios' || saved === 'material' || saved === 'ia') && access !== 'owner' ? 'hojas' : saved;
   const pick = (m: Mode) => { setMode(m); sfx.page(); try { sessionStorage.setItem('modo', m); } catch { /* sin almacenamiento */ } };
   const [error, setError] = useState<string | null>(null);
   const [importing, setImporting] = useState(false);
@@ -269,14 +270,17 @@ function TopicPanel({ subjectId, topic, subject, access, onMove, onRename, onDel
         <button role="tab" aria-selected={mode === 'tarjetas'} onClick={() => pick('tarjetas')}><Icon name="cards" size={16} /> Tarjetas</button>
         {access === 'owner' && <button role="tab" aria-selected={mode === 'ejercicios'} onClick={() => pick('ejercicios')}><Icon name="pen" size={16} /> Ejercicios</button>}
         {access === 'owner' && <button role="tab" aria-selected={mode === 'material'} onClick={() => pick('material')}><Icon name="book" size={16} /> Material</button>}
+        {access === 'owner' && <button role="tab" aria-selected={mode === 'ia'} onClick={() => pick('ia')}><Icon name="sparkles" size={16} /> IA</button>}
       </div>
 
-      {mode === 'material' ? (
+      {mode === 'ia' ? (
+        <AiBar topicId={topic.id} onCreated={(m) => { setBump((n) => n + 1); if (m === 'notes') reload(); }} />
+      ) : mode === 'material' ? (
         <MaterialPanel topicId={topic.id} topicTitle={topic.title} />
       ) : mode === 'ejercicios' ? (
-        <ExercisesPanel topicId={topic.id} />
+        <ExercisesPanel key={bump} topicId={topic.id} />
       ) : mode === 'tarjetas' ? (
-        <CardsPanel subjectId={subjectId} topicId={topic.id} onTopicsChanged={onTopicsChanged} access={access} source={{ subject, topic }} />
+        <CardsPanel key={bump} subjectId={subjectId} topicId={topic.id} onTopicsChanged={onTopicsChanged} access={access} source={{ subject, topic }} />
       ) : !pages ? (
         <p className="muted">Cargando hojas…</p>
       ) : (

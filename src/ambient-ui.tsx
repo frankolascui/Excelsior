@@ -39,6 +39,8 @@ export function AmbientPanel() {
         ))}
         <Volume value={a.volume} label="Volumen" className="ambient-vol" />
       </div>
+      <details className="ambient-more">
+        <summary>Más opciones</summary>
       <div className="ambient-source">
         <div className="segmented" role="radiogroup" aria-label="Fuente del sonido">
           <button type="button" role="radio" aria-checked={a.real} className={a.real ? 'seg on' : 'seg'} onClick={() => setAmbientReal(true)}>Grabación real</button>
@@ -60,6 +62,7 @@ export function AmbientPanel() {
       </form>
       {link.trim() && !parsed && <p className="muted small-text">Ese enlace no parece válido.</p>}
       {parsed?.kind === 'spotify' && <p className="muted small-text">Spotify no deja controlar su volumen desde fuera: usa el de su reproductor o el del ordenador.</p>}
+      </details>
     </section>
   );
 }

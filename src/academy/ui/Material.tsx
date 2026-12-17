@@ -1,6 +1,6 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import {
-  createDoc, createPage, deleteMaterial, getMaterial as fetchMaterial, listMaterials, listPages, materialBlob, materialUrl, updateMaterial, uploadMaterial,
+  createDoc, createExercise, createPage, deleteMaterial, getMaterial as fetchMaterial, listExercises, listMaterials, listPages, materialBlob, materialUrl, updateMaterial, uploadMaterial,
 } from '../study/api';
 import { byPosition, nextPosition, swapWithNeighbour } from '../study/logic';
 import { tidyText } from '../study/format';
@@ -12,6 +12,8 @@ import { Icon, type IconName } from './Icon';
 import { DropZone, Menu, Modal } from './Kit';
 import { ZoomLayer } from './Zoom';
 import { flushDoc } from '../study/docsave';
+import { generateCards, generateMarkdown, toPlainText, type AiMode } from '../study/ai';
+import { addDrafts } from '../study/drafts';
 
 /** Lee un documento después de guardar lo pendiente: al reabrir, copiar o descargar sale siempre lo último escrito. */
 async function getMaterial(id: string): Promise<Material> {
@@ -189,6 +191,115 @@ export function MaterialPanel({ topicId, topicTitle }: { topicId: string; topicT
       {viewing && <Viewer m={viewing.m} url={viewing.url} onClose={() => setViewing(null)} onDownload={() => download(viewing.m)} />}
       {error && <p className="error">{error}</p>}
     </div>
+  );
+}
+
+/** Qué se creó hoy con IA en este navegador (solo para avisar; el límite real lo pone el servidor). */
+const usedKey = (k: 'apunte' | 'mazo') => `excelsior-ai-${k}-${new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Madrid' }).format(new Date())}`;
+const usedToday = (k: 'apunte' | 'mazo') => { try { return localStorage.getItem(usedKey(k)) === '1'; } catch { return false; } };
+const markUsed = (k: 'apunte' | 'mazo') => { try { localStorage.setItem(usedKey(k), '1'); } catch { /* sin almacenamiento */ } };
+
+const AI_OPTIONS: { mode: AiMode; kind: 'apunte' | 'mazo'; icon: IconName; title: string; sub: string; ask: string }[] = [
+  { mode: 'notes', kind: 'apunte', icon: 'page', title: 'Apunte', sub: 'Hoja con preguntas', ask: 'un apunte nuevo (queda como hoja del tema)' },
+  { mode: 'cards', kind: 'mazo', icon: 'cards', title: 'Flashcards', sub: 'Mazo para repasar', ask: 'un mazo de flashcards (va a la bandeja de revisión de Tarjetas)' },
+  { mode: 'exercises', kind: 'mazo', icon: 'pen', title: 'Ejercicios', sub: 'Hoja para practicar', ask: 'una hoja de ejercicios (queda en Ejercicios)' },
+];
+
+/**
+ * «Crear con IA» (Gemini) en el cuaderno: un apunte, un mazo de flashcards o una hoja de ejercicios,
+ * siempre a partir del Material del tema (documentos escritos en la app, no PDF).
+ * Límite en el servidor: 1 apunte y 1 mazo por día.
+ */
+export function AiBar({ topicId, onCreated }: { topicId: string; onCreated?: (mode: AiMode) => void }) {
+  const [docs, setDocs] = useState<Material[] | null>(null);
+  const [pick, setPick] = useState<string[]>([]); // vacío = todo el Material
+  const [busy, setBusy] = useState<AiMode | null>(null);
+  const [msg, setMsg] = useState<{ text: string; ok: boolean } | null>(null);
+  const [, bump] = useState(0);
+  useEffect(() => {
+    let live = true;
+    setDocs(null); setPick([]);
+    listMaterials(topicId).then((l) => { if (live) setDocs(l.filter((m) => m.kind === 'doc')); }).catch(() => { if (live) setDocs([]); });
+    return () => { live = false; };
+  }, [topicId]);
+  const list = docs ?? [];
+  async function make(o: (typeof AI_OPTIONS)[number]) {
+    const fresh = await listMaterials(topicId).then((l) => l.filter((m) => m.kind === 'doc')).catch(() => list);
+    setDocs(fresh);
+    const chosen = pick.length ? fresh.filter((d) => pick.includes(d.id)) : fresh;
+    if (!chosen.length) { setMsg({ ok: false, text: 'Primero escribe un documento en la pestaña Material: la IA crea a partir de él.' }); return; }
+    const limit = o.kind === 'apunte' ? 'Solo puedes crear 1 apunte con IA al día.' : 'Solo puedes crear 1 mazo (flashcards o ejercicios) con IA al día.';
+    if (!(await askConfirm({
+      title: `¿Crear ${o.ask}?`,
+      message: `${limit} Se envía el texto de ${chosen.length === 1 ? `«${chosen[0].title}»` : 'tus documentos del Material'} a Google (Gemini). En el plan gratuito Google puede usarlo para mejorar sus productos: no incluyas datos personales.`,
+      confirmLabel: 'Crear con IA',
+    }))) return;
+    setBusy(o.mode); setMsg(null);
+    try {
+      const parts: string[] = [];
+      for (const d of chosen) parts.push(`# ${d.title}\n${toPlainText((await getMaterial(d.id)).content)}`);
+      const text = parts.join('\n\n');
+      const name = chosen.length === 1 ? chosen[0].title : 'tu Material';
+      if (o.mode === 'cards') {
+        addDrafts(topicId, await generateCards(text), 'IA (Gemini)');
+        setMsg({ ok: true, text: 'Listo: revisa el mazo en la pestaña Tarjetas, en la bandeja.' });
+      } else {
+        const md = await generateMarkdown(o.mode as 'notes' | 'exercises', text);
+        const head = md.match(/^#\s+(.+)$/m)?.[1]?.trim();
+        const body = md.replace(/^#\s+.*\n+/, '');
+        if (o.mode === 'notes') {
+          const pages = await listPages(topicId);
+          await createPage({ topic_id: topicId, title: (head ?? `Apuntes de ${name}`).slice(0, 200), content: body, position: nextPosition(pages) });
+          setMsg({ ok: true, text: 'Listo: tu apunte con IA está en Hojas.' });
+        } else {
+          const sheets = await listExercises(topicId);
+          await createExercise({ topic_id: topicId, title: (head ?? `Ejercicios de ${name}`).slice(0, 200), content: body, position: nextPosition(sheets) });
+          setMsg({ ok: true, text: 'Listo: tu hoja con IA está en Ejercicios.' });
+        }
+      }
+      markUsed(o.kind); bump((n) => n + 1);
+      onCreated?.(o.mode);
+      sfx.reward();
+    } catch (e) {
+      const m = (e as Error).message;
+      if (/ya has creado/i.test(m)) { markUsed(o.kind); bump((n) => n + 1); }
+      setMsg({ ok: false, text: m }); sfx.error();
+    } finally { setBusy(null); }
+  }
+  const empty = docs !== null && !list.length;
+  return (
+    <section className="ai-bar" aria-label="Crear con IA a partir del Material">
+      <div className="ai-bar-head">
+        <span className="ai-bar-label"><Icon name="sparkles" size={18} /> Crear con IA</span>
+        <span className="ai-bar-note">Sale de tu Material · 1 apunte y 1 mazo al día</span>
+      </div>
+      {list.length > 1 && (
+        <div className="ai-sources" role="group" aria-label="Fuentes: documentos del Material">
+          <span className="ai-sources-label">Fuentes</span>
+          <button type="button" className="ai-chip" aria-pressed={!pick.length} onClick={() => { setPick([]); sfx.tick(); }}>Todo el Material</button>
+          {list.map((d) => (
+            <button key={d.id} type="button" className="ai-chip" aria-pressed={pick.includes(d.id)} title={d.title}
+              onClick={() => { setPick((p) => (p.includes(d.id) ? p.filter((x) => x !== d.id) : [...p, d.id])); sfx.tick(); }}>
+              {d.title}
+            </button>
+          ))}
+        </div>
+      )}
+      <div className="ai-grid">
+        {AI_OPTIONS.map((o) => {
+          const done = usedToday(o.kind);
+          return (
+            <button key={o.mode} type="button" className="ai-btn" disabled={!!busy || empty || done} onClick={() => make(o)}
+              title={done ? 'Ya lo usaste hoy. Vuelve mañana.' : o.kind === 'apunte' ? '1 apunte al día' : '1 mazo al día (flashcards o ejercicios)'}>
+              <Icon name={o.icon} size={20} />
+              <span className="ai-btn-text"><strong>{busy === o.mode ? 'Creando…' : o.title}</strong><small>{done ? 'Hecho hoy' : o.sub}</small></span>
+            </button>
+          );
+        })}
+      </div>
+      {empty && <p className="ai-msg muted small">Escribe un documento en la pestaña Material para poder usar la IA.</p>}
+      {msg && <p className={`ai-msg ${msg.ok ? 'ok' : 'error'} small`} aria-live="polite">{msg.text}</p>}
+    </section>
   );
 }
 

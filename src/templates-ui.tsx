@@ -5,9 +5,7 @@ import type { Game } from './screens';
 import type { QuestTemplate, QuestType } from './types';
 import { addFromTemplate, deleteTemplate, hasPending, saveTemplate, TEMPLATE_GROUPS } from './quest-templates';
 import { CUSTOM_LIMITS, QUEST_LABEL, XP_RULES } from './game';
-import { questRewards } from './attributes';
-import { RewardEditor, type CustomValue } from './customize';
-import { RewardTags } from './ui';
+import { XpEditor, type CustomValue } from './customize';
 import { Icon } from './icons';
 import { sfx } from './sfx';
 
@@ -38,7 +36,7 @@ export function QuestTemplates({ game }: { game: Game }) {
               <button key={g.id} type="button" role="tab" aria-selected={tab === g.id} className={tab === g.id ? 'chip-btn on' : 'chip-btn'} onClick={() => setTab(g.id)}>{g.name}</button>
             ))}
           </div>
-          {tab === MINE && own.length === 0 && <p className="muted small-text">Guarda aquí las misiones que repites a menudo, con su XP y atributos, y añádelas con un toque.</p>}
+          {tab === MINE && own.length === 0 && <p className="muted small-text">Guarda aquí las misiones que repites a menudo, con su XP, y añádelas con un toque.</p>}
           <ul className="templates-list">
             {items.map((tpl) => {
               const have = hasPending(state, tpl.title);
@@ -49,7 +47,6 @@ export function QuestTemplates({ game }: { game: Game }) {
                     <span className="template-meta">
                       <span className={`chip chip-${tpl.type}`}>Impacto {QUEST_LABEL[tpl.type].toLowerCase()}</span>
                       <span className="mono muted">+{tpl.xp ?? XP_RULES.quest[tpl.type]} XP</span>
-                      <RewardTags rewards={tpl.rewards} />
                     </span>
                   </div>
                   {tab === MINE && (
@@ -77,7 +74,7 @@ function NewTemplate({ onSave }: { onSave: (tpl: Omit<QuestTemplate, 'id'>) => v
   function submit(e: FormEvent) {
     e.preventDefault();
     if (!title.trim()) return;
-    onSave({ title, type, rewards: custom.rewards ?? questRewards(type, title), xp: custom.xp });
+    onSave({ title, type, xp: custom.xp });
     setTitle('');
     setCustom({});
     sfx.tick();
@@ -96,7 +93,7 @@ function NewTemplate({ onSave }: { onSave: (tpl: Omit<QuestTemplate, 'id'>) => v
         </div>
         <button type="submit" className="primary" disabled={!title.trim()}><Icon name="save" /> Guardar plantilla</button>
       </div>
-      <RewardEditor autoXp={XP_RULES.quest[type]} autoRewards={questRewards(type, title)} value={custom} onChange={setCustom} maxXp={CUSTOM_LIMITS.questXp} idPrefix="new-template" />
+      <XpEditor autoXp={XP_RULES.quest[type]} value={custom} onChange={setCustom} maxXp={CUSTOM_LIMITS.questXp} idPrefix="new-template" />
     </form>
   );
 }

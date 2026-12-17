@@ -21,7 +21,6 @@ export const ROLE_HINT: Record<GroupRole, string> = {
   editor: 'Cambia hojas y tarjetas, comparte e invita',
   reader: 'Ve los apuntes y los copia',
 };
-export const GROUP_MAX = 30;
 
 const RANK: Record<GroupRole, number> = { reader: 1, editor: 2, owner: 3 };
 /** El papel más alto entre varios grupos (una asignatura puede estar en dos grupos tuyos). */

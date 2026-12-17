@@ -9,7 +9,7 @@ const run = (cards: number) => ({ startedAt: NOW - cards * 20_000, durations: Ar
 describe('hábito «Estudiar»', () => {
   it('una ronda de 8 tarjetas lo marca y baja con los hechos', () => {
     let s = foundAcademy({ ...emptyState(), profile: { name: 'N', createdAt: NOW } } as GameState, NOW);
-    s = { ...s, habits: [s.habits.find((h) => h.id === ACADEMY_HABIT_ID)!, { id: 'h1', name: 'Leer', frequency: 'daily', createdAt: NOW, rewards: {} }] };
+    s = { ...s, habits: [s.habits.find((h) => h.id === ACADEMY_HABIT_ID)!, { id: 'h1', name: 'Leer', frequency: 'daily', createdAt: NOW }] };
     expect(recordStudy(s, run(7), NOW).state.habitCompletions).toHaveLength(0);
     const r = recordStudy(s, run(8), NOW);
     expect(r.state.habitCompletions.map((c) => c.habitId)).toEqual([ACADEMY_HABIT_ID]);
@@ -23,7 +23,7 @@ describe('simulacros y racha de Academy', () => {
     const r = recordExam(base(), { label: 'Mates · Simulacro 1', startedAt: NOW - 45 * 60_000, seconds: 45 * 60 }, NOW);
     expect(r.state.habitCompletions.map((c) => c.habitId)).toEqual([ACADEMY_HABIT_ID]);
     expect(r.state.sessions).toHaveLength(1);
-    expect(r.state.sessions[0]).toMatchObject({ area: 'estudio', minutes: 45, label: 'Simulacro · Mates · Simulacro 1' });
+    expect(r.state.sessions[0]).toMatchObject({ minutes: 45, label: 'Simulacro · Mates · Simulacro 1' });
     expect(r.xp).toBeGreaterThan(45);
   });
   it('en papel marca el hábito sin inventar minutos, y no marca dos veces el mismo día', () => {

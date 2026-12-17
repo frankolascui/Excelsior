@@ -37,9 +37,33 @@ const adminFetch: typeof fetch = (input, init) => {
   return fetch(input, init);
 };
 
+/**
+ * Clave propia para la sesión. Con la de por defecto (`sb-<proyecto>-auth-token`), cualquier otra web del mismo
+ * dominio (frankolascui.github.io) que use el mismo proyecto de Supabase comparte la sesión: si entra, sale o
+ * renueva su sesión, pisa la de Excelsior. La sesión antigua se MUEVE una vez (no se copia: dos copias del mismo
+ * refresh token acaban invalidándose entre sí).
+ */
+export const AUTH_KEY = 'excelsior-auth';
+function moveOldSession() {
+  try {
+    const old = `sb-${new URL(SUPABASE_URL).hostname.split('.')[0]}-auth-token`;
+    const saved = localStorage.getItem(old);
+    if (saved && !localStorage.getItem(AUTH_KEY)) {
+      localStorage.setItem(AUTH_KEY, saved);
+      localStorage.removeItem(old);
+    }
+  } catch { /* sin localStorage: se entra de nuevo */ }
+}
+
 let client: SupabaseClient | null = null;
 function sb(): SupabaseClient {
-  client ??= createClient(SUPABASE_URL, SUPABASE_ANON_KEY, ADMIN ? { global: { fetch: adminFetch } } : undefined);
+  if (!client) {
+    moveOldSession();
+    client = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
+      auth: { storageKey: AUTH_KEY },
+      ...(ADMIN ? { global: { fetch: adminFetch } } : {}),
+    });
+  }
   return client;
 }
 export const cloudClient = sb;
@@ -99,8 +123,12 @@ export async function verifyCode(email: string, code: string): Promise<string | 
   return error ? friendly(error, 'verify') : null;
 }
 
+/**
+ * Cierra la sesión SOLO en este navegador. Sin `scope: 'local'`, Supabase la cierra en todas partes
+ * (otros dispositivos y otras apps de la misma cuenta, como Project Zero).
+ */
 export async function signOut() {
-  await sb().auth.signOut();
+  await sb().auth.signOut({ scope: 'local' });
 }
 
 // ---------- Partida en la nube ----------

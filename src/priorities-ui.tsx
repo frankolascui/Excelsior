@@ -1,15 +1,13 @@
 // Priorización estratégica en pantalla: «Las 3 de hoy», elegir las de mañana, limpieza de misiones viejas
 // y la revisión semanal dentro de la crónica.
 import { sureThen } from './confirm';
-import { useState, type FormEvent } from 'react';
+import { useState } from 'react';
 import type { Game } from './screens';
-import type { Quest, WeeklyReview } from './types';
-import { completeQuest, dayKey, impactOf, PRIORITY_BONUS, shiftDay } from './game';
+import type { Quest } from './types';
+import { dayKey, impactOf, shiftDay } from './game';
 import {
   IMPACTS, MAX_PRIORITIES, dropQuest, keepQuest, postponeQuest, priorityCandidates, priorityIds, priorityQuests, setPriorities, staleAge, staleQuests, tomorrowQuests,
 } from './priorities';
-import { currentChange, previousReview, saveWeeklyReview, VERDICTS, weekFocus, weeklyReview } from './review';
-import { STALE_KINGDOM_DAYS, staleKingdoms } from './kingdoms';
 import { Icon } from './icons';
 import { hasOpenChildren, pathLabel, treeProgress } from './tree';
 import './priorities.css';
@@ -58,61 +56,6 @@ export function PriorityPicker({ game, day, onDone, compact = false }: { game: G
         {onDone && <button type="button" className="ghost" onClick={onDone}>Cancelar</button>}
       </div>
     </div>
-  );
-}
-
-/** Panel de Hoy: tus 3 prioridades del día, o un botón para elegirlas. */
-export function TopThree({ game, now }: { game: Game; now: number }) {
-  const { state, act } = game;
-  const today = dayKey(now);
-  const [picking, setPicking] = useState(false);
-  const quests = priorityQuests(state, today);
-  const change = currentChange(state, now);
-  const focus = weekFocus(state, now);
-  const doneN = quests.filter((q) => q.completedAt).length;
-  const all = quests.length === MAX_PRIORITIES && doneN === MAX_PRIORITIES;
-  const pending = state.quests.some((q) => !q.completedAt);
-  if (!quests.length && !pending && !picking) return null;
-  return (
-    <section className="panel top-three" aria-labelledby="top3-h">
-      <header className="panel-head">
-        <div className="with-info">
-          <h3 id="top3-h"><Icon name="flag" /> Las 3 de hoy</h3>
-          <InfoTip label="Para qué sirve">
-            <p>Antes de hacer, decide qué merece tu tiempo. Elige como máximo tres misiones: «¿Qué hago ahora?» te propone primero la de más impacto de ellas.</p>
-            <p>Cerrar las tres el mismo día da +{PRIORITY_BONUS} XP.</p>
-          </InfoTip>
-        </div>
-        {quests.length > 0 && !picking && <button className="link" onClick={() => setPicking(true)}>Cambiar</button>}
-      </header>
-      {picking ? (
-        <PriorityPicker game={game} day={today} onDone={() => setPicking(false)} compact />
-      ) : quests.length === 0 ? (
-        <div className="top3-empty">
-          <p className="muted">Aún no has decidido qué es lo importante hoy.</p>
-          <button className="primary" onClick={() => setPicking(true)}><Icon name="flag" /> Elegir las 3 de hoy</button>
-        </div>
-      ) : (
-        <>
-          <ol className="top3-list">
-            {quests.map((q) => (
-              <li key={q.id} className={q.completedAt ? 'done' : ''}>
-                {q.completedAt
-                  ? <span className="check checked" aria-hidden="true">✓</span>
-                  : <button className="check" aria-label={`Completar ${q.title}`} title="Completar misión" onClick={() => act((s) => completeQuest(s, q.id, Date.now()), undefined, { party: q.type === 'main' })}>✓</button>}
-                <span className="top3-title">{q.title}</span>
-                {!q.completedAt && <span className={`impact-tag imp-${impactOf(q)}`}><Icon name="target" /> {impactName(q)}</span>}
-              </li>
-            ))}
-          </ol>
-          <p className="muted small-text">
-            {all ? <><Icon name="check" /> Las tres hechas. +{PRIORITY_BONUS} XP.</> : quests.length < MAX_PRIORITIES ? `${doneN}/${quests.length} hechas · con 3 elegidas, cerrarlas da +${PRIORITY_BONUS} XP` : `${doneN}/3 hechas · cerrar las tres da +${PRIORITY_BONUS} XP`}
-          </p>
-        </>
-      )}
-      {focus && !picking && <p className="top3-change"><Icon name="target" /> Lo importante de la semana: <em>{focus}</em></p>}
-      {change && !picking && <p className="top3-change"><Icon name="sparkles" /> Esta semana pruebas: <em>{change}</em></p>}
-    </section>
   );
 }
 
@@ -206,52 +149,5 @@ export function CleanupPanel({ game, now }: { game: Game; now: number }) {
         ))}
       </ul>
     </section>
-  );
-}
-
-/** Dentro de la crónica: tres preguntas y si sirvió el cambio de la semana anterior. */
-export function WeeklyReviewForm({ game, week, onSaved }: { game: Game; week: string; onSaved: () => void }) {
-  const { state, act, toast } = game;
-  const saved = weeklyReview(state, week);
-  const prev = previousReview(state, week);
-  const [worked, setWorked] = useState(saved?.worked ?? '');
-  const [failed, setFailed] = useState(saved?.failed ?? '');
-  const [change, setChange] = useState(saved?.change ?? '');
-  const [focus, setFocus] = useState(saved?.focus ?? '');
-  const [verdict, setVerdict] = useState<WeeklyReview['prevVerdict']>(saved?.prevVerdict);
-  const stale = staleQuests(state, Date.now()).length;
-  const idleKingdoms = staleKingdoms(state, Date.now());
-  function submit(e: FormEvent) {
-    e.preventDefault();
-    act((s) => saveWeeklyReview(s, week, { worked, failed, change, focus, prevVerdict: verdict }, Date.now()));
-    sfx.saved();
-    toast('Revisión guardada', 'info');
-    onSaved();
-  }
-  return (
-    <form className="weekly-review" onSubmit={submit}>
-      <p className="eyebrow">Revisión semanal</p>
-      {prev?.change && (
-        <div className="wr-prev">
-          <p>La semana pasada decidiste probar: <em>{prev.change}</em>. ¿Te sirvió?</p>
-          <div className="segmented" role="radiogroup" aria-label="¿Sirvió el cambio?">
-            {VERDICTS.map((v) => (
-              <button key={v.id} type="button" role="radio" aria-checked={verdict === v.id} className={verdict === v.id ? 'seg on' : 'seg'} onClick={() => setVerdict(v.id)}>{v.name}</button>
-            ))}
-          </div>
-        </div>
-      )}
-      <label className="field"><span>¿Qué funcionó?</span>
-        <textarea id="wr-worked" rows={2} maxLength={400} value={worked} onChange={(e) => setWorked(e.target.value)} placeholder="Lo que te hizo avanzar y quieres repetir" /></label>
-      <label className="field"><span>¿Qué no funcionó?</span>
-        <textarea id="wr-failed" rows={2} maxLength={400} value={failed} onChange={(e) => setFailed(e.target.value)} placeholder="Dónde perdiste tiempo o energía" /></label>
-      <label className="field"><span>¿Qué cambio pruebas esta semana?</span>
-        <input id="wr-change" maxLength={200} value={change} onChange={(e) => setChange(e.target.value)} placeholder="Uno solo y concreto. Ej.: Deep Work antes de mirar el móvil" /></label>
-      <label className="field"><span>¿Qué es lo más importante esta semana?</span>
-        <input id="wr-focus" maxLength={200} value={focus} onChange={(e) => setFocus(e.target.value)} placeholder="El resultado que, si lo consigues, hace buena la semana" /></label>
-      {stale > 0 && <p className="muted small-text"><Icon name="info" /> Tienes {stale} {stale === 1 ? 'misión' : 'misiones'} para limpiar en Misiones.</p>}
-      {idleKingdoms.length > 0 && <p className="muted small-text"><Icon name="hourglass" /> {idleKingdoms.length === 1 ? `El reino ${idleKingdoms[0].name} lleva` : `${idleKingdoms.length} reinos llevan`} {STALE_KINGDOM_DAYS} días o más parado{idleKingdoms.length === 1 ? '' : 's'}: sigue con él o ciérralo como monumento en Reinos.</p>}
-      <button type="submit" className="primary"><Icon name="save" /> Guardar la revisión</button>
-    </form>
   );
 }

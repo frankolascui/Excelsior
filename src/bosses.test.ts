@@ -13,22 +13,21 @@ const DAY = 86_400_000;
 const base = () => createProfile(emptyState(), 'Nico', [], NOW);
 
 let n = 0;
-/** Añade XP «de admin» en un instante (y XP de atributo si se pide). */
-function gain(s: GameState, amount: number, at: number, attributes?: XPTransaction['attributes']): GameState {
-  const t: XPTransaction = { id: `t${n++}`, at, amount, source: 'admin', sourceId: '', label: 'test', ...(attributes ? { attributes } : {}) };
+/** Añade XP «de admin» en un instante. */
+function gain(s: GameState, amount: number, at: number): GameState {
+  const t: XPTransaction = { id: `t${n++}`, at, amount, source: 'admin', sourceId: '', label: 'test' };
   return { ...s, xp: [...s.xp, t] };
 }
 /** Partida en un nivel global dado (el XP es de antes de NOW, así no hiere a ningún boss). */
 const atLevel = (level: number) => gain(base(), xpForLevel(level), NOW - 30 * DAY);
 
-/** Invoca (sin candados) y derrota al momento un boss de XP o de un atributo. */
+/** Invoca (sin candados) y derrota al momento un boss. */
 function beat(s: GameState, id: string, at: number): GameState {
   s = summonTemplate(s, id, at);
   const b = s.bosses.at(-1)!;
   if (b.source === 'xp') return gain(s, b.hp, at + 1000);
-  if (b.source === 'deepwork') return { ...s, sessions: [...s.sessions, { id: `x${n++}`, questId: null, label: 'x', area: 'general', startedAt: at, endedAt: at + 1000, minutes: b.hp }] };
-  if (b.source === 'habits') return Array.from({ length: b.hp }).reduce<GameState>((st, _, i) => ({ ...st, xp: [...st.xp, { id: `h${n++}`, at: at + 1000 + i, amount: 0, source: 'habit', sourceId: '', label: '' }] }), s);
-  return gain(s, 0, at + 1000, { [b.source]: b.hp });
+  if (b.source === 'deepwork') return { ...s, sessions: [...s.sessions, { id: `x${n++}`, questId: null, label: 'x', startedAt: at, endedAt: at + 1000, minutes: b.hp }] };
+  return Array.from({ length: b.hp }).reduce<GameState>((st, _, i) => ({ ...st, xp: [...st.xp, { id: `h${n++}`, at: at + 1000 + i, amount: 0, source: 'habit', sourceId: '', label: '' }] }), s);
 }
 
 describe('escalera de bosses', () => {
@@ -133,7 +132,7 @@ describe('partidas antiguas', () => {
         { id: 'old-t', name: 'Tifón, padre de monstruos', icon: '🌪️', source: 'xp', hp: 4000, createdAt: NOW - DAY, deadline: NOW + 29 * DAY, reward: 500 },
       ],
       xp: [...s.xp, { id: 'k', at: NOW - 9 * DAY, amount: 60, source: 'admin', sourceId: '', label: '' }],
-      sessions: [{ id: 'w', questId: null, label: 'x', area: 'general', startedAt: NOW - 9 * DAY, endedAt: NOW - 9 * DAY, minutes: 30 }],
+      sessions: [{ id: 'w', questId: null, label: 'x', startedAt: NOW - 9 * DAY, endedAt: NOW - 9 * DAY, minutes: 30 }],
     } as unknown as { version: number } & Record<string, unknown>);
   };
 
@@ -184,8 +183,8 @@ describe('reglas de combate (habilidades, punto débil y críticos)', () => {
     const id = `s${n++}`;
     return {
       ...s,
-      sessions: [...s.sessions, { id, questId: null, label: 'foco', area: 'general', startedAt: at - minutes * 60_000, endedAt: at, minutes }],
-      xp: [...s.xp, { id: `t${n++}`, at, amount: minutes, source: 'deepwork', sourceId: id, label: 'foco', attributes: { voluntad: minutes / 4 } }],
+      sessions: [...s.sessions, { id, questId: null, label: 'foco', startedAt: at - minutes * 60_000, endedAt: at, minutes }],
+      xp: [...s.xp, { id: `t${n++}`, at, amount: minutes, source: 'deepwork', sourceId: id, label: 'foco' }],
     };
   };
 
@@ -222,12 +221,12 @@ describe('reglas de combate (habilidades, punto débil y críticos)', () => {
   it('Cerbero no pierde más de un tercio al día y su punto débil solo cuenta herido', () => {
     let s = summonTemplate(base(), 'cerbero', NOW);
     const b = s.bosses[0];
-    s = gain(s, 0, NOW + 1000, { voluntad: 150 });
-    expect(bossStatus(s, b, NOW + 2000).damage).toBe(51);
-    // Al día siguiente, 40 más: queda a 59 (herido) y el hábito ya cuenta como punto débil (+5)
-    s = gain(s, 0, NOW + DAY, { voluntad: 40 });
+    s = gain(s, 450, NOW + 1000);
+    expect(bossStatus(s, b, NOW + 2000).damage).toBe(153);
+    // Al día siguiente, 120 más: queda a 177 (herido) y el hábito ya cuenta como punto débil (+10 de XP y +5)
+    s = gain(s, 120, NOW + DAY);
     s = { ...s, xp: [...s.xp, { id: `h${n++}`, at: NOW + DAY + 1000, amount: 10, source: 'habit', sourceId: 'nada', label: 'Leer' }] };
-    expect(bossStatus(s, b, NOW + DAY + 2000).hpLeft).toBe(54);
+    expect(bossStatus(s, b, NOW + DAY + 2000).hpLeft).toBe(162);
   });
 
   it('los bosses antiguos (sin reglas) solo suman daño', () => {

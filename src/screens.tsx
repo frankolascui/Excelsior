@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { sureThen } from './confirm';
 import type { useGame } from './store';
-import type { AttributeId, BlockTask, DeepWorkArea, FocusPhase, GameState, Impact, Quest, QuestType } from './types';
-import { addGoal, attributeDef, avatarInfo, DEEP_WORK_AREA_HINT, deepWorkRewards, inferDeepWorkArea, deleteGoal, formatAttrXp, goalProgress, habitRewards, questRewards, updateGoal } from './attributes';
-import { CustomizeToggle, RewardEditor, sameRewards, type CustomValue } from './customize';
-import { addKingdom, citiesOf, realms, realmTotals, BUILDING_CHOICES, BUILDING_OF, buildings, guessBuildingAttr, KIND_INFO, closeKingdom, deleteKingdom, kingdomIdleDays, kingdomName, kingdomProgress, nextStage, renameKingdom, reopenKingdom, setKingdomDeadline, STALE_KINGDOM_DAYS } from './kingdoms';
+import type { BlockTask, FocusPhase, GameState, Impact, Quest, QuestType } from './types';
+import { addGoal, avatarInfo, deleteGoal, formatNum, goalProgress, updateGoal } from './avatars';
+import { CustomizeToggle, XpEditor, type CustomValue } from './customize';
+import { addKingdom, citiesOf, realms, realmTotals, BUILDING_CHOICES, buildings, guessBuilding, KIND_INFO, type BuildingKind, closeKingdom, deleteKingdom, kingdomIdleDays, kingdomName, kingdomProgress, nextStage, renameKingdom, reopenKingdom, setKingdomDeadline, STALE_KINGDOM_DAYS } from './kingdoms';
 import { DatePicker, ImpactPicker, Select } from './pickers';
 import { CityScene, RealmIsoMap, type MapCity } from './city';
 import { kingdomBonus, spendShield } from './economy';
@@ -26,8 +26,8 @@ import {
   pomodoroStatus, pomodoroStep, startTimer, stopTimer, suggest, questXp, setFocusHabit, FOCUS_HABIT_ID, PRIORITY_BONUS, impactOf, toggleHabit, setHabitDayCount, habitCleared, habitsInOrder, reorderHabits, totalXp, undoQuest, XP_RULES,
 } from './game';
 import {
-  AttributeList, ConfirmButton, deadlineLabel, formatClock, shortDate, formatMinutes, HabitItem, LevelBar, QuestItem,
-  QuickAddQuest, RewardTags, useHabitFlip, useNow,
+  MeasureList, ConfirmButton, deadlineLabel, formatClock, shortDate, formatMinutes, HabitItem, LevelBar, QuestItem,
+  QuickAddQuest, useHabitFlip, useNow,
 } from './ui';
 import { HeroJournal, ReviewBanner, TimedGoals } from './ritual';
 import { QuestCalendar } from './calendar';
@@ -37,7 +37,9 @@ import { RemindersPanel } from './agenda-ui';
 import { AchievementsPanel } from './achievements-ui';
 import { Inventory } from './inventory';
 import { Icon } from './icons';
+import { MinimalTimer } from './minimal-timer';
 import { AcademyPanel, TodayStrip } from './today';
+import { SssPanel } from './sss-today-ui';
 import { QuestNode } from './tree-ui';
 import { effectiveDeadline, hasOpenChildren, pathLabel, treeProgress } from './tree';
 import { addSubQuest, rootsInOrder, splitIntoSessions } from './tree-actions';
@@ -54,6 +56,7 @@ import { InfoTip } from './infotip';
 import { QuestHistory } from './quest-history';
 import { CleanupPanel, PriorityPicker, TomorrowPanel } from './priorities-ui';
 import { currentChange, weekFocus } from './review';
+import { useSssWeek } from './sss-review';
 import { RitualCTA } from './ritual';
 import { IMPACTS, priorityIds, priorityOf, priorityQuests, pushToTomorrow, setQuestImpact } from './priorities';
 import { ACHIEVEMENTS } from './achievements';
@@ -146,8 +149,9 @@ export function Dashboard({
   // el resto de «Las 3 de hoy» va debajo de la principal; las demás misiones, en Misiones
   const restPrio = prioQs.filter((q) => q.id !== heroPrio);
   const more = pending.filter((q) => q.id !== hero?.id && !priorityOf(state, today, q)).length;
-  const focus = weekFocus(state, now);
-  const change = currentChange(state, now);
+  const sssWeek = useSssWeek(now);
+  const focus = sssWeek?.focus ?? weekFocus(state, now);
+  const change = sssWeek?.change ?? currentChange(state, now);
   const complete = (q: Quest) => act((st) => completeQuest(st, q.id, Date.now()), CAP_QUEST, questOpts(q));
   // «Pasar a mañana»: sale de Las 3 de hoy y entra en las de mañana (si mañana aún tiene hueco)
   const toTomorrow = (sub: Quest) => {
@@ -163,6 +167,7 @@ export function Dashboard({
       <WeeklyChronicle game={game} guide={guide} now={now} go={go} />
       <ReviewBanner state={state} now={now} guide={guide} />
       <UpcomingEvents state={state} now={now} />
+      {healthFounded(state) && <SleepClockCard onRecord={() => openSystemHabit('health')} />}
       <section className="now" aria-labelledby="now-h" data-tour="now">
         <div className="now-top">
           <p className="eyebrow" id="now-h">
@@ -257,10 +262,9 @@ export function Dashboard({
         )}
       </section>
 
-      {healthFounded(state) && <SleepClockCard onRecord={() => openSystemHabit('health')} />}
-
       <div className={state.habits.length > 0 ? 'columns' : 'columns one'}>
         <div className="col-stack">
+        <SssPanel game={game} />
         <AcademyPanel state={state} now={now} />
         {(pending.length > 0 || !fresh) && <TomorrowPanel game={game} now={now} />}
         <RemindersPanel game={game} now={now} />
@@ -336,11 +340,17 @@ const VIEW_KEY = 'excelsior:quests-view';
 export function Quests({ game, focusQuest, startFocus }: { game: Game; focusQuest: (q: Quest) => void; startFocus?: (label: string) => void }) {
   const { state, act } = game;
   const now = useNow(60_000);
-  const pending = pendingQuests(state, now);
-  const roots = rootsInOrder(state, now);
+  // Las misiones de Academy (simulacros y tareas del plan) van en su propio apartado (Nicolas, 2026-12-11).
+  const pending = pendingQuests(state, now).filter((q) => !q.academy);
+  const roots = rootsInOrder(state, now).filter((q) => !q.academy);
+  const today0 = new Date(now); today0.setHours(0, 0, 0, 0);
+  const academy = state.quests
+    .filter((q) => q.academy && (!q.completedAt || q.completedAt >= today0.getTime()))
+    .sort((a, b) => Number(!!a.completedAt) - Number(!!b.completedAt) || (a.deadline ?? '9999').localeCompare(b.deadline ?? '9999'));
   const scheduled = scheduledQuests(state, now);
   const prio = priorityIds(state, dayKey(now));
   const [showScheduled, setShowScheduled] = useState(false);
+  const [showAcadAll, setShowAcadAll] = useState(false);
   const [view, setView] = useState<'list' | 'calendar'>(() => {
     try {
       return localStorage.getItem(VIEW_KEY) === 'calendar' ? 'calendar' : 'list';
@@ -419,6 +429,29 @@ export function Quests({ game, focusQuest, startFocus }: { game: Game; focusQues
           </ul>
         )}
       </section>
+      {academy.length > 0 && (
+        <section className="panel academy-quests" data-testid="academy-quests">
+          <header className="panel-head"><h3><Icon name="books" /> Academy</h3><span className="count mono">{academy.filter((q) => !q.completedAt).length}</span></header>
+          <p className="hint">Tareas del plan de tus exámenes y simulacros. «Ir» te lleva a donde se hacen.</p>
+          <ul className="list">
+            {academy.filter((q) => showAcadAll || !q.academy?.task || q.academy.task.day <= dayKey(now)).map((q) => (
+              <QuestItem
+                key={q.id}
+                quest={q}
+                onComplete={() => act((st) => completeQuest(st, q.id, Date.now()), CAP_QUEST, questOpts(q))}
+                onUndo={() => act((st) => undoQuest(st, q.id))}
+                onStart={() => focusQuest(q)}
+                onDelete={() => act((st) => deleteQuest(st, q.id))}
+              />
+            ))}
+          </ul>
+          {academy.some((q) => q.academy?.task && q.academy.task.day > dayKey(now)) && (
+            <button type="button" className="link" onClick={() => setShowAcadAll(!showAcadAll)} aria-expanded={showAcadAll}>
+              {showAcadAll ? 'Ver solo las de hoy' : `Ver las de los próximos días (${academy.filter((q) => q.academy?.task && q.academy.task.day > dayKey(now)).length})`}
+            </button>
+          )}
+        </section>
+      )}
       {scheduled.length > 0 && (
         <section className="panel">
           <header className="panel-head">
@@ -456,7 +489,6 @@ interface SessionResult {
   distractionMinutes: number;
   distractions: number;
   focusPct: number;
-  area: DeepWorkArea;
 }
 
 const POMO_KEY = 'excelsior:pomodoro';
@@ -502,6 +534,7 @@ export function DeepWork({ game, preselect, presetIntent = '', clearPreselect }:
   const [rating, setRating] = useState<string | null>(null);
   const [asking, setAsking] = useState<string | null>(null);
   const [intent, setIntent] = useState(presetIntent);
+  const [mini, setMini] = useState(false);
   const [pomo, setPomo] = useState(() => {
     try {
       return localStorage.getItem(POMO_KEY) === '90' ? 1 : 0;
@@ -540,9 +573,9 @@ export function DeepWork({ game, preselect, presetIntent = '', clearPreselect }:
       setResult(x
         ? {
           id: x.id, minutes: x.minutes, xp: r.xp, questId: x.questId, label: x.label, breakMinutes: x.breakMinutes ?? 0,
-          distractionMinutes: x.distractionMinutes ?? 0, distractions: x.distractions ?? 0, focusPct: x.focusPct ?? 100, area: x.area,
+          distractionMinutes: x.distractionMinutes ?? 0, distractions: x.distractions ?? 0, focusPct: x.focusPct ?? 100,
         }
-        : { minutes: 0, xp: 0, questId: null, label: '', breakMinutes: 0, distractionMinutes: 0, distractions: 0, focusPct: 100, area: 'general' });
+        : { minutes: 0, xp: 0, questId: null, label: '', breakMinutes: 0, distractionMinutes: 0, distractions: 0, focusPct: 100 });
       return r;
     }, `Sesión limitada a ${XP_RULES.maxSessionMinutes} min.`);
   }
@@ -601,6 +634,18 @@ export function DeepWork({ game, preselect, presetIntent = '', clearPreselect }:
     const R = 120;
     return (
       <div className={`screen dw-screen focus-screen phase-${totals.phase}`}>
+        {mini && (
+          <MinimalTimer
+            onClose={() => setMini(false)}
+            read={(t) => {
+              const tt = timerTotals(timer, t);
+              const ps = timer.pomodoro ? pomodoroStatus(timer, t) : null;
+              const ms = ps ? (ps.restLeft != null ? ps.restLeft : ps.focusLeft) : countdown ? Math.max(0, targetMs - tt.focusMs) : tt.focusMs;
+              return { ms, progress: progressAt(t), phase: tt.phase, up: !ps && !countdown };
+            }}
+          />
+        )}
+        <button className="icon-btn mini-open" onClick={() => setMini(true)} aria-label="Vista mínima" title="Vista mínima"><Icon name="maximize" /></button>
         <p className="eyebrow">{eyebrow}</p>
         {title && <h1 className="focus-label">{title}</h1>}
         {timer.pomodoro && (
@@ -633,17 +678,17 @@ export function DeepWork({ game, preselect, presetIntent = '', clearPreselect }:
           <div className={pct >= 80 ? 'good' : pct >= 60 ? 'mid' : 'bad'}><span className="mono">{pct} %</span><span>Foco real</span></div>
         </div>
 
-        <div className="row center">
+        <div className="focus-actions">
           {totals.phase === 'focus' ? (
-            <>
-              <button className="phase-btn rest" onClick={() => phase('break')}><Icon name="coffee" /> Descanso</button>
-            </>
+            <button className="phase-btn rest focus-main" onClick={() => phase('break')}><Icon name="coffee" /> Descanso</button>
           ) : (
-            <button className="primary big" onClick={() => phase('focus')}><Icon name="play" /> {resting ? 'Siguiente pomodoro' : 'Volver al foco'}</button>
+            <button className="primary big focus-main" onClick={() => phase('focus')}><Icon name="play" /> {resting ? 'Siguiente pomodoro' : 'Volver al foco'}</button>
           )}
+          <div className="focus-sub">
+            <button className="secondary" onClick={stop}><Icon name="stop" /> Terminar sesión</button>
+            <ConfirmButton label="Descartar" confirmLabel="Sí, descartar" onConfirm={() => act(cancelTimer)} />
+          </div>
         </div>
-        <button className="ghost" onClick={stop}><Icon name="stop" /> Terminar sesión</button>
-        <ConfirmButton label="Descartar sin guardar" confirmLabel="Sí, descartar" onConfirm={() => act(cancelTimer)} />
         <AmbientPanel />
       </div>
     );
@@ -667,7 +712,6 @@ export function DeepWork({ game, preselect, presetIntent = '', clearPreselect }:
         <h1 className="screen-title">Deep Work</h1>
         <InfoTip label="Cómo funciona el Deep Work">
           <p>Durante la sesión puedes marcar Descanso. Al terminar te pregunta si te distrajiste y cuánto: esos minutos se restan del foco. Solo el foco da 1 XP por minuto.</p>
-          <p>Si dices qué vas a hacer, lo práctico (ejercicios, programar, crear) sube Maestría y lo teórico (estudiar, leer, repasar) sube Sabiduría; si no, un poco de las dos. Siempre sube algo de Voluntad.</p>
           <p>Foco real = foco ÷ (foco + distracción) × 100.</p>
         </InfoTip>
       </div>
@@ -683,7 +727,7 @@ export function DeepWork({ game, preselect, presetIntent = '', clearPreselect }:
                 <div><span className="mono">{formatMinutes(shown.breakMinutes)}</span><span>Descanso</span></div>
                 <div><span className="mono">{formatMinutes(shown.distractionMinutes)}</span><span>Distracción{shown.distractions ? ` ×${shown.distractions}` : ''}</span></div>
               </div>
-              <p className="now-sub">{result.label} <RewardTags rewards={deepWorkRewards(shown.minutes, result.area)} /></p>
+              <p className="now-sub">{result.label}</p>
               {result.id && asking !== result.id && <SessionRating key={result.id} game={game} id={result.id} />}
               {result.id && (editing === result.id
                 ? <SessionEdit game={game} id={result.id} onDone={() => setEditing(null)} />
@@ -712,7 +756,6 @@ export function DeepWork({ game, preselect, presetIntent = '', clearPreselect }:
           <input id="dw-intent" value={intent} onChange={(e) => setIntent(e.target.value)} maxLength={80} placeholder="Ej. Ejercicios de derivadas, leer el tema 4…" />
         </label>
       )}
-      <p className="mono muted small-text dw-area">Sube {DEEP_WORK_AREA_HINT[inferDeepWorkArea(linkedQuest?.title ?? intent)]} y Voluntad</p>
 
       <div className="modes" data-tour="modes">
         <button className="mode-card" onClick={() => start()}>
@@ -799,10 +842,9 @@ export function Habits({ game, guide }: { game: Game; guide: string }) {
   function submit(e: FormEvent) {
     e.preventDefault();
     if (!name.trim()) return;
-    const rewards = custom.rewards && !sameRewards(custom.rewards, habitRewards(name)) ? custom.rewards : undefined;
     const p = draftToProgression(prog, perWeek, perDay);
     act((s) => {
-      const next = addHabit(s, name, Date.now(), { xp: custom.xp, rewards, perWeek, minimum, perDay });
+      const next = addHabit(s, name, Date.now(), { xp: custom.xp, perWeek, minimum, perDay });
       return p ? setProgression(next, next.habits.at(-1)!.id, p, Date.now()) : next;
     });
     setName('');
@@ -843,7 +885,7 @@ export function Habits({ game, guide }: { game: Game; guide: string }) {
           {(name.trim() || open) && <>
             <Select id="new-habit-freq" label="Frecuencia" icon="repeat" value={perWeek} onChange={setPerWeek}
               options={[{ value: 7, label: 'Cada día' }, ...Array.from({ length: maxPerWeek(perDay) }, (_, i) => i + 1).filter((n) => n !== 7).map((n) => ({ value: n, label: `${n} ${n === 1 ? 'vez' : 'veces'} por semana` }))]} />
-            <CustomizeToggle open={open} onToggle={() => setOpen(!open)} custom={custom.xp !== undefined || custom.rewards !== undefined || perDay > 1 || prog.kind !== 'none'} label="Veces, meta y XP" />
+            <CustomizeToggle open={open} onToggle={() => setOpen(!open)} custom={custom.xp !== undefined || perDay > 1 || prog.kind !== 'none'} label="Veces, meta y XP" />
           </>}
           <button type="submit" className="primary" disabled={!name.trim()}><Icon name="plus" /> Añadir</button>
         </form>
@@ -852,7 +894,7 @@ export function Habits({ game, guide }: { game: Game; guide: string }) {
             <PerDayInput id="new-habit-perday" value={perDay} onChange={(n) => { setPerDay(n); if (perWeek > maxPerWeek(n) && perWeek !== 7) setPerWeek(maxPerWeek(n)); }} />
             <ProgressionInput id="new-habit-prog" value={prog} onChange={setProg} perWeek={perWeek} perDay={perDay} />
             <MinimumInput id="new-habit-min" value={minimum} onChange={setMinimum} />
-            <RewardEditor autoXp={XP_RULES.habit} autoRewards={habitRewards(name)} value={custom} onChange={setCustom} maxXp={CUSTOM_LIMITS.habitXp} idPrefix="new-habit" />
+            <XpEditor autoXp={XP_RULES.habit} value={custom} onChange={setCustom} maxXp={CUSTOM_LIMITS.habitXp} idPrefix="new-habit" />
           </>
         )}
       </section>
@@ -937,9 +979,9 @@ export function Character({ game }: { game: Game }) {
 
       <HeroPath state={state} now={now} />
 
-      <section className="panel" aria-labelledby="attrs-detail-h" data-tour="attrs">
-        <h3 id="attrs-detail-h">Atributos</h3>
-        <AttributeList state={state} detailed />
+      <section className="panel" aria-labelledby="measures-h" data-tour="attrs">
+        <h3 id="measures-h">Progreso</h3>
+        <MeasureList state={state} />
       </section>
 
       <XpChart state={state} now={now} />
@@ -1111,8 +1153,8 @@ function KingdomCard({ game, kingdomId, focusQuest, capital = false, shelf }: { 
   const bonus = kingdomBonus(state, kingdomId);
   const [title, setTitle] = useState('');
   const [impact, setImpact] = useState<Impact>('medio');
-  const [picked, setPicked] = useState<AttributeId | null>(null);
-  const attr = picked ?? guessBuildingAttr(title); // el edificio se propone solo por el nombre; tocarlo lo fija
+  const [picked, setPicked] = useState<BuildingKind | null>(null);
+  const building = picked ?? guessBuilding(title); // el edificio se propone solo por el nombre; tocarlo lo fija
   const type: QuestType = IMPACT_TYPE[impact];
   const [custom, setCustom] = useState<CustomValue>({});
   const [open, setOpen] = useState(false);
@@ -1137,8 +1179,7 @@ function KingdomCard({ game, kingdomId, focusQuest, capital = false, shelf }: { 
   function submit(e: FormEvent) {
     e.preventDefault();
     if (!title.trim()) return;
-    const rewards = custom.rewards && !sameRewards(custom.rewards, questRewards(type, title, attr)) ? custom.rewards : undefined;
-    act((s) => addQuest(s, title, type, Date.now(), { kingdomId, impact, focus: attr, xp: custom.xp, rewards }));
+    act((s) => addQuest(s, title, type, Date.now(), { kingdomId, impact, building, xp: custom.xp }));
     setPicked(null);
     setTitle('');
     setCustom({});
@@ -1231,21 +1272,21 @@ function KingdomCard({ game, kingdomId, focusQuest, capital = false, shelf }: { 
       {!shelf && <form className="quick-add" onSubmit={submit}>
         <input id={`b-${kingdomId}`} value={title} onChange={(e) => setTitle(e.target.value)} placeholder="+ Nueva construcción (ej. Terminar una calculadora)" maxLength={80} aria-label="Nueva construcción" />
         <div className="quick-add-row">
-          <div className="segmented building-pick" role="radiogroup" aria-label="Edificio (según el atributo que trabaja)">
+          <div className="segmented building-pick" role="radiogroup" aria-label="Edificio">
             {BUILDING_CHOICES.map((a) => {
-              const k = KIND_INFO[BUILDING_OF[a]];
+              const k = KIND_INFO[a];
               return (
-                <button type="button" key={a} role="radio" aria-checked={attr === a} className={attr === a ? 'seg on' : 'seg'} onClick={() => setPicked(a)} title={`${k.name}: ${attributeDef(a).name}`}>
+                <button type="button" key={a} role="radio" aria-checked={building === a} className={building === a ? 'seg on' : 'seg'} onClick={() => setPicked(a)} title={k.name}>
                   <Icon name={k.icon} /> {k.name}
                 </button>
               );
             })}
           </div>
           <ImpactPicker value={impact} onChange={setImpact} label="Tamaño de la construcción" />
-          <CustomizeToggle open={open} onToggle={() => setOpen(!open)} custom={custom.xp !== undefined || custom.rewards !== undefined} />
+          <CustomizeToggle open={open} onToggle={() => setOpen(!open)} custom={custom.xp !== undefined} />
           <button type="submit" className="primary" disabled={!title.trim()}><Icon name="plus" /> Construir</button>
         </div>
-        {open && <RewardEditor autoXp={XP_RULES.quest[type]} autoRewards={questRewards(type, title, attr)} value={custom} onChange={setCustom} maxXp={CUSTOM_LIMITS.questXp} idPrefix={`b-${kingdomId}`} />}
+        {open && <XpEditor autoXp={XP_RULES.quest[type]} value={custom} onChange={setCustom} maxXp={CUSTOM_LIMITS.questXp} idPrefix={`b-${kingdomId}`} />}
       </form>}
       <div className="kingdom-actions">
         {p.built > 0 && <button type="button" className="ghost" onClick={close}><Icon name="laurel-crown" /> Cerrar como monumento</button>}
@@ -1288,7 +1329,7 @@ function GoalsPanel({ game, now }: { game: Game; now: number }) {
                 <div className="item-body">
                   <span className="item-title">{g.name}</span>
                   <div className="attr-bar"><div style={{ width: `${p * 100}%` }} /></div>
-                  <span className="mono muted small-text">{formatAttrXp(g.current)} / {formatAttrXp(g.target)} {g.unit} · {Math.floor(p * 100)} %</span>
+                  <span className="mono muted small-text">{formatNum(g.current)} / {formatNum(g.target)} {g.unit} · {Math.floor(p * 100)} %</span>
                 </div>
                 <div className="item-actions goal-actions">
                   <input

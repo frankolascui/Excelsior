@@ -10,6 +10,8 @@ import type { CardRow, Level } from './types';
  * - learning_steps: un solo paso de 10 min; después, `spread` deja los 4 botones claramente separados.
  */
 export const NEW_PER_DAY = 20;
+/** Intervalo máximo entre repasos (Nicolas, 2026-12-11): ninguna tarjeta tarda más de 60 días. */
+export const MAX_INTERVAL_DAYS = 60;
 
 /**
  * Niveles de exigencia. Cada asignatura tiene uno y cambia dos números:
@@ -38,7 +40,7 @@ export const userParams = () => userW;
 export function schedulerFor(level: Level = 'equilibrado') {
   let s = schedulers.get(level);
   if (!s) {
-    s = fsrs(generatorParameters({ request_retention: LEVELS[level].retention, enable_fuzz: true, learning_steps: ['10m'], relearning_steps: ['10m'], ...(userW ? { w: [...userW] } : {}) }));
+    s = fsrs(generatorParameters({ request_retention: LEVELS[level].retention, maximum_interval: MAX_INTERVAL_DAYS, enable_fuzz: true, learning_steps: ['10m'], relearning_steps: ['10m'], ...(userW ? { w: [...userW] } : {}) }));
     schedulers.set(level, s);
   }
   return s;
@@ -106,7 +108,17 @@ export function spread(cards: Record<Grade, Card>, now: Date): Record<Grade, Car
 /** Los 4 resultados posibles de responder ahora, ya separados. */
 function outcomes(row: CardRow, now: Date, level: Level): Record<Grade, Card> {
   const preview = schedulerFor(level).repeat(toCard(row), now);
-  return spread({ 1: preview[Rating.Again].card, 2: preview[Rating.Hard].card, 3: preview[Rating.Good].card, 4: preview[Rating.Easy].card } as Record<Grade, Card>, now);
+  return capInterval(spread({ 1: preview[Rating.Again].card, 2: preview[Rating.Hard].card, 3: preview[Rating.Good].card, 4: preview[Rating.Easy].card } as Record<Grade, Card>, now), now);
+}
+
+/** Tope de seguridad: ni el «fuzz» ni el redondeo pasan de MAX_INTERVAL_DAYS. */
+export function capInterval(cards: Record<Grade, Card>, now: Date): Record<Grade, Card> {
+  const max = now.getTime() + MAX_INTERVAL_DAYS * 86_400_000;
+  const out = { ...cards };
+  for (const g of [1, 2, 3, 4] as Grade[]) {
+    if (out[g].due.getTime() > max) out[g] = { ...out[g], due: new Date(max), scheduled_days: MAX_INTERVAL_DAYS };
+  }
+  return out;
 }
 
 /** Qué pasa con la tarjeta si respondes `grade` ahora. */

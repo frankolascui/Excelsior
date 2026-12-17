@@ -42,4 +42,8 @@ export const studyBridge: {
   onSimPatch: ((id: string, patch: { finished_at?: string | null; title?: string }) => void) | null;
   /** Reservar un bloque de tiempo en el calendario del RPG (lo rellena App). */
   addBlock: ((title: string, when: { day: string; time: string; end: string }) => void) | null;
+  /** Tareas del plan hechas (claves): su misión de Academy está completada. Lo rellena App. */
+  doneTasks?: ReadonlySet<string>;
+  /** Tachar o destachar una tarea del plan: completa o deshace su misión (Nicolas, 2026-12-11). */
+  toggleTask?: ((key: string) => void) | null;
 } = { onStudy: null, onExam: null, budgetMin: null, setBudget: null, examBudgetMin: null, setExamBudget: null, pause: null, onExamDates: null, onSims: null, onSimPatch: null, addBlock: null };

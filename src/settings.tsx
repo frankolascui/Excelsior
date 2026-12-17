@@ -1,12 +1,12 @@
 // Ajustes (tema, guía, tutorial, copia de seguridad), escalera de avatares y crónica semanal.
+import { CloseWindowSetting } from './dayclose-ui';
 import { NewsHistory, VersionButton } from './news-ui';
 import { useFold } from './fold';
-import { WeeklyReviewForm } from './priorities-ui';
 import { weeklyReview } from './review';
 import { CopyReportButton, XpHistory } from './history-ui';
 import { useRef, useState, type ChangeEvent, type FormEvent } from 'react';
 import type { Game, Tab } from './screens';
-import { avatarInfo, ATTRIBUTES, formatAttrXp } from './attributes';
+import { avatarInfo } from './avatars';
 import { loadModePref, MODES, saveMode, type ModePref } from './mode';
 import { applyTheme, CUSTOM_ID, loadTheme, saveTheme, THEMES, type Theme } from './theme';
 import { exportBackup, parseBackup, restorePrefs, type ImportResult } from './backup';
@@ -98,7 +98,7 @@ function AdminPanel({ game, startTour }: { game: Game; startTour: (id: string) =
     <section className="panel admin-panel">
       <h3><Icon name="wrench" /> Modo admin</h3>
       <p className="hint">Partida de pruebas: nivel {levelInfo(totalXp(state)).level}, {totalXp(state)} XP, avatar {avatar.current.name}. Aquí no hay topes diarios de XP.</p>
-      <h4 className="sub-h">XP de prueba (sube nivel, atributos y monedas)</h4>
+      <h4 className="sub-h">XP de prueba (sube nivel y monedas)</h4>
       <div className="settings-row">
         {[100, 500, 2000].map((n) => (
           <button key={n} className="secondary" onClick={() => act((s) => ({ state: grantAdminXp(s, n, Date.now()), xp: n }))}>+{n} XP</button>
@@ -190,9 +190,9 @@ function SettingsPanel({
       <h3 id="settings-h">Preferencias</h3>
 
       <h4 className="sub-h">Apariencia</h4>
-      <div className="themes" role="radiogroup" aria-label="Modo oscuro o claro">
+      <div className="segmented" role="radiogroup" aria-label="Modo oscuro o claro">
         {MODES.map((m) => (
-          <button key={m.id} role="radio" aria-checked={modePref === m.id} className={modePref === m.id ? 'theme-swatch on' : 'theme-swatch'} onClick={() => { setModePref(m.id); saveMode(m.id); }}>
+          <button key={m.id} role="radio" aria-checked={modePref === m.id} className={modePref === m.id ? 'seg on' : 'seg'} onClick={() => { setModePref(m.id); saveMode(m.id); }}>
             {m.name}
           </button>
         ))}
@@ -222,6 +222,8 @@ function SettingsPanel({
           ))}
         </div>
       )}
+
+      <CloseWindowSetting />
 
       <h4 className="sub-h">Guía</h4>
       <div className="settings-row">
@@ -272,12 +274,10 @@ export function WeeklyChronicle({ game, guide, now, go }: { game: Game; guide: s
   const { state, act } = game;
   const w = weekSummary(state, now);
   const [hidden, setHidden] = useState(() => seenWeek() === w.weekKey);
-  const [reviewing, setReviewing] = useState(false);
   // revisada en cualquier dispositivo = cerrada (la revisión viaja con la partida)
   if (hidden || weeklyReview(state, w.weekKey) || (w.xp === 0 && w.prevXp === 0)) return null;
   // El reto respeta la escalera: si el boss de tu punto débil aún está bloqueado, se propone otro disponible.
-  const preferred = BOSS_TEMPLATES.find((t) => t.id === w.challenge);
-  const challenge = isUnlocked(state, 'arena') ? [preferred, ...BOSS_TEMPLATES].find((t) => t && summonCheck(state, t.id, now).ok) ?? null : null;
+  const challenge = isUnlocked(state, 'arena') ? BOSS_TEMPLATES.find((t) => summonCheck(state, t.id, now).ok) ?? null : null;
   const canSummon = challenge !== null;
   const fmt = (ts: number) => new Date(ts).toLocaleDateString('es-ES', { day: 'numeric', month: 'short' });
   function close() {
@@ -306,24 +306,16 @@ export function WeeklyChronicle({ game, guide, now, go }: { game: Game; guide: s
         {w.bossesDefeated > 0 && <span><b className="mono">{w.bossesDefeated}</b> bosses caídos</span>}
         {w.priorities.planned > 0 && <span><b className="mono">{w.priorities.closed}/{w.priorities.planned}</b> días con las 3 cerradas</span>}
       </div>
-      <p className="chron-attrs">
-        {ATTRIBUTES.map((a) => (
-          <span key={a.id} className={a.id === w.weakest.id ? 'weak' : ''}><Icon name={a.icon} className={`attr-ico a-${a.id}`} /> +{formatAttrXp(w.gains[a.id])}</span>
-        ))}
-      </p>
-      <p>
-        Tu punto débil fue <strong><Icon name={w.weakest.icon} /> {w.weakest.name}</strong>.{challenge && <> Reto: derrota a <strong><Icon name={challenge.icon} /> {challenge.name}</strong> esta semana.</>}
-      </p>
+      {challenge && <p>Reto: derrota a <strong><Icon name={challenge.icon} /> {challenge.name}</strong> esta semana.</p>}
       <ChronicleOath state={state} />
-      {reviewing && <WeeklyReviewForm game={game} week={w.weekKey} onSaved={close} />}
+      <p className="muted small-text">La revisión de la semana (qué funcionó, qué cambias) se hace en SSS.</p>
       <div className="settings-row">
-        {!reviewing && <button className="primary" onClick={() => setReviewing(true)}><Icon name="scroll" /> Revisar la semana</button>}
         {canSummon && (
           <button className="secondary" onClick={() => { act((s) => summonBoss(s, challenge!.id, Date.now()).state); sfx.summon(); go('arena'); close(); }}>
             Aceptar el reto
           </button>
         )}
-        <button className="ghost" onClick={close}>{reviewing ? 'Ahora no' : 'Entendido'}</button>
+        <button className="ghost" onClick={close}>Entendido</button>
         <CopyReportButton state={state} monday={w.weekKey} />
       </div>
     </section>

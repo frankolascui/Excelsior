@@ -1226,3 +1226,61 @@ html.wb-open .acad .reader { max-width: 860px; }
 .acad .plan-level.lv-reforzar { color: #d97706; border-color: #d97706; }
 .acad .plan-level.lv-a-fondo { color: #dc2626; border-color: #dc2626; }
 .acad .plan-why { display: block; flex-basis: 100%; grid-column: 1 / -1; margin-top: 2px; }
+
+/* Barra «Crear con IA» del cuaderno */
+.acad .ai-bar { display: grid; gap: 12px; padding: 14px 16px; border-radius: 16px; border: 1px solid var(--line, rgba(255,255,255,.12));
+  background: color-mix(in srgb, currentColor 4%, transparent); }
+.acad .ai-bar-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; }
+.acad .ai-bar-label { display: inline-flex; align-items: center; gap: 8px; font-weight: 700; font-size: 16px; }
+.acad .ai-bar-note { font-size: 13px; opacity: .8; }
+.acad .ai-pick { margin-left: auto; max-width: 240px; min-height: 34px; }
+.acad .ai-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.acad .ai-btn { display: flex; align-items: center; gap: 12px; min-height: 56px; padding: 10px 14px; border-radius: 14px; text-align: left;
+  border: 1px solid var(--line, rgba(255,255,255,.14)); background: color-mix(in srgb, currentColor 5%, transparent); color: inherit; font: inherit; cursor: pointer;
+  transition: background .15s, transform .12s, box-shadow .15s; }
+.acad .ai-btn:hover:not(:disabled) { background: color-mix(in srgb, currentColor 11%, transparent); transform: translateY(-1px); }
+.acad .ai-btn:active:not(:disabled) { transform: scale(.98); }
+.acad .ai-btn:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+.acad .ai-btn:disabled { opacity: .5; cursor: not-allowed; }
+.acad .ai-btn-text { display: grid; line-height: 1.25; }
+.acad .ai-btn-text strong { font-size: 15px; }
+.acad .ai-btn-text small { font-size: 12px; opacity: .75; }
+.acad .ai-msg { margin: 0; }
+.acad .ai-msg.ok { color: var(--ok, #4ade80); }
+@media (max-width: 560px) { .acad .ai-grid { grid-template-columns: 1fr; } .acad .ai-pick { margin-left: 0; max-width: 100%; width: 100%; } }
+
+.acad .extra-note { margin: 0 0 8px; text-align: center; }
+.acad .plan-rest { list-style: none; padding: 6px 14px; }
+.acad .plan-level { white-space: nowrap; flex-shrink: 0; }
+.acad .today-week { margin-top: 8px; border-top: 1px solid var(--line); padding-top: 8px; }
+.acad .today-week summary { cursor: pointer; font-size: 13px; color: var(--muted); }
+.acad .today-week ul { list-style: none; margin: 6px 0 0; padding: 0; display: grid; gap: 6px; }
+.acad .today-week li { display: grid; grid-template-columns: 64px 1fr; gap: 8px; font-size: 13px; }
+.acad .today-week-day { color: var(--muted); text-transform: capitalize; }
+.acad .today-week-tasks { display: grid; gap: 2px; }
+.acad .today-week-tasks a { color: inherit; text-decoration: none; }
+.acad .today-week-tasks a:hover { text-decoration: underline; }
+.acad .today-week-tasks .dot { display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: var(--spine); margin-right: 4px; vertical-align: middle; }
+.acad .today-tune { margin: 8px 0 0; color: var(--muted); }
+.acad .fail-cards .stack { padding: 10px 14px; gap: 10px; }
+.acad .fail-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.acad .fail-list label { display: grid; grid-template-columns: auto 1fr; gap: 10px; align-items: start; cursor: pointer; text-align: left; }
+.acad .fail-list input[type=checkbox] { width: auto; margin: 4px 0 0; }
+.acad .fail-card { display: grid; gap: 2px; }
+.acad .fail-card p { margin: 0; }
+.acad .fail-list li { border-bottom: 1px solid var(--line); padding-bottom: 6px; }
+.acad .fail-cards .row { flex-wrap: wrap; align-items: center; }
+.acad .plan-task, .acad .plan-task-solo { display: inline-flex; align-items: center; gap: 4px; }
+.acad .plan-tick { width: 20px; height: 20px; min-height: 0; padding: 0; border-radius: 50%; border: 1.5px solid var(--line); background: transparent; color: transparent; display: inline-grid; place-items: center; flex-shrink: 0; cursor: pointer; }
+.acad .plan-tick:hover { border-color: var(--c2); color: var(--muted); }
+.acad .plan-tick.on { background: var(--success, #16a34a); border-color: var(--success, #16a34a); color: #fff; }
+.acad .plan-item.done { text-decoration: line-through; opacity: .6; }
+
+
+.acad .ai-sources { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.acad .ai-sources-label { font-size: 12px; opacity: .7; margin-right: 2px; }
+.acad .ai-chip { max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-height: 30px; padding: 4px 12px; border-radius: 999px; font: inherit; font-size: 13px; color: inherit; cursor: pointer;
+  border: 1px solid var(--line, rgba(255,255,255,.14)); background: transparent; transition: background .15s; }
+.acad .ai-chip:hover { background: color-mix(in srgb, currentColor 8%, transparent); }
+.acad .ai-chip[aria-pressed="true"] { background: color-mix(in srgb, currentColor 16%, transparent); border-color: currentColor; font-weight: 600; }
+.acad .ai-chip:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }

@@ -31,7 +31,7 @@ export interface ChallengeTemplate {
   min?: Partial<Record<Metric, number>>;
   /** Fracción de miembros que deben aportar algo (jefes que obligan a cooperar). */
   participation?: number;
-  /** Recompensa para cada miembro que aportó: XP personal (a Conexión y Voluntad) y XP del gremio. */
+  /** Recompensa para cada miembro que aportó: XP personal (sube tu nivel social) y XP del gremio. */
   reward: number;
   guildXp: number;
   /** Jefes: sprite de la Arena que lo representa. */
@@ -221,7 +221,7 @@ export function guildXpFrom(challenges: ChallengeRow[]): number {
 export const mvpCoins = (t: ChallengeTemplate) => Math.round(t.reward / 2);
 
 /**
- * Cobra la recompensa de un reto ganado (una sola vez por reto): XP a Conexión y Voluntad, el estandarte del encargo
+ * Cobra la recompensa de un reto ganado (una sola vez por reto): XP (sube el nivel social), el estandarte del encargo
  * (con título si era un jefe) y, si fuiste el MVP, su trofeo con monedas extra.
  */
 export function claimReward(s: GameState, c: ChallengeRow, now: number, who: { me?: string | null; guild?: string } = {}): GameState {
@@ -229,7 +229,6 @@ export function claimReward(s: GameState, c: ChallengeRow, now: number, who: { m
   if (!t || !c.completed_at || (s.guildClaims ?? []).includes(c.id)) return s;
   const tx: XPTransaction = {
     id: uid(), at: now, amount: t.reward, source: 'guild', sourceId: c.id, label: `Gremio: ${t.name}`,
-    attributes: { conexion: Math.round(t.reward * 0.6 * 10) / 10, voluntad: Math.round(t.reward * 0.4 * 10) / 10 },
   };
   let next: GameState = { ...s, xp: [...s.xp, tx], guildClaims: [...(s.guildClaims ?? []), c.id] };
   next = addTrophy(next, { kind: 'guild', sourceId: c.id, name: t.name, icon: t.icon, at: now, detail: who.guild, title: t.title });

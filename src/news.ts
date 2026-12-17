@@ -16,6 +16,44 @@ export interface NewsEntry {
 /** La más nueva primero. Al publicar una versión, añade su entrada arriba y sube APP_VERSION en version.ts. */
 export const NEWS: NewsEntry[] = [
   {
+    version: '4.1', date: '2026-12-17', title: 'Menos números, más claro',
+    groups: [
+      { name: 'Cierre del día', items: [
+        'Un panel cierra el día en tu franja: misiones, hábitos, Las 3 de mañana, agradecimiento y sueño.',
+        'La franja sale de tu plan de sueño: desde 1 h antes de dormir hasta 1 h antes de levantarte.',
+        'Con el día cerrado queda un reloj en grande. Descansa.',
+      ] },
+      { name: 'Academy', items: [
+        'Crear con IA desde el Material: apuntes, tarjetas y ejercicios (1 apunte y 1 mazo al día).',
+        'Repasar igualmente: un repaso extra que no cambia tus fechas de repaso.',
+        'El plan de exámenes se calcula solo y sus tareas son misiones.',
+        'Como mucho 60 días entre repasos.',
+      ] },
+      { name: 'Hoy y Deep Work', items: [
+        'Reloj digital sobrio en Hoy, encima de ¿Qué hago ahora?.',
+        'Prácticas del camino de Project Zero en Hoy.',
+        'Vista mínima del temporizador, con estilos Tarjetas, Anillo y Barra.',
+        'Botones de la sesión ordenados y sonido de fondo en Más opciones.',
+        'Salir cierra la sesión solo en este navegador.',
+      ] },
+      { name: 'Progreso', items: [
+        'Adiós a los atributos (Voluntad, Sabiduría, Maestría, Conexión e Impacto).',
+        'En Personaje ves cuatro medidas: Título, Social, Deep Work y Salud.',
+        'Social sube solo con los gremios y no bloquea ningún título.',
+        'Los títulos piden horas de Deep Work, rachas y hazañas. Los que ya tienes se quedan.',
+      ] },
+      { name: 'Revisiones', items: [
+        'La revisión semanal pasa a Project Zero. Allí ves tus hábitos, Deep Work y medibles de la semana.',
+        'Excelsior solo conserva la revisión de objetivos de Hiperión. Las revisiones antiguas se mantienen.',
+        'En Hoy sigues viendo lo importante de la semana y el cambio que decidiste en Project Zero.',
+      ] },
+      { name: 'Arena y reinos', items: [
+        'Los bosses se hieren con XP, Deep Work u hábitos.',
+        'Al construir eliges el edificio directamente.',
+      ] },
+    ],
+  },
+  {
     version: '4.0', date: '2026-12-07', title: 'Estudio a tu medida',
     groups: [
       { name: 'Plan de estudio', items: [

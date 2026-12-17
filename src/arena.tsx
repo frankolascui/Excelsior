@@ -19,7 +19,7 @@ import { BossArt, PixelBoss, TIER_COLOR } from './boss-art';
 import { BossHpBar, EpicName } from './boss-ui';
 import type { BarTheme } from './bar-art';
 import { Glyph, Icon, tok, type IconName } from './icons';
-import { avatarInfo } from './attributes';
+import { avatarInfo } from './avatars';
 import { AvatarPortrait, initialOf } from './portrait';
 import './arena.css';
 import { Fold } from './fold';
@@ -852,7 +852,7 @@ function RewardForm({ onCreate }: { onCreate: (r: { name: string; icon: string; 
   );
 }
 
-const SOURCES: BossSource[] = ['xp', 'deepwork', 'habits', 'voluntad', 'sabiduria', 'maestria', 'conexion', 'creacion'];
+const SOURCES: BossSource[] = ['xp', 'deepwork', 'habits'];
 
 function CustomBossForm({ onCreate }: { onCreate: (b: { name: string; icon: string; source: BossSource; hp: number; days: number }) => void }) {
   const [open, setOpen] = useState(false);

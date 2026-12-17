@@ -1,7 +1,6 @@
 // Reglas pequeñas del núcleo (Hoy, hábitos, reinos) que no encajan en game.ts.
 import type { DeepWorkSession, GameState } from './types';
 import { dayKey, shiftDay, XP_RULES } from './game';
-import { deepWorkRewards } from './attributes';
 
 /**
  * Días seguidos con progreso (cualquier XP salvo el de admin). Cuenta hasta hoy; si hoy aún no has hecho nada,
@@ -57,7 +56,7 @@ export function editSession(s: GameState, id: string, patch: { endedAt: number; 
     ...s,
     sessions: s.sessions.map((y) => (y.id === id ? next : y)),
     xp: s.xp.map((t) => (t.source === 'deepwork' && t.sourceId === id
-      ? { ...t, at: endedAt, amount: minutes * XP_RULES.deepWorkPerMinute, attributes: deepWorkRewards(minutes, x.area) }
+      ? { ...t, at: endedAt, amount: minutes * XP_RULES.deepWorkPerMinute }
       : t)),
   };
 }
@@ -90,7 +89,7 @@ export function reportDistraction(s: GameState, id: string, minutes: number): { 
     ...s,
     sessions: s.sessions.map((y) => (y.id === id ? next : y)),
     xp: s.xp.map((t) => (t.source === 'deepwork' && t.sourceId === id
-      ? { ...t, amount: focus * XP_RULES.deepWorkPerMinute, attributes: deepWorkRewards(focus, x.area) }
+      ? { ...t, amount: focus * XP_RULES.deepWorkPerMinute }
       : t)),
   };
   return { state, xp: (focus - x.minutes) * XP_RULES.deepWorkPerMinute };
