@@ -1,0 +1,117 @@
+import { useState } from 'react';
+import type { useGame } from './store';
+import type { Impact, Quest } from './types';
+import { BANDS, BAND_ORDER, MINOR_VISIBLE, boardBands, shiftBand, type Card } from './board';
+import { setQuestImpact } from './priorities';
+import { completeQuest } from './game';
+import { kingdomName } from './kingdoms';
+import { pathLabel } from './tree';
+import { Icon } from './icons';
+import './board.css';
+
+type Game = ReturnType<typeof useGame>;
+
+interface Props {
+  game: Game;
+  roots: Quest[];
+  now: number;
+  focusQuest: (q: Quest) => void;
+  capNote: string;
+  questOpts: (q: Quest) => { party: boolean; sound: 'build' | 'reward' };
+}
+
+/** Tablón de encargos: tres franjas por impacto; arrastrar (o los botones ▲▼) cambia el impacto. */
+export function QuestBoard({ game, roots, now, focusQuest, capNote, questOpts }: Props) {
+  const { state, act } = game;
+  const bands = boardBands(state, roots, now);
+  const [drag, setDrag] = useState<string | null>(null);
+  const [over, setOver] = useState<Impact | null>(null);
+  const [showMinor, setShowMinor] = useState(false);
+  const dragging = drag ? roots.find((q) => q.id === drag) : undefined;
+
+  const move = (id: string, to: Impact) => act((st) => setQuestImpact(st, id, to));
+  function drop(to: Impact) {
+    if (drag) move(drag, to);
+    setDrag(null);
+    setOver(null);
+  }
+
+  return (
+    <div className="board" data-testid="quest-board">
+      {BAND_ORDER.map((band) => {
+        const cards = bands[band];
+        const minor = band === 'bajo';
+        const shown = minor && !showMinor ? cards.slice(0, MINOR_VISIBLE) : cards;
+        const hidden = cards.length - shown.length;
+        const ghost = !!dragging && over === band;
+        return (
+          <section
+            key={band}
+            className={`board-band band-${band}${ghost ? ' over' : ''}`}
+            onDragOver={(e) => { if (drag) { e.preventDefault(); setOver(band); } }}
+            onDragLeave={() => setOver((o) => (o === band ? null : o))}
+            onDrop={(e) => { e.preventDefault(); drop(band); }}
+          >
+            <h3 className="band-title">{BANDS[band].title} <span>{BANDS[band].hint}</span></h3>
+            <div className="band-cards">
+              {shown.map((c) => (
+                <BoardCard
+                  key={c.quest.id}
+                  card={c}
+                  band={band}
+                  kingdom={kingdomName(state, c.quest.kingdomId)}
+                  path={pathLabel(state, c.quest)}
+                  dragging={drag === c.quest.id}
+                  onDragStart={() => setDrag(c.quest.id)}
+                  onDragEnd={() => { setDrag(null); setOver(null); }}
+                  onMove={(step) => { const to = shiftBand(band, step); if (to) move(c.quest.id, to); }}
+                  onDone={() => act((st) => completeQuest(st, c.quest.id, Date.now()), capNote, questOpts(c.quest))}
+                  onStart={() => focusQuest(c.quest)}
+                />
+              ))}
+              {ghost && dragging && impactNow(dragging) !== band && <div className="board-drop">Suelta aquí</div>}
+              {cards.length === 0 && !ghost && <p className="band-empty">Nada aquí.</p>}
+            </div>
+            {minor && cards.length > MINOR_VISIBLE && (
+              <button type="button" className="link" onClick={() => setShowMinor(!showMinor)} aria-expanded={showMinor}>
+                {showMinor ? 'Plegar encargos menores' : `+ ${hidden} encargos menores plegados`}
+              </button>
+            )}
+          </section>
+        );
+      })}
+    </div>
+  );
+}
+
+const impactNow = (q: Quest): Impact => q.impact ?? (q.type === 'main' ? 'alto' : q.type === 'daily' ? 'medio' : 'bajo');
+
+function BoardCard({ card, band, kingdom, path, dragging, onDragStart, onDragEnd, onMove, onDone, onStart }: {
+  card: Card; band: Impact; kingdom?: string; path: string; dragging: boolean;
+  onDragStart: () => void; onDragEnd: () => void; onMove: (step: -1 | 1) => void; onDone: () => void; onStart: () => void;
+}) {
+  const { quest: q, seal, xp, subs } = card;
+  const sub = subs > 0 ? `${subs} submision${subs === 1 ? '' : 'es'}` : kingdom ?? path;
+  return (
+    <article
+      className={`board-card${dragging ? ' dragging' : ''}${seal ? ` seal-${seal.tone}` : ''}`}
+      draggable
+      onDragStart={(e) => { e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', q.id); onDragStart(); }}
+      onDragEnd={onDragEnd}
+    >
+      <span className="pin" aria-hidden="true" />
+      {seal && <span className={`seal ${seal.tone}`} title={q.deadline ?? ''}>{seal.label}</span>}
+      <h4 className="card-title">{q.title}</h4>
+      <div className="card-foot">
+        <span className="card-sub">{sub}</span>
+        <span className="card-xp mono">+{xp} XP</span>
+      </div>
+      <div className="card-actions">
+        <button type="button" className="icon-btn" aria-label="Subir importancia" disabled={!shiftBand(band, -1)} onClick={() => onMove(-1)}>▲</button>
+        <button type="button" className="icon-btn" aria-label="Bajar importancia" disabled={!shiftBand(band, 1)} onClick={() => onMove(1)}>▼</button>
+        <button type="button" className="icon-btn" aria-label="Empezar" onClick={onStart}><Icon name="play" /></button>
+        <button type="button" className="icon-btn" aria-label="Hecha" onClick={onDone}><Icon name="check" /></button>
+      </div>
+    </article>
+  );
+}

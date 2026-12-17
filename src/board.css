@@ -1,0 +1,30 @@
+/* Tablón de encargos: pergaminos con chincheta en tres franjas. Colores del tema (--c1/--c2, --surface). */
+.board { display: grid; gap: 10px; padding: 12px; border: 1px solid var(--line); border-radius: 16px; background: color-mix(in srgb, var(--c1) 5%, var(--surface)); }
+.board-band { padding: 6px 4px 10px; border-radius: 12px; border-top: 1px dashed var(--line); transition: background .15s; }
+.board-band:first-child { border-top: 0; }
+.board-band.over { background: color-mix(in srgb, var(--c1) 12%, transparent); }
+.band-title { margin: 0 0 10px; font: 700 15px/1.2 var(--display); letter-spacing: .08em; text-transform: uppercase; }
+.band-title span { margin-left: 8px; font: 400 13px var(--body); letter-spacing: 0; text-transform: none; color: var(--muted); }
+.band-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 14px; }
+.band-empty { margin: 0; color: var(--muted); font-size: 13px; }
+.board-card { position: relative; display: flex; flex-direction: column; gap: 8px; min-height: 92px; padding: 16px 14px 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); cursor: grab; box-shadow: 0 4px 14px rgba(0, 0, 0, .18); }
+.board-card.dragging { opacity: .4; }
+.band-alto .board-card { border-top: 2px solid var(--c1); min-height: 108px; }
+.band-alto .board-card:nth-child(2n) { transform: rotate(-.5deg); }
+.band-bajo .board-card { min-height: 72px; padding-top: 14px; opacity: .92; }
+.band-bajo .card-title { font-size: 14px; }
+.pin { position: absolute; top: -5px; left: 50%; width: 10px; height: 10px; margin-left: -5px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #fff, var(--c1)); }
+.band-bajo .pin { background: radial-gradient(circle at 35% 30%, #fff, var(--muted)); }
+.card-title { margin: 0; font: 700 16px/1.25 var(--display); padding-right: 44px; overflow-wrap: anywhere; }
+.card-foot { display: flex; justify-content: space-between; gap: 8px; margin-top: auto; color: var(--muted); font-size: 13px; }
+.card-sub { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.card-xp { white-space: nowrap; }
+.seal { position: absolute; top: 8px; right: 8px; display: grid; place-items: center; min-width: 40px; height: 40px; padding: 0 4px; border-radius: 50%; font: 800 10px/1 var(--body); text-transform: uppercase; color: #fff; box-shadow: 0 2px 8px rgba(0, 0, 0, .3); }
+.seal.rose { background: #e0457b; }
+.seal.amber { background: #e8a317; color: #2a1c00; }
+.card-actions { display: flex; gap: 4px; justify-content: flex-end; }
+.card-actions .icon-btn { min-width: 32px; min-height: 32px; font-size: 12px; }
+.card-actions .icon-btn:disabled { opacity: .3; }
+.board-drop { display: grid; place-items: center; min-height: 72px; border: 2px dashed var(--c1); border-radius: 10px; color: var(--c1); }
+@media (max-width: 640px) { .band-cards { grid-template-columns: 1fr; } .board-card, .band-alto .board-card:nth-child(2n) { transform: none; } }
+@media (prefers-reduced-motion: reduce) { .board-band { transition: none; } }

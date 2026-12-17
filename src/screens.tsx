@@ -41,6 +41,7 @@ import { MinimalTimer } from './minimal-timer';
 import { AcademyPanel, TodayStrip } from './today';
 import { SssPanel } from './sss-today-ui';
 import { QuestNode } from './tree-ui';
+import { QuestBoard } from './board-ui';
 import { effectiveDeadline, hasOpenChildren, pathLabel, treeProgress } from './tree';
 import { addSubQuest, rootsInOrder, splitIntoSessions } from './tree-actions';
 import { SessionEdit } from './session-ui';
@@ -351,14 +352,15 @@ export function Quests({ game, focusQuest, startFocus }: { game: Game; focusQues
   const prio = priorityIds(state, dayKey(now));
   const [showScheduled, setShowScheduled] = useState(false);
   const [showAcadAll, setShowAcadAll] = useState(false);
-  const [view, setView] = useState<'list' | 'calendar'>(() => {
+  const [view, setView] = useState<'board' | 'list' | 'calendar'>(() => {
     try {
-      return localStorage.getItem(VIEW_KEY) === 'calendar' ? 'calendar' : 'list';
+      const v = localStorage.getItem(VIEW_KEY);
+      return v === 'calendar' || v === 'list' ? v : 'board';
     } catch {
-      return 'list';
+      return 'board';
     }
   });
-  function pickView(v: 'list' | 'calendar') {
+  function pickView(v: 'board' | 'list' | 'calendar') {
     setView(v);
     try {
       localStorage.setItem(VIEW_KEY, v);
@@ -368,9 +370,9 @@ export function Quests({ game, focusQuest, startFocus }: { game: Game; focusQues
   }
   const toggle = (
     <div className="segmented view-toggle" role="radiogroup" aria-label="Vista de misiones">
-      {(['list', 'calendar'] as const).map((v) => (
+      {(['board', 'list', 'calendar'] as const).map((v) => (
         <button key={v} type="button" role="radio" aria-checked={view === v} className={view === v ? 'seg on' : 'seg'} onClick={() => pickView(v)}>
-          {v === 'list' ? <><Icon name="list" /> Lista</> : <><Icon name="calendar" /> Calendario</>}
+          {v === 'board' ? <><Icon name="flag" /> Tablón</> : v === 'list' ? <><Icon name="list" /> Lista</> : <><Icon name="calendar" /> Calendario</>}
         </button>
       ))}
     </div>
@@ -401,7 +403,13 @@ export function Quests({ game, focusQuest, startFocus }: { game: Game; focusQues
       </section>
       <CleanupPanel game={game} now={now} />
       <TomorrowPanel game={game} now={now} />
-      <section className="panel">
+      {view === 'board' && (
+        <>
+          <p className="hint">Arrastra un encargo a otra franja para cambiar su importancia. El sello marca la fecha.</p>
+          <QuestBoard game={game} roots={roots} now={now} focusQuest={focusQuest} capNote={CAP_QUEST} questOpts={questOpts} />
+        </>
+      )}
+      {view === 'list' && <section className="panel">
         <header className="panel-head"><h3>Pendientes</h3><span className="count mono">{pending.length}</span></header>
         {roots.length === 0 ? <p className="empty">Nada pendiente. Crea una misión arriba.</p> : (
           <ul className="list">
@@ -428,7 +436,7 @@ export function Quests({ game, focusQuest, startFocus }: { game: Game; focusQues
             ))}
           </ul>
         )}
-      </section>
+      </section>}
       {academy.length > 0 && (
         <section className="panel academy-quests" data-testid="academy-quests">
           <header className="panel-head"><h3><Icon name="books" /> Academy</h3><span className="count mono">{academy.filter((q) => !q.completedAt).length}</span></header>
