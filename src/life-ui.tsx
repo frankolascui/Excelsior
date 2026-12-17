@@ -8,7 +8,7 @@ import { saveFile } from './download';
 import { sfx } from './sfx';
 import { shortDate } from './ui';
 import { Icon } from './icons';
-import { InfoTip } from './infotip';
+import { Fold } from './fold';
 
 /** Cuenta atrás para lo importante: «hoy», «mañana», «en 12 días». */
 export function countdown(day: string, now: number): string {
@@ -84,28 +84,15 @@ function DayCloseForm({ game, now }: { game: Game; now: number }) {
   );
 }
 
+/** Cierre del día en Hoy: una sola fila. El cierre paso a paso se abre desde aquí. */
 export function DayClose({ game, now }: { game: Game; now: number }) {
-  const today = dayKey(now);
-  const [open, setOpen] = useState(false);
-  // antes de las 18:00 y sin cierre guardado hoy, se queda en una línea para no alargar Hoy
-  if (!open && new Date(now).getHours() < 18 && !dayLog(game.state, today)) {
-    return (
-      <section className="panel dayclose-folded" aria-label="Cierre del día">
-        <p><Icon name="moon" /> El cierre del día se abre solo en la franja de Ajustes.</p>
-        <button className="ghost small" onClick={() => setOpen(true)}>Hacerlo ahora</button>
-      </section>
-    );
-  }
+  const saved = dayLog(game.state, dayKey(now));
+  const hm = saved ? new Date(saved.at).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' }) : '';
   return (
-    <section className="panel" aria-labelledby="dayclose-h">
-      <header className="panel-head">
-        <div className="with-info">
-          <h3 id="dayclose-h">Cierre del día</h3>
-          <InfoTip label="Para qué sirve"><p>Un minuto al final del día: qué has avanzado y qué mejorarías. El informe lo resume todo (XP, misiones, hábitos y tus respuestas) para pedirle feedback a una IA.</p></InfoTip>
-        </div>
-        <button type="button" className="secondary small" onClick={() => dispatchEvent(new Event('excelsior:open-dayclose'))} data-testid="open-dayclose"><Icon name="moon" /> Cerrar el día paso a paso</button>
-      </header>
-      <DayCloseForm key={today} game={game} now={now} />
+    <section className="panel dayclose-folded" aria-label="Cierre del día">
+      <p><Icon name={saved ? 'check' : 'moon'} /> {saved ? `Día cerrado a las ${hm}.` : 'Cierre del día: un minuto al acabar.'}</p>
+      <button type="button" className="secondary small" onClick={() => dispatchEvent(new Event('excelsior:open-dayclose'))} data-testid="open-dayclose">{saved ? 'Revisar' : 'Cerrar el día'}</button>
+      <Fold label="Nota e informe para la IA" icon="copy" className="dayclose-fold"><DayCloseForm key={dayKey(now)} game={game} now={now} /></Fold>
     </section>
   );
 }

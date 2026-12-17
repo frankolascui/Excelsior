@@ -564,3 +564,4 @@ button.tg-session { font-family: inherit; justify-content: flex-start; align-ite
 .academy-today-list a { color: inherit; text-decoration: none; }
 .academy-today-txt { display: flex; align-items: center; gap: 6px; margin: 0; min-width: 0; font-size: 13px; }
 .panel.academy-today button { flex: none; padding: 6px 14px; }
+.dayclose-fold { flex: 1 0 100%; }
