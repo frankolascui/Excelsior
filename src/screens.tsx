@@ -342,7 +342,6 @@ export function Quests({ game, focusQuest, startFocus }: { game: Game; focusQues
   const { state, act } = game;
   const now = useNow(60_000);
   // Las misiones de Academy (simulacros y tareas del plan) van en su propio apartado (Nicolas, 2026-12-11).
-  const pending = pendingQuests(state, now).filter((q) => !q.academy);
   const roots = rootsInOrder(state, now).filter((q) => !q.academy);
   const today0 = new Date(now); today0.setHours(0, 0, 0, 0);
   const academy = state.quests
@@ -352,15 +351,14 @@ export function Quests({ game, focusQuest, startFocus }: { game: Game; focusQues
   const prio = priorityIds(state, dayKey(now));
   const [showScheduled, setShowScheduled] = useState(false);
   const [showAcadAll, setShowAcadAll] = useState(false);
-  const [view, setView] = useState<'board' | 'list' | 'calendar'>(() => {
+  const [view, setView] = useState<'board' | 'calendar'>(() => {
     try {
-      const v = localStorage.getItem(VIEW_KEY);
-      return v === 'calendar' || v === 'list' ? v : 'board';
+      return localStorage.getItem(VIEW_KEY) === 'calendar' ? 'calendar' : 'board';
     } catch {
       return 'board';
     }
   });
-  function pickView(v: 'board' | 'list' | 'calendar') {
+  function pickView(v: 'board' | 'calendar') {
     setView(v);
     try {
       localStorage.setItem(VIEW_KEY, v);
@@ -370,9 +368,9 @@ export function Quests({ game, focusQuest, startFocus }: { game: Game; focusQues
   }
   const toggle = (
     <div className="segmented view-toggle" role="radiogroup" aria-label="Vista de misiones">
-      {(['board', 'list', 'calendar'] as const).map((v) => (
+      {(['board', 'calendar'] as const).map((v) => (
         <button key={v} type="button" role="radio" aria-checked={view === v} className={view === v ? 'seg on' : 'seg'} onClick={() => pickView(v)}>
-          {v === 'board' ? <><Icon name="flag" /> Tablón</> : v === 'list' ? <><Icon name="list" /> Lista</> : <><Icon name="calendar" /> Calendario</>}
+          {v === 'board' ? <><Icon name="flag" /> Tablón</> : <><Icon name="calendar" /> Calendario</>}
         </button>
       ))}
     </div>
@@ -403,40 +401,29 @@ export function Quests({ game, focusQuest, startFocus }: { game: Game; focusQues
       </section>
       <CleanupPanel game={game} now={now} />
       <TomorrowPanel game={game} now={now} />
-      {view === 'board' && (
-        <>
-          <p className="hint">Arrastra un encargo a otra franja para cambiar su importancia. El sello marca la fecha.</p>
-          <QuestBoard game={game} roots={roots} now={now} focusQuest={focusQuest} capNote={CAP_QUEST} questOpts={questOpts} />
-        </>
-      )}
-      {view === 'list' && <section className="panel">
-        <header className="panel-head"><h3>Pendientes</h3><span className="count mono">{pending.length}</span></header>
-        {roots.length === 0 ? <p className="empty">Nada pendiente. Crea una misión arriba.</p> : (
-          <ul className="list">
-            {roots.map((root) => (
-              <QuestNode key={root.id} state={state} quest={root} render={(q, extra) => (
-                <QuestItem
-                  key={q.id}
-                  quest={q}
-                  {...extra}
-                  kingdom={kingdomName(state, q.kingdomId)}
-                  onComplete={() => act((st) => completeQuest(st, q.id, Date.now()), CAP_QUEST, questOpts(q))}
-                  onUndo={() => act((st) => undoQuest(st, q.id))}
-                  onStart={() => focusQuest(q)}
-                  onEdit={(t, v) => act((st) => updateQuest(st, q.id, { title: t, ...v }))}
-                  onDeadline={(d) => act((st) => setQuestDeadline(st, q.id, d))}
-                  onRepeat={q.kingdomId ? undefined : (d) => act((st) => setQuestRepeat(st, q.id, d))}
-                  onImpact={(v) => act((st) => setQuestImpact(st, q.id, v))}
-                  priority={prio.includes(q.id)}
-                  {...treeActions(act, q.id)}
-                  onBlock={(w) => addBlock(game, { kind: 'quest', id: q.id }, q.title, w)}
-                  onDelete={() => act((st) => deleteQuest(st, q.id))}
-                />
-              )} />
-            ))}
-          </ul>
-        )}
-      </section>}
+      <p className="hint">Arrastra un encargo a otra franja para cambiar su importancia. Toca uno para editarlo, partirlo o ponerle fecha.</p>
+      <QuestBoard game={game} roots={roots} now={now} focusQuest={focusQuest} capNote={CAP_QUEST} questOpts={questOpts}
+        renderOpen={(root) => (
+          <QuestNode state={state} quest={root} render={(q, extra) => (
+            <QuestItem
+              key={q.id}
+              quest={q}
+              {...extra}
+              kingdom={kingdomName(state, q.kingdomId)}
+              onComplete={() => act((st) => completeQuest(st, q.id, Date.now()), CAP_QUEST, questOpts(q))}
+              onUndo={() => act((st) => undoQuest(st, q.id))}
+              onStart={() => focusQuest(q)}
+              onEdit={(t, v) => act((st) => updateQuest(st, q.id, { title: t, ...v }))}
+              onDeadline={(d) => act((st) => setQuestDeadline(st, q.id, d))}
+              onRepeat={q.kingdomId ? undefined : (d) => act((st) => setQuestRepeat(st, q.id, d))}
+              onImpact={(v) => act((st) => setQuestImpact(st, q.id, v))}
+              priority={prio.includes(q.id)}
+              {...treeActions(act, q.id)}
+              onBlock={(w) => addBlock(game, { kind: 'quest', id: q.id }, q.title, w)}
+              onDelete={() => act((st) => deleteQuest(st, q.id))}
+            />
+          )} />
+        )} />
       {academy.length > 0 && (
         <section className="panel academy-quests" data-testid="academy-quests">
           <header className="panel-head"><h3><Icon name="books" /> Academy</h3><span className="count mono">{academy.filter((q) => !q.completedAt).length}</span></header>
