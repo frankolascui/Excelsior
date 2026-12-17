@@ -421,12 +421,11 @@ export function Quests({ game, focusQuest, startFocus }: { game: Game; focusQues
     <div className="screen">
       {title}
       <section className="panel" data-tour="quest-add">
-        <QuickAddQuest autoFocus onAdd={(t, ty, c) => act((st) => addQuest(st, t, ty, Date.now(), c))} />
+        <QuickAddQuest autoFocus compact onAdd={(t, ty, c) => act((st) => addQuest(st, t, ty, Date.now(), c))} />
         <QuestTemplates game={game} />
       </section>
       <CleanupPanel game={game} now={now} />
-      <TomorrowPanel game={game} now={now} />
-      <p className="hint">Arrastra un encargo a otra franja para cambiar su importancia. Toca uno para editarlo, partirlo o ponerle fecha.</p>
+      <p className="hint board-hint"><span className="hint-pc">Arrastra un encargo a otra franja para cambiar su importancia. </span><span className="hint-tap">Toca uno para editarlo, partirlo o ponerle fecha.</span></p>
       <PathStrip game={game} now={now} focusQuest={focusQuest} capNote={CAP_QUEST} questOpts={questOpts} />
       <QuestBoard game={game} roots={roots} now={now} focusQuest={focusQuest} capNote={CAP_QUEST} questOpts={questOpts}
         renderOpen={(root) => renderOpen(root)} />

@@ -255,8 +255,8 @@ export function QuestItem({
 const TYPES: QuestType[] = ['main', 'daily', 'side'];
 
 export function QuickAddQuest({
-  onAdd, autoFocus = false, fixedDeadline,
-}: { onAdd: (title: string, type: QuestType, custom: CustomValue & { deadline?: string; repeat?: number[]; impact?: Impact }) => void; autoFocus?: boolean; fixedDeadline?: string }) {
+  onAdd, autoFocus = false, fixedDeadline, compact = false,
+}: { onAdd: (title: string, type: QuestType, custom: CustomValue & { deadline?: string; repeat?: number[]; impact?: Impact }) => void; autoFocus?: boolean; fixedDeadline?: string; compact?: boolean }) {
   const [title, setTitle] = useState('');
   const [deadline, setDeadline] = useState('');
   const [repeat, setRepeat] = useState<number[] | null>(null);
@@ -278,7 +278,8 @@ export function QuickAddQuest({
     setMore(false);
   }
   return (
-    <form className="quick-add" onSubmit={submit}>
+    <form className={compact ? 'quick-add line' : 'quick-add'} onSubmit={submit}>
+      <div className={compact ? 'quick-add-main' : 'quick-add-bare'}>
       <input
         id="new-quest"
         value={title}
@@ -288,7 +289,9 @@ export function QuickAddQuest({
         autoFocus={autoFocus}
         aria-label="Nombre de la nueva misión"
       />
-      <div className="quick-add-row">
+      {compact && <button type="submit" className="primary" disabled={!title.trim()}><Icon name="plus" /> Crear</button>}
+      </div>
+      {(!compact || title.trim()) && <div className="quick-add-row">
         <div className="segmented" role="radiogroup" aria-label="Impacto de la misión" title="¿Cuánto te acerca a lo que de verdad quieres?">
           {TYPES.map((t) => (
             <button type="button" key={t} role="radio" aria-checked={type === t} className={type === t ? 'seg on' : 'seg'} onClick={() => setType(t)}>
@@ -299,8 +302,8 @@ export function QuickAddQuest({
         <button type="button" className={`ghost small more-opts${extras ? ' set' : ''}`} aria-expanded={more} onClick={() => setMore(!more)}>
           <Icon name="sliders" /> {extras ? 'Opciones puestas' : 'Más opciones'}
         </button>
-        <button type="submit" className="primary" disabled={!title.trim()}><Icon name="plus" /> Crear</button>
-      </div>
+        {!compact && <button type="submit" className="primary" disabled={!title.trim()}><Icon name="plus" /> Crear</button>}
+      </div>}
       {more && (
         <div className="quick-add-row quick-add-more">
           {!fixedDeadline && (

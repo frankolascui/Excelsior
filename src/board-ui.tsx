@@ -109,18 +109,18 @@ function BoardCard({ card, band, kingdom, path, dragging, open, onToggle, onDrag
       onDragEnd={onDragEnd}
     >
       <span className="pin" aria-hidden="true" />
-      {seal && <span className={`seal ${seal.tone}`} title={q.deadline ?? ''}>{seal.label}</span>}
-      <h4 className="card-title"><button type="button" className="card-open" aria-expanded={open} onClick={onToggle}>{q.title}</button></h4>
-      <div className="card-foot">
-        <span className="card-sub">{sub}</span>
-        <span className="card-xp mono">+{xp} XP</span>
+      <div className="card-head">
+        <h4 className="card-title"><button type="button" className="card-open" aria-expanded={open} onClick={onToggle}>{q.title}</button></h4>
+        {seal && <span className={`seal ${seal.tone}`} title={q.deadline ?? ''}>{seal.label}</span>}
       </div>
+      {sub && <div className="card-sub">{sub}</div>}
       <div className="card-actions">
-        <button type="button" className="icon-btn" aria-label="Subir importancia" disabled={!shiftBand(band, -1)} onClick={() => onMove(-1)}>▲</button>
-        <button type="button" className="icon-btn" aria-label="Bajar importancia" disabled={!shiftBand(band, 1)} onClick={() => onMove(1)}>▼</button>
-        <button type="button" className="icon-btn" aria-label="Empezar" onClick={onStart}><Icon name="play" /></button>
-        <button type="button" className="icon-btn" aria-label={open ? 'Cerrar opciones' : 'Opciones: editar, fecha, partir, repetir, borrar'} aria-expanded={open} onClick={onToggle}><Icon name="sliders" /></button>
-        <button type="button" className="icon-btn" aria-label="Hecha" onClick={onDone}><Icon name="check" /></button>
+        <span className="card-xp mono">+{xp} XP</span>
+        <button type="button" className="icon-btn act-move" aria-label="Subir importancia" title="Subir" disabled={!shiftBand(band, -1)} onClick={() => onMove(-1)}>▲</button>
+        <button type="button" className="icon-btn act-move" aria-label="Bajar importancia" title="Bajar" disabled={!shiftBand(band, 1)} onClick={() => onMove(1)}>▼</button>
+        <button type="button" className="icon-btn act-main" aria-label="Foco" title="Foco" onClick={onStart}><Icon name="play" /></button>
+        <button type="button" className="icon-btn" aria-label={open ? 'Cerrar opciones' : 'Opciones: editar, fecha, partir, repetir, borrar'} title="Opciones" aria-expanded={open} onClick={onToggle}><Icon name="sliders" /></button>
+        <button type="button" className="icon-btn act-main act-done" aria-label="Hecho" title="Hecho" onClick={onDone}><Icon name="check" /></button>
       </div>
     </article>
   );
