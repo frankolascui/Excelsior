@@ -60,8 +60,7 @@ for (const [name, vp] of [['pc', { width: 1440, height: 900 }], ['movil', { widt
   const lock = p.getByTestId('dayclose-lock');
   check(await lock.isVisible(), `${name}: cerrado el día, queda el reloj en grande`);
   await p.screenshot({ path: `${out}/dayclose-${name}-lock.png` });
-  await p.getByTestId('dayclose-unlock').click();
-  check(!(await lock.isVisible()), `${name}: el botón temporal vuelve a la app`);
+  check(!(await p.getByTestId('dayclose-unlock').count()), `${name}: sin botón para volver`);
   await p.clock.runFor(120_000);
   check(!(await panel.isVisible()), `${name}: no vuelve a abrirse`);
 }

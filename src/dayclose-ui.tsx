@@ -8,7 +8,7 @@ import { addBlockFor } from './life';
 import { PriorityPicker } from './priorities-ui';
 import { pushToTomorrow, priorityQuests } from './priorities';
 import { healthSettings } from './health-store';
-import { blockOf, closeDay, closingRef, plusHour, habitsToClose, pendingToday, loadWindow, saveWindow, windowMinutes, isLocked, loadDismissed, loadUnlocked, markDismissed, markUnlocked, shouldAutoOpen, type CloseWindow } from './dayclose';
+import { blockOf, closeDay, closingRef, plusHour, habitsToClose, pendingToday, loadWindow, saveWindow, windowMinutes, isLocked, loadDismissed, loadUnlocked, markDismissed, shouldAutoOpen, type CloseWindow } from './dayclose';
 import { dayLog } from './life';
 import { healthFounded } from './health';
 import { SleepClockCard } from './health-diary-ui';
@@ -205,7 +205,7 @@ export function CloseWindowSetting() {
 
 
 /** Pantalla del reloj: con el día cerrado y dentro de la franja, la app no se usa más. */
-function ClockLock({ onBack }: { onBack: () => void }) {
+function ClockLock() {
   const now = useNow(1000);
   const d = new Date(now);
   const hm = d.toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' });
@@ -213,8 +213,6 @@ function ClockLock({ onBack }: { onBack: () => void }) {
     <div className="dc-lock" role="dialog" aria-modal="true" aria-label="Día cerrado" data-testid="dayclose-lock">
       <p className="dc-lock-time mono">{hm}</p>
       <p className="dc-lock-sub"><Icon name="moon" /> Día cerrado. Descansa.</p>
-      {/* TEMPORAL, solo para probar: se quitará */}
-      <button className="ghost small dc-lock-back" onClick={onBack} data-testid="dayclose-unlock">Volver (solo prueba)</button>
     </div>
   );
 }
@@ -224,7 +222,7 @@ export function DayCloseGate({ game, blocked }: { game: Game; blocked: boolean }
   const now = useNow(15_000);
   const [closing, setClosing] = useState(false);
   const [auto, setAuto] = useState(false);
-  const [unlocked, setUnlocked] = useState(loadUnlocked);
+  const [unlocked] = useState(loadUnlocked);
   useEffect(() => {
     const open = () => { setAuto(false); setClosing(true); };
     addEventListener('excelsior:open-dayclose', open);
@@ -244,7 +242,7 @@ export function DayCloseGate({ game, blocked }: { game: Game; blocked: boolean }
   return (
     <>
       {closing && <DayClosePanel game={game} auto={auto} onClose={() => setClosing(false)} onDismiss={() => { markDismissed(day); setClosing(false); }} />}
-      {locked && <ClockLock onBack={() => { markUnlocked(day); setUnlocked(day); }} />}
+      {locked && <ClockLock />}
     </>
   );
 }
