@@ -5,7 +5,7 @@ import { dedupeDerived } from './merge';
 
 const now = Date.UTC(2026, 11, 12, 12);
 const base = () => createProfile(emptyState(), 'Nico', [], now);
-const p = (patch: Partial<SssPractice> = {}): SssPractice => ({ id: 's1:2026-12-12', day: '2026-12-12', pathTitle: 'Backflip', title: 'Tuck jump', drill: '3x8', xp: 15, doneAt: now, ...patch });
+const p = (patch: Partial<SssPractice> = {}): SssPractice => ({ id: 's1:2026-12-12', day: '2026-12-12', goalId: 'g1', stepId: 's1', pathTitle: 'Backflip', title: 'Tuck jump', drill: '3x8', xp: 15, doneAt: now, ...patch });
 
 describe('prácticas de SSS en Excelsior', () => {
   it('da el XP una sola vez por práctica hecha', () => {

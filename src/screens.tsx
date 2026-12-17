@@ -42,6 +42,8 @@ import { AcademyPanel, TodayStrip } from './today';
 import { SssPanel } from './sss-today-ui';
 import { QuestNode } from './tree-ui';
 import { QuestBoard } from './board-ui';
+import { PathStrip, PathsSection } from './paths-ui';
+import { withoutOldPractice } from './sss-paths';
 import { effectiveDeadline, hasOpenChildren, pathLabel, treeProgress } from './tree';
 import { addSubQuest, rootsInOrder, splitIntoSessions } from './tree-actions';
 import { SessionEdit } from './session-ui';
@@ -342,7 +344,9 @@ export function Quests({ game, focusQuest, startFocus }: { game: Game; focusQues
   const { state, act } = game;
   const now = useNow(60_000);
   // Las misiones de Academy (simulacros y tareas del plan) van en su propio apartado (Nicolas, 2026-12-11).
-  const roots = rootsInOrder(state, now).filter((q) => !q.academy);
+  // Los caminos de Project Zero van aparte: Hiperión encarga el paso y la sección «Caminos» (sss-paths.ts).
+  const roots = rootsInOrder(state, now).filter((q) => !q.academy && !q.sss);
+  const pathRoots = rootsInOrder(state, now).filter((q) => q.sss);
   const today0 = new Date(now); today0.setHours(0, 0, 0, 0);
   const academy = state.quests
     .filter((q) => q.academy && (!q.completedAt || q.completedAt >= today0.getTime()))
@@ -384,6 +388,27 @@ export function Quests({ game, focusQuest, startFocus }: { game: Game; focusQues
       {toggle}
     </div>
   );
+  const renderOpen = (root: Quest, st: GameState = state) => (
+          <QuestNode state={st} quest={root} render={(q, extra) => (
+            <QuestItem
+              key={q.id}
+              quest={q}
+              {...extra}
+              kingdom={kingdomName(state, q.kingdomId)}
+              onComplete={() => act((st) => completeQuest(st, q.id, Date.now()), CAP_QUEST, questOpts(q))}
+              onUndo={() => act((st) => undoQuest(st, q.id))}
+              onStart={() => focusQuest(q)}
+              onEdit={q.sss ? undefined : (t, v) => act((st) => updateQuest(st, q.id, { title: t, ...v }))}
+              onDeadline={(d) => act((st) => setQuestDeadline(st, q.id, d))}
+              onRepeat={q.kingdomId ? undefined : (d) => act((st) => setQuestRepeat(st, q.id, d))}
+              onImpact={(v) => act((st) => setQuestImpact(st, q.id, v))}
+              priority={prio.includes(q.id)}
+              {...treeActions(act, q.id)}
+              onBlock={(w) => addBlock(game, { kind: 'quest', id: q.id }, q.title, w)}
+              onDelete={q.sss ? undefined : () => act((st) => deleteQuest(st, q.id))}
+            />
+          )} />
+  );
   if (view === 'calendar') {
     return (
       <div className="screen">
@@ -402,28 +427,10 @@ export function Quests({ game, focusQuest, startFocus }: { game: Game; focusQues
       <CleanupPanel game={game} now={now} />
       <TomorrowPanel game={game} now={now} />
       <p className="hint">Arrastra un encargo a otra franja para cambiar su importancia. Toca uno para editarlo, partirlo o ponerle fecha.</p>
+      <PathStrip game={game} now={now} focusQuest={focusQuest} capNote={CAP_QUEST} questOpts={questOpts} />
       <QuestBoard game={game} roots={roots} now={now} focusQuest={focusQuest} capNote={CAP_QUEST} questOpts={questOpts}
-        renderOpen={(root) => (
-          <QuestNode state={state} quest={root} render={(q, extra) => (
-            <QuestItem
-              key={q.id}
-              quest={q}
-              {...extra}
-              kingdom={kingdomName(state, q.kingdomId)}
-              onComplete={() => act((st) => completeQuest(st, q.id, Date.now()), CAP_QUEST, questOpts(q))}
-              onUndo={() => act((st) => undoQuest(st, q.id))}
-              onStart={() => focusQuest(q)}
-              onEdit={(t, v) => act((st) => updateQuest(st, q.id, { title: t, ...v }))}
-              onDeadline={(d) => act((st) => setQuestDeadline(st, q.id, d))}
-              onRepeat={q.kingdomId ? undefined : (d) => act((st) => setQuestRepeat(st, q.id, d))}
-              onImpact={(v) => act((st) => setQuestImpact(st, q.id, v))}
-              priority={prio.includes(q.id)}
-              {...treeActions(act, q.id)}
-              onBlock={(w) => addBlock(game, { kind: 'quest', id: q.id }, q.title, w)}
-              onDelete={() => act((st) => deleteQuest(st, q.id))}
-            />
-          )} />
-        )} />
+        renderOpen={(root) => renderOpen(root)} />
+      <PathsSection roots={pathRoots} renderOpen={(root) => renderOpen(root, withoutOldPractice(state, now))} />
       {academy.length > 0 && (
         <section className="panel academy-quests" data-testid="academy-quests">
           <header className="panel-head"><h3><Icon name="books" /> Academy</h3><span className="count mono">{academy.filter((q) => !q.completedAt).length}</span></header>

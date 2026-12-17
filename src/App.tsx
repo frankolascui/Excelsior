@@ -6,6 +6,7 @@ import { AchievementPopup } from './achievements-ui';
 import { useHealthBridge } from './health-ui';
 import { DeepWorkTabs } from './deepwork-tabs';
 import { useGame } from './store';
+import { PathSync } from './paths-ui';
 import { addHabit, deleteHabit, hasSeenTour, levelInfo, markTour, totalXp, xpForLevel } from './game';
 import { avatarInfo } from './avatars';
 import { isMuted, setMuted, sfx } from './sfx';
@@ -320,6 +321,7 @@ export default function App() {
       </div>
 
       <main className="main">
+        <PathSync game={game} />
         {locked ? <LockedScreen tab={tab} level={level} xp={totalXp(state)} /> : (
           <>
             {tab === 'hoy' && <Dashboard game={game} go={go} focusQuest={focusQuest} guide={tutorial.guide} />}

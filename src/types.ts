@@ -43,6 +43,11 @@ export interface Quest {
    * Con `plan`, es un simulacro que el plan del examen pide y que aún no has creado en Academy.
    */
   academy?: { simId: string; subjectId: string; plan?: { examId: string; n: number }; task?: AcademyTaskLink };
+  /**
+   * Camino de Project Zero (ver sss-paths.ts). Sin `stepId` es la misión del camino; con `stepId`, la submisión
+   * del paso actual. `practiceId` = fila de sss_today que guardó esta repetición al completarse.
+   */
+  sss?: { goalId: string; stepId?: string; practiceId?: string };
 }
 
 /**

@@ -9,7 +9,9 @@ export function SssPanel({ game }: { game: Game }) {
     const r = reconcileSssXp(game.state, list, Date.now());
     if (r.state !== game.state) game.act((st) => reconcileSssXp(st, list, Date.now()));
   };
-  const list = useSssToday(apply);
+  // Los pasos que ya son encargos de un camino salen en «¿Qué hago ahora?»: aquí no se repiten.
+  const linked = new Set(game.state.quests.map((q) => q.sss?.stepId).filter(Boolean));
+  const list = useSssToday(apply).filter((p) => !linked.has(p.stepId));
   if (!list.length) return null;
   const done = list.filter((p) => p.doneAt).length;
   const toggle = async (p: SssPractice) => {
