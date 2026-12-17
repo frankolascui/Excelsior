@@ -21,12 +21,12 @@ export function SssPanel({ game }: { game: Game }) {
     game.act((st) => reconcileSssXp(st, sssRows(), Date.now()), 'Tope diario de XP por misiones alcanzado: la práctica cuenta igual.');
   };
   return (
-    <section className="panel academy-today sss-today" aria-label="Del camino (SSS)" data-testid="sss-today">
+    <section className="panel academy-today sss-today" aria-label="Del camino (Project Zero)" data-testid="sss-today">
       <div className="academy-today-row">
         <p className="academy-today-txt">
           <Icon name="mountain-climb" />
           <b>Del camino</b>
-          <span className="muted"> · {done}/{list.length} prácticas de SSS</span>
+          <span className="muted"> · {done}/{list.length} prácticas de Project Zero</span>
         </p>
       </div>
       <ol className="top3-list">

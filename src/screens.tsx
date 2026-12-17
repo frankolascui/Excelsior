@@ -167,7 +167,6 @@ export function Dashboard({
   return (
     <div className="screen">
       {!fresh && <TodayStrip state={state} now={now} />}
-      <WeeklyChronicle game={game} guide={guide} now={now} go={go} />
       <ReviewBanner state={state} now={now} guide={guide} />
       <UpcomingEvents state={state} now={now} />
       {healthFounded(state) && <SleepClockCard onRecord={() => openSystemHabit('health')} />}
@@ -264,6 +263,7 @@ export function Dashboard({
           </>
         )}
       </section>
+      <WeeklyChronicle game={game} guide={guide} now={now} go={go} />
 
       <div className={state.habits.length > 0 ? 'columns' : 'columns one'}>
         <div className="col-stack">
@@ -321,7 +321,7 @@ function HeroLine({ state, now, onOpen }: { state: GameState; now: number; onOpe
         </span>
         <Icon name="arrow-right" />
       </button>
-      <RitualCTA state={state} now={now} />
+      <RitualCTA state={state} now={now} quiet />
     </section>
   );
 }
@@ -495,6 +495,15 @@ interface SessionResult {
 
 const POMO_KEY = 'excelsior:pomodoro';
 const POMODOROS = [{ focus: 50, rest: 10 }, { focus: 90, rest: 30 }];
+const LAST_MODE_KEY = 'excelsior:dw-last'; // 'free' | '50/10' | '90/30'
+function lastMode(): string {
+  try {
+    const v = localStorage.getItem(LAST_MODE_KEY);
+    return v === '50/10' || v === '90/30' ? v : 'free';
+  } catch {
+    return 'free';
+  }
+}
 
 const PHASE_LABEL = { focus: 'Foco', break: 'Descanso', distraction: 'Distracción' } as const;
 
@@ -527,7 +536,7 @@ function RingFill({ r, progressAt }: { r: number; progressAt: (t: number) => num
   return <circle ref={ref} cx="140" cy="140" r={r} className="ring-fill" strokeDasharray={C} strokeDashoffset={C * (1 - progressAt(Date.now()))} transform="rotate(-90 140 140)" />;
 }
 
-export function DeepWork({ game, preselect, presetIntent = '', clearPreselect }: { game: Game; preselect: string | null; presetIntent?: string; clearPreselect: () => void }) {
+export function DeepWork({ game, preselect, presetIntent = '', autoStart = false, clearPreselect }: { game: Game; preselect: string | null; presetIntent?: string; autoStart?: boolean; clearPreselect: () => void }) {
   const { state, act } = game;
   const now = useNow(250);
   const [questId, setQuestId] = useState<string | null>(preselect);
@@ -557,8 +566,14 @@ export function DeepWork({ game, preselect, presetIntent = '', clearPreselect }:
   const timer = state.activeTimer;
   const linkedQuest = questId ? state.quests.find((q) => q.id === questId && !q.completedAt) : null;
   const finishing = useRef(false);
+  const last = lastMode();
 
   function start(pomodoro?: { focus: number; rest: number }) {
+    try {
+      localStorage.setItem(LAST_MODE_KEY, pomodoro ? `${pomodoro.focus}/${pomodoro.rest}` : 'free');
+    } catch {
+      /* ignorado */
+    }
     act((s) => startTimer(s, linkedQuest?.id ?? null, 0, Date.now(), { intent, pomodoro }));
     sfx.start();
     setResult(null);
@@ -566,6 +581,16 @@ export function DeepWork({ game, preselect, presetIntent = '', clearPreselect }:
     clearPreselect();
     finishing.current = false;
   }
+
+  // «Empezar Deep Work» desde Hoy o una misión: arranca ya, con el último modo usado.
+  const autoStarted = useRef(false);
+  useEffect(() => {
+    if (!autoStart || autoStarted.current) return;
+    autoStarted.current = true;
+    if (state.activeTimer) { clearPreselect(); return; }
+    const m = lastMode();
+    start(POMODOROS.find((p) => `${p.focus}/${p.rest}` === m));
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   function stop() {
     act((s) => {
@@ -764,6 +789,7 @@ export function DeepWork({ game, preselect, presetIntent = '', clearPreselect }:
           <span className="mode-icon" aria-hidden="true"><Icon name="timer" /></span>
           <span className="mode-title">Sesión libre</span>
           <span className="mode-sub">Cronómetro. Paras cuando quieras.</span>
+          <span className={last === 'free' ? 'primary wide' : 'secondary wide'}><Icon name="play" /> Empezar</span>
         </button>
         <div className="mode-card as-div">
           <span className="mode-icon" aria-hidden="true"><Icon name="repeat" /></span>
@@ -776,7 +802,7 @@ export function DeepWork({ game, preselect, presetIntent = '', clearPreselect }:
             ))}
           </div>
           <span className="mode-sub">Bloques largos para entrar en flow: {POMODOROS[pomo].focus} min de foco y {POMODOROS[pomo].rest} de descanso.</span>
-          <button className="primary wide" onClick={() => start(POMODOROS[pomo])}><Icon name="play" /> Empezar Pomodoro</button>
+          <button className={last === 'free' ? 'secondary wide' : 'primary wide'} onClick={() => start(POMODOROS[pomo])}><Icon name="play" /> Empezar Pomodoro</button>
         </div>
       </div>
       <AmbientPanel />

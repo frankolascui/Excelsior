@@ -71,6 +71,7 @@ export default function App() {
   const [handoff, setHandoff] = useState(hasHealthHandoff); // noches del Diario de Sueño por traer
   const [preselect, setPreselect] = useState<string | null>(null);
   const [presetIntent, setPresetIntent] = useState('');
+  const [autoStart, setAutoStart] = useState(false);
   const [muted, setMutedState] = useState(isMuted);
   const [tutorial, setTutorial] = useState<TutorialPrefs>(loadTutorial);
   const [tour, setTour] = useState<{ id: string; step: number } | null>(null);
@@ -216,6 +217,7 @@ export default function App() {
     if (q?.academy) { location.hash = `#academy/a/${q.academy.subjectId}/simulacros${q.academy.plan ? '' : `/${q.academy.simId}`}`; return; }
     setPreselect(q?.id ?? null);
     setPresetIntent('');
+    setAutoStart(true);
     go('deepwork');
   }
 
@@ -329,7 +331,7 @@ export default function App() {
             {tab === 'reinos' && <Kingdoms game={game} focusQuest={focusQuest} />}
             {tab === 'arena' && <Arena game={game} />}
             {tab === 'social' && <Social game={game} alerts={alerts} />}
-            {tab === 'deepwork' && <DeepWorkTabs game={game} force={!!preselect || !!presetIntent}><DeepWork key={preselect ?? `free:${presetIntent}`} game={game} preselect={preselect} presetIntent={presetIntent} clearPreselect={() => { setPreselect(null); setPresetIntent(''); }} /></DeepWorkTabs>}
+            {tab === 'deepwork' && <DeepWorkTabs game={game} force={!!preselect || !!presetIntent || autoStart}><DeepWork key={preselect ?? `free:${presetIntent}`} game={game} preselect={preselect} presetIntent={presetIntent} autoStart={autoStart} clearPreselect={() => { setPreselect(null); setPresetIntent(''); setAutoStart(false); }} /></DeepWorkTabs>}
             {tab === 'habitos' && <Habits game={game} guide={tutorial.guide} />}
             {tab === 'personaje' && <Character game={game} />}
             {tab === 'ajustes' && (

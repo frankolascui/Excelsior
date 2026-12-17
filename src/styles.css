@@ -2142,3 +2142,9 @@ svg .node-icon { color: var(--fg); }
 .focus-screen .chip-btn { padding: 5px 11px; font-size: 14px; }
 :root[data-mode] .focus-actions .focus-sub .ghost.danger { color: var(--muted); border-color: var(--line); }
 :root[data-mode] .focus-actions .focus-sub .ghost.danger:hover { color: var(--danger); border-color: var(--danger); }
+
+/* Tanda A: Crónica plegada y sin brillo; ritual en Hoy en secundario */
+.chronicle-fold .panel-head { align-items: center; }
+.chronicle-fold .panel-head h3 { font-size: 15px; margin: 0; }
+.chron-actions { display: inline-flex; align-items: center; gap: 6px; flex: none; }
+.ritual-cta.quiet { animation: none; box-shadow: none; }

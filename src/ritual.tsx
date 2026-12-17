@@ -86,11 +86,11 @@ export function onRitualRequest(fn: (force: boolean) => void): () => void {
 }
 
 /** Botón «Ritual disponible» (tarjeta de avatar y camino del héroe). */
-export function RitualCTA({ state, now }: { state: GameState; now: number }) {
+export function RitualCTA({ state, now, quiet = false }: { state: GameState; now: number; quiet?: boolean }) {
   const a = avatarInfo(state, now);
   if (!a.ready || !a.next) return null;
   return (
-    <button className="primary ritual-cta" onClick={() => openRitual()}>
+    <button className={quiet ? 'secondary ritual-cta quiet' : 'primary ritual-cta'} onClick={() => openRitual()}>
       <Icon name="candle" /> <span>Ritual<span className="ritual-long"> de ascensión</span>: {a.next.name}</span>
     </button>
   );
