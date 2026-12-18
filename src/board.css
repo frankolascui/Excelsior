@@ -62,3 +62,27 @@
   .band-cards { gap: 10px; }
   .board-band + .board-band { margin-top: 2px; }
 }
+/* Cabecera del panel: selector Tarjetas / Lista (Nicolas, 2026-12-18) */
+.board-head { display: flex; justify-content: flex-end; margin: 0 0 4px; }
+.board-mode .seg { padding: 4px 12px; font-size: 13px; }
+.board-row { list-style: none; }
+.board-listmode .band-title { margin-bottom: 8px; }
+/* pulido: pergamino con filo de color por franja y chincheta con brillo */
+.band-title::before { content: ''; width: 4px; height: 16px; border-radius: 2px; background: var(--muted); align-self: center; }
+.band-alto .band-title::before { background: var(--c1); }
+.band-medio .band-title::before { background: var(--c2); }
+.board-card { border-left: 3px solid color-mix(in srgb, var(--line) 80%, var(--c1)); }
+.band-alto .board-card { border-left-color: var(--c1); }
+.band-medio .board-card { border-left-color: var(--c2); }
+.board-card .card-title { letter-spacing: .01em; }
+/* Misión en grande al pulsar una tarjeta */
+.quest-sheet { width: min(640px, 100%); padding: 20px 22px; }
+.quest-sheet .eyebrow { margin: 0 0 8px; color: var(--c2); }
+.quest-sheet .list { margin: 0; }
+.board-card { cursor: pointer; }
+.card-open { all: unset; cursor: pointer; display: block; }
+.card-open:focus-visible { outline: 2px solid var(--c1); outline-offset: 3px; border-radius: 4px; }
+
+.quest-sheet { width: min(760px, 100%); min-height: 280px; padding: 26px 28px 28px; }
+.quest-sheet .item { padding: 16px 18px; font-size: 1.12em; }
+@media (max-width: 600px) { .quest-sheet { padding: 20px 14px 22px; align-self: end; border-radius: 18px 18px 0 0; } }

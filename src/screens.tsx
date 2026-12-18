@@ -425,7 +425,7 @@ export function Quests({ game, focusQuest, startFocus }: { game: Game; focusQues
         <QuestTemplates game={game} />
       </section>
       <CleanupPanel game={game} now={now} />
-      <p className="hint board-hint"><span className="hint-pc">Arrastra un encargo a otra franja para cambiar su importancia. </span><span className="hint-tap">Toca uno para editarlo, partirlo o ponerle fecha.</span></p>
+      <p className="hint board-hint">Arrastra un encargo para cambiar su importancia; púlsalo para verlo en grande y configurarlo.</p>
       <PathStrip game={game} now={now} focusQuest={focusQuest} capNote={CAP_QUEST} questOpts={questOpts} />
       <QuestBoard game={game} roots={roots} now={now} focusQuest={focusQuest} capNote={CAP_QUEST} questOpts={questOpts}
         renderOpen={(root) => renderOpen(root)} />
