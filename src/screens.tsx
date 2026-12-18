@@ -24,6 +24,7 @@ import {
   addHabit, addQuest, IMPACT_TYPE, cancelTimer, CUSTOM_LIMITS, maxPerWeek, updateHabit, updateQuest, completeQuest, createProfile, dayKey, deepWorkMinutesOnDay,
   deleteHabit, deleteQuest, focusPercent, habitStreakDays, levelInfo, pendingQuests, scheduledQuests, setQuestDeadline, setQuestRepeat, setPhase, timerTotals,
   pomodoroStatus, pomodoroStep, startTimer, stopTimer, suggest, questXp, setFocusHabit, FOCUS_HABIT_ID, PRIORITY_BONUS, impactOf, toggleHabit, setHabitDayCount, habitCleared, habitsInOrder, reorderHabits, totalXp, undoQuest, XP_RULES,
+  isHabitDone,
 } from './game';
 import {
   MeasureList, ConfirmButton, deadlineLabel, formatClock, shortDate, formatMinutes, HabitItem, LevelBar, QuestItem,
@@ -33,6 +34,7 @@ import { HeroJournal, ReviewBanner, TimedGoals } from './ritual';
 import { QuestCalendar } from './calendar';
 import { AvatarPortrait, initialOf } from './portrait';
 import { DayClose, UpcomingEvents } from './life-ui';
+import { useFold } from './fold';
 import { RemindersPanel } from './agenda-ui';
 import { AchievementsPanel } from './achievements-ui';
 import { Inventory } from './inventory';
@@ -152,6 +154,8 @@ export function Dashboard({
   // el resto de «Las 3 de hoy» va debajo de la principal; las demás misiones, en Misiones
   const restPrio = prioQs.filter((q) => q.id !== heroPrio);
   const more = pending.filter((q) => q.id !== hero?.id && !priorityOf(state, today, q)).length;
+  const habitFold = useFold('hoy-habitos', true);
+  const habitsDone = state.habits.filter((h) => isHabitDone(state, h.id, today)).length;
   const sssWeek = useSssWeek(now);
   const focus = sssWeek?.focus ?? weekFocus(state, now);
   const change = sssWeek?.change ?? currentChange(state, now);
@@ -275,18 +279,20 @@ export function Dashboard({
         {!fresh && <div className="today-dayclose"><DayClose game={game} now={now} /></div>}
         </div>
 
-        {state.habits.length > 0 && <section className="panel today-habits">
+        {state.habits.length > 0 && <section className={`panel today-habits side-panel${habitFold.cls}`} aria-labelledby="hab-h">
           <header className="panel-head">
-            <h3>Hábitos de hoy</h3>
-            <button className="link" onClick={() => go('habitos')}>Gestionar <Icon name="arrow-right" /></button>
+            <h3 id="hab-h"><Icon name="nav-habitos" /> Hábitos de hoy</h3>
+            <span className="count mono" title="Hechos hoy">{habitsDone}/{state.habits.length}</span>
+            {habitFold.open && <button className="link" onClick={() => go('habitos')}>Gestionar <Icon name="arrow-right" /></button>}
+            {habitFold.button}
           </header>
-          <ul className="list" ref={habitList}>
+          {habitFold.open && <ul className="list side-list" ref={habitList}>
             {habitsInOrder(state, now).map((h) => (
               <HabitItem key={h.id} state={state} habit={h} now={now} compact onToggle={() => act((st) => toggleHabit(st, h.id, Date.now()), CAP_HABIT, { sound: 'habit' })}
                 onSetCount={(n) => act((st) => setHabitDayCount(st, h.id, n, Date.now()), CAP_HABIT, { sound: 'habit' })}
                 onToggleDay={(d) => act((st) => toggleHabit(st, h.id, Date.now(), d), CAP_HABIT, { sound: 'habit' })} onShield={(d) => spendHabitShield(game, h.id, d)} />
             ))}
-          </ul>
+          </ul>}
         </section>}
       </div>
 
