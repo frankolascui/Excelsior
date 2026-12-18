@@ -52,7 +52,7 @@ import { SessionEdit } from './session-ui';
 import { RateDialog, SessionRating } from './productivity-ui';
 import { formatHours, productivityWeek, sessionProductivity } from './productivity';
 import { QuestTemplates } from './templates-ui';
-import { addBlockFor } from './life';
+import { addBlockFor, laterReminders, todayReminders } from './life';
 import type { BlockWhen } from './block-add';
 import { LadderPanel } from './ladder-ui';
 import { DragHandle, draftToProgression, FocusHabitAdd, HabitHints, HabitMonth, MinimumInput, PerDayInput, ProgressionInput, progressionDraft, RetiredHabits, weekShareText, type ProgressionDraft } from './habits-ui';
@@ -155,6 +155,10 @@ export function Dashboard({
   const restPrio = prioQs.filter((q) => q.id !== heroPrio);
   const more = pending.filter((q) => q.id !== hero?.id && !priorityOf(state, today, q)).length;
   const habitFold = useFold('hoy-habitos', true);
+  // Recordatorios manda; si deja hueco, se rellena con misiones (las que no están ya en Las 3 ni arriba).
+  const remCount = todayReminders(state, now).length;
+  const room = Math.max(2, state.habits.length - 2) - remCount;
+  const fillQuests = room > 0 ? pending.filter((q) => q.id !== hero?.id && !priorityOf(state, today, q) && !hasOpenChildren(state, q.id)).slice(0, room) : [];
   const habitsDone = state.habits.filter((h) => isHabitDone(state, h.id, today)).length;
   const sssWeek = useSssWeek(now);
   const focus = sssWeek?.focus ?? weekFocus(state, now);
@@ -290,7 +294,24 @@ export function Dashboard({
         <UpcomingEvents state={state} now={now} />
         <SssPanel game={game} />
         <AcademyPanel state={state} now={now} />
-        <RemindersPanel game={game} now={now} />
+        {(remCount > 0 || laterReminders(state, now).length > 0 || fillQuests.length === 0) && <RemindersPanel game={game} now={now} />}
+        {fillQuests.length > 0 && (
+          <section className="panel today-fill" aria-labelledby="fill-h">
+            <header className="panel-head">
+              <h3 id="fill-h"><Icon name="nav-misiones" /> Misiones</h3>
+              <button className="link" onClick={() => go('misiones')}>Ver todas <Icon name="arrow-right" /></button>
+            </header>
+            <ol className="top3-list">
+              {fillQuests.map((q) => (
+                <li key={q.id}>
+                  <button className="check" aria-label={`Completar ${q.title}`} title="Completar misión" onClick={() => complete(q)}>✓</button>
+                  <span className="top3-title">{pathLabel(state, q) && <span className="item-path">{pathLabel(state, q)}</span>}{q.title}</span>
+                  <button className="ghost small" onClick={() => focusQuest(q)} title="Hacer Deep Work en esta misión"><Icon name="play" /> Foco</button>
+                </li>
+              ))}
+            </ol>
+          </section>
+        )}
         </div>
       </div>
 

@@ -5,7 +5,6 @@ import { currentStudyPause, dailyCap, dayKey, deepWorkMinutesOnDay, habitSatisfi
 import { activeDayStreak } from './core';
 import { academyFounded, cardsToday, ACADEMY_HABIT_ID } from './academy-game';
 import { decayWarning, recentDecay } from './decay';
-import { todayReminders } from './life';
 import { formatMinutes } from './ui';
 import { tasksToday } from './academy/study/plan';
 import { Icon, type IconName } from './icons';
@@ -47,11 +46,6 @@ export function TodayStrip({ state, now }: { state: GameState; now: number }) {
       <Tile icon="zap" value={`+${xp}`} label="XP hoy" sub={capped ? 'tope' : undefined} hot={xp > 0} />
       <Tile icon="hourglass" value={formatMinutes(minutes)} label="de foco" hot={minutes > 0} />
       {due.length > 0 && <Tile icon="repeat" value={`${habitsDone}/${due.length}`} label="hábitos" ratio={habitsDone / due.length} hot={habitsDone === due.length} />}
-      {(() => {
-        const rem = todayReminders(state, now);
-        const left = rem.filter((r) => !r.doneAt).length;
-        return <Tile icon="bell" value={rem.length ? `${rem.length - left}/${rem.length}` : '0'} label="recordatorios" ratio={rem.length ? (rem.length - left) / rem.length : undefined} hot={rem.length > 0 && left === 0} />;
-      })()}
       <Tile
         icon="flame"
         value={`${streak.days}`}

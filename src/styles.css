@@ -2231,3 +2231,6 @@ svg .node-icon { color: var(--fg); }
 @media (min-width: 761px) and (max-width: 1167px) { .app.nav-folded .today-strip { margin-top: 44px; } }
 :is(.today-cols, .today-evening) .panel:is(.dayclose-folded, .reminders-folded) { justify-content: space-between; }
 .panel.foldable.tomorrow-panel > .panel-head > .link { margin-left: auto; }
+/* core.css puede cargarse después (otro trozo de CSS): estas reglas ganan por especificidad, no por orden */
+@media (min-width: 761px) { .screen > .today-strip { margin-right: 0; } }
+.today-fill .top3-list { margin: 0; }
