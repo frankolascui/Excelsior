@@ -218,3 +218,9 @@
   .sleep-card-action { grid-column: 1 / -1; justify-content: stretch; }
   .sleep-card-action > button { flex: 1; }
 }
+@media (max-width: 560px) {
+  .sleep-card-times { gap: 4px 10px; }
+  .sleep-card-times b { font-size: 14px; }
+  .sleep-card-times small { font-size: 9px; letter-spacing: 0.06em; }
+  .sleep-card-tip { font-size: 12.5px; }
+}

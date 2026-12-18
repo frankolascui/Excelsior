@@ -2193,3 +2193,30 @@ svg .node-icon { color: var(--fg); }
   .hb-row > .streak-chip { grid-column: 2; grid-row: 1 / span 2; align-self: center; }
 }
 .dayclose-fold .fold-btn { padding: 5px 10px; font-size: 13px; font-weight: 500; }
+
+/* Hoy en orden de uso, todo al mismo ancho y las columnas a la misma altura */
+@media (min-width: 761px) { .today-strip { margin-right: max(0px, calc(96px - max(0px, (100vw - 1234px) / 2))); } }
+.today-strip { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
+.columns.today-cols { grid-template-columns: 1.3fr 1fr; align-items: stretch; }
+.columns.today-cols.one { grid-template-columns: 1fr; }
+.today-cols > .today-habits { height: 100%; }
+.today-cols > .col-stack > :last-child { flex: 1 1 auto; }
+.today-cols > .col-stack > .panel.reminders-folded:last-child { align-items: flex-start; }
+.today-evening { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 14px; align-items: stretch; }
+.today-evening:empty { display: none; }
+.today-evening > .panel { margin: 0; }
+.today-evening > .panel.dayclose-folded { align-items: center; }
+@media (max-width: 900px) { .columns.today-cols { grid-template-columns: 1fr; } .today-cols > .col-stack > :last-child { flex: none; } }
+@media (min-width: 901px) {
+  .today-evening { grid-template-columns: 1.3fr 1fr; }
+  .today-evening:has(> :only-child) { grid-template-columns: 1fr; }
+}
+@media (max-width: 900px) { .today-evening { grid-template-columns: 1fr; } }
+.tomorrow-panel > .panel-head { justify-content: flex-start; gap: 10px; }
+.tomorrow-panel > .panel-head > .with-info { margin-right: auto; }
+.tomorrow-panel > .panel-head > .fold-toggle, .today-habits > .panel-head > .fold-toggle { margin-left: 0; }
+.tomorrow-panel > .panel-head > .with-info { margin-right: 0; }
+.tomorrow-panel > .panel-head > .count { margin-left: auto; }
+.panel.foldable.tomorrow-panel > .panel-head > .with-info { margin-right: 0; }
+.panel.foldable.tomorrow-panel > .panel-head > .count { margin-left: auto; }
+.panel.foldable:is(.tomorrow-panel, .today-habits) > .panel-head > .fold-toggle { margin-left: 0; }

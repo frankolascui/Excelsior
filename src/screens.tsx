@@ -172,7 +172,6 @@ export function Dashboard({
     <div className="screen">
       {!fresh && <TodayStrip state={state} now={now} />}
       <ReviewBanner state={state} now={now} guide={guide} />
-      <UpcomingEvents state={state} now={now} />
       {healthFounded(state) && <SleepClockCard onRecord={() => openSystemHabit('health')} />}
       <section className="now" aria-labelledby="now-h" data-tour="now">
         <div className="now-top">
@@ -269,16 +268,8 @@ export function Dashboard({
       </section>
       <WeeklyChronicle game={game} guide={guide} now={now} go={go} />
 
-      <div className={state.habits.length > 0 ? 'columns' : 'columns one'}>
-        <div className="col-stack">
-        <SssPanel game={game} />
-        <AcademyPanel state={state} now={now} />
-        {(pending.length > 0 || !fresh) && <TomorrowPanel game={game} now={now} />}
-        <RemindersPanel game={game} now={now} />
-        {/* en escritorio llena el hueco bajo los recordatorios; en el móvil baja tras los hábitos (CSS) */}
-        {!fresh && <div className="today-dayclose"><DayClose game={game} now={now} /></div>}
-        </div>
-
+      {/* Por orden de uso: hábitos a la izquierda; lo diario a la derecha. Las dos columnas acaban a la misma altura (CSS). */}
+      <div className={state.habits.length > 0 ? 'columns today-cols' : 'columns today-cols one'}>
         {state.habits.length > 0 && <section className={`panel today-habits side-panel${habitFold.cls}`} aria-labelledby="hab-h">
           <header className="panel-head">
             <h3 id="hab-h"><Icon name="nav-habitos" /> Hábitos de hoy</h3>
@@ -294,6 +285,19 @@ export function Dashboard({
             ))}
           </ul>}
         </section>}
+
+        <div className="col-stack">
+        <SssPanel game={game} />
+        <AcademyPanel state={state} now={now} />
+        <UpcomingEvents state={state} now={now} />
+        <RemindersPanel game={game} now={now} />
+        </div>
+      </div>
+
+      {/* Lo del final del día: dos mitades iguales */}
+      <div className="today-evening">
+        {(pending.length > 0 || !fresh) && <TomorrowPanel game={game} now={now} />}
+        {!fresh && <DayClose game={game} now={now} />}
       </div>
 
       {!fresh && <HeroLine state={state} now={now} onOpen={() => go('personaje')} />}
