@@ -204,3 +204,17 @@
   .sleep-digital-time { font-size: 34px; }
   .sleep-digital small { font-size: 9px; }
 }
+
+/* Reloj del sueño: tres columnas alineadas (hora | horario y consejo | acción a la derecha, como el resto de paneles) */
+.panel.sleep-card { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; column-gap: 24px; padding: 14px 20px; }
+.sleep-digital { align-items: center; text-align: center; padding-right: 24px; }
+.sleep-card-side { justify-content: center; gap: 6px; }
+.sleep-card-times { align-items: center; }
+.sleep-card-times > span { align-items: center; }
+.sleep-card-action { display: flex; justify-content: flex-end; align-items: center; }
+@media (max-width: 560px) {
+  .panel.sleep-card { grid-template-columns: auto minmax(0, 1fr); column-gap: 14px; row-gap: 10px; padding: 12px 14px; }
+  .sleep-digital { padding-right: 14px; }
+  .sleep-card-action { grid-column: 1 / -1; justify-content: stretch; }
+  .sleep-card-action > button { flex: 1; }
+}
