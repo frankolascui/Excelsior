@@ -287,9 +287,9 @@ export function Dashboard({
         </section>}
 
         <div className="col-stack">
+        <UpcomingEvents state={state} now={now} />
         <SssPanel game={game} />
         <AcademyPanel state={state} now={now} />
-        <UpcomingEvents state={state} now={now} />
         <RemindersPanel game={game} now={now} />
         </div>
       </div>

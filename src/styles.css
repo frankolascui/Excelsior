@@ -2220,3 +2220,14 @@ svg .node-icon { color: var(--fg); }
 .panel.foldable.tomorrow-panel > .panel-head > .with-info { margin-right: 0; }
 .panel.foldable.tomorrow-panel > .panel-head > .count { margin-left: auto; }
 .panel.foldable:is(.tomorrow-panel, .today-habits) > .panel-head > .fold-toggle { margin-left: 0; }
+
+/* Hoy: la barra de cifras siempre al ancho del resto; si ⚙ y el altavoz la taparían, baja un poco en vez de encogerse */
+@media (min-width: 761px) { .today-strip { margin-right: 0; } }
+@media (min-width: 761px) and (max-width: 1424px) { .app:not(.nav-folded) .today-strip { margin-top: 44px; } }
+/* Paneles estirados para igualar alturas: el contenido siempre arriba, y los botones de plegar no se mueven */
+:is(.today-cols, .today-evening) .panel { justify-content: flex-start; align-content: flex-start; }
+:is(.today-cols, .today-evening) .panel.dayclose-folded, :is(.today-cols, .today-evening) .panel.reminders-folded { flex-wrap: wrap; align-items: center; align-content: flex-start; }
+.today-cols > .today-habits.folded { height: auto; align-self: start; }
+@media (min-width: 761px) and (max-width: 1167px) { .app.nav-folded .today-strip { margin-top: 44px; } }
+:is(.today-cols, .today-evening) .panel:is(.dayclose-folded, .reminders-folded) { justify-content: space-between; }
+.panel.foldable.tomorrow-panel > .panel-head > .link { margin-left: auto; }
