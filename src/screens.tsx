@@ -24,6 +24,7 @@ import {
   addHabit, addQuest, IMPACT_TYPE, cancelTimer, CUSTOM_LIMITS, maxPerWeek, updateHabit, updateQuest, completeQuest, createProfile, dayKey, deepWorkMinutesOnDay,
   deleteHabit, deleteQuest, focusPercent, habitStreakDays, levelInfo, pendingQuests, scheduledQuests, setQuestDeadline, setQuestRepeat, setPhase, timerTotals,
   pomodoroStatus, pomodoroStep, startTimer, stopTimer, suggest, questXp, setFocusHabit, FOCUS_HABIT_ID, PRIORITY_BONUS, impactOf, toggleHabit, setHabitDayCount, habitCleared, habitsInOrder, reorderHabits, totalXp, undoQuest, XP_RULES,
+  isHabitDone,
 } from './game';
 import {
   MeasureList, ConfirmButton, deadlineLabel, formatClock, shortDate, formatMinutes, HabitItem, LevelBar, QuestItem,
@@ -33,6 +34,7 @@ import { HeroJournal, ReviewBanner, TimedGoals } from './ritual';
 import { QuestCalendar } from './calendar';
 import { AvatarPortrait, initialOf } from './portrait';
 import { DayClose, UpcomingEvents } from './life-ui';
+import { useFold } from './fold';
 import { RemindersPanel } from './agenda-ui';
 import { AchievementsPanel } from './achievements-ui';
 import { Inventory } from './inventory';
@@ -50,7 +52,7 @@ import { SessionEdit } from './session-ui';
 import { RateDialog, SessionRating } from './productivity-ui';
 import { formatHours, productivityWeek, sessionProductivity } from './productivity';
 import { QuestTemplates } from './templates-ui';
-import { addBlockFor } from './life';
+import { addBlockFor, laterReminders, todayReminders } from './life';
 import type { BlockWhen } from './block-add';
 import { LadderPanel } from './ladder-ui';
 import { DragHandle, draftToProgression, FocusHabitAdd, HabitHints, HabitMonth, MinimumInput, PerDayInput, ProgressionInput, progressionDraft, RetiredHabits, weekShareText, type ProgressionDraft } from './habits-ui';
@@ -152,6 +154,12 @@ export function Dashboard({
   // el resto de «Las 3 de hoy» va debajo de la principal; las demás misiones, en Misiones
   const restPrio = prioQs.filter((q) => q.id !== heroPrio);
   const more = pending.filter((q) => q.id !== hero?.id && !priorityOf(state, today, q)).length;
+  const habitFold = useFold('hoy-habitos', true);
+  // Recordatorios manda; si deja hueco, se rellena con misiones (las que no están ya en Las 3 ni arriba).
+  const remCount = todayReminders(state, now).length;
+  const room = Math.max(2, state.habits.length - 2) - remCount;
+  const fillQuests = room > 0 ? pending.filter((q) => q.id !== hero?.id && !priorityOf(state, today, q) && !hasOpenChildren(state, q.id)).slice(0, room) : [];
+  const habitsDone = state.habits.filter((h) => isHabitDone(state, h.id, today)).length;
   const sssWeek = useSssWeek(now);
   const focus = sssWeek?.focus ?? weekFocus(state, now);
   const change = sssWeek?.change ?? currentChange(state, now);
@@ -168,7 +176,6 @@ export function Dashboard({
     <div className="screen">
       {!fresh && <TodayStrip state={state} now={now} />}
       <ReviewBanner state={state} now={now} guide={guide} />
-      <UpcomingEvents state={state} now={now} />
       {healthFounded(state) && <SleepClockCard onRecord={() => openSystemHabit('health')} />}
       <section className="now" aria-labelledby="now-h" data-tour="now">
         <div className="now-top">
@@ -265,29 +272,53 @@ export function Dashboard({
       </section>
       <WeeklyChronicle game={game} guide={guide} now={now} go={go} />
 
-      <div className={state.habits.length > 0 ? 'columns' : 'columns one'}>
-        <div className="col-stack">
-        <SssPanel game={game} />
-        <AcademyPanel state={state} now={now} />
-        {(pending.length > 0 || !fresh) && <TomorrowPanel game={game} now={now} />}
-        <RemindersPanel game={game} now={now} />
-        {/* en escritorio llena el hueco bajo los recordatorios; en el móvil baja tras los hábitos (CSS) */}
-        {!fresh && <div className="today-dayclose"><DayClose game={game} now={now} /></div>}
-        </div>
-
-        {state.habits.length > 0 && <section className="panel today-habits">
+      {/* Por orden de uso: hábitos a la izquierda; lo diario a la derecha. Las dos columnas acaban a la misma altura (CSS). */}
+      <div className={state.habits.length > 0 ? 'columns today-cols' : 'columns today-cols one'}>
+        {state.habits.length > 0 && <section className={`panel today-habits side-panel${habitFold.cls}`} aria-labelledby="hab-h">
           <header className="panel-head">
-            <h3>Hábitos de hoy</h3>
-            <button className="link" onClick={() => go('habitos')}>Gestionar <Icon name="arrow-right" /></button>
+            <h3 id="hab-h"><Icon name="nav-habitos" /> Hábitos de hoy</h3>
+            <span className="count mono" title="Hechos hoy">{habitsDone}/{state.habits.length}</span>
+            {habitFold.open && <button className="link" onClick={() => go('habitos')}>Gestionar <Icon name="arrow-right" /></button>}
+            {habitFold.button}
           </header>
-          <ul className="list" ref={habitList}>
+          {habitFold.open && <ul className="list side-list" ref={habitList}>
             {habitsInOrder(state, now).map((h) => (
               <HabitItem key={h.id} state={state} habit={h} now={now} compact onToggle={() => act((st) => toggleHabit(st, h.id, Date.now()), CAP_HABIT, { sound: 'habit' })}
                 onSetCount={(n) => act((st) => setHabitDayCount(st, h.id, n, Date.now()), CAP_HABIT, { sound: 'habit' })}
                 onToggleDay={(d) => act((st) => toggleHabit(st, h.id, Date.now(), d), CAP_HABIT, { sound: 'habit' })} onShield={(d) => spendHabitShield(game, h.id, d)} />
             ))}
-          </ul>
+          </ul>}
         </section>}
+
+        <div className="col-stack">
+        <UpcomingEvents state={state} now={now} />
+        <SssPanel game={game} />
+        <AcademyPanel state={state} now={now} />
+        {(remCount > 0 || laterReminders(state, now).length > 0 || fillQuests.length === 0) && <RemindersPanel game={game} now={now} />}
+        {fillQuests.length > 0 && (
+          <section className="panel today-fill" aria-labelledby="fill-h">
+            <header className="panel-head">
+              <h3 id="fill-h"><Icon name="nav-misiones" /> Misiones</h3>
+              <button className="link" onClick={() => go('misiones')}>Ver todas <Icon name="arrow-right" /></button>
+            </header>
+            <ol className="top3-list">
+              {fillQuests.map((q) => (
+                <li key={q.id}>
+                  <button className="check" aria-label={`Completar ${q.title}`} title="Completar misión" onClick={() => complete(q)}>✓</button>
+                  <span className="top3-title">{pathLabel(state, q) && <span className="item-path">{pathLabel(state, q)}</span>}{q.title}</span>
+                  <button className="ghost small" onClick={() => focusQuest(q)} title="Hacer Deep Work en esta misión"><Icon name="play" /> Foco</button>
+                </li>
+              ))}
+            </ol>
+          </section>
+        )}
+        </div>
+      </div>
+
+      {/* Lo del final del día: dos mitades iguales */}
+      <div className="today-evening">
+        {(pending.length > 0 || !fresh) && <TomorrowPanel game={game} now={now} />}
+        {!fresh && <DayClose game={game} now={now} />}
       </div>
 
       {!fresh && <HeroLine state={state} now={now} onOpen={() => go('personaje')} />}

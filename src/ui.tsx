@@ -455,6 +455,35 @@ export function HabitItem({
   const freeze = state.purchases.find((p) => p.shield?.habitId === habit.id && p.usedAt != null && Date.now() - p.usedAt < 2500);
   // Varias veces al día: el botón es el de siempre (una marca cumple el día); las veces extra son estrellas.
   const toggle = perDay > 1 && onSetCount ? () => onSetCount(todayCount > 0 ? 0 : 1) : onToggle;
+  const titleEl = onToggleDay
+    ? <button type="button" className="habit-open" aria-expanded={open} onClick={() => setOpen(!open)} title="Ver historial"><span className="item-title">{habit.name}</span><Icon name="chevron-down" /></button>
+    : <span className="item-title">{habit.name}</span>;
+  const pipsEl = perDay > 1 && <DayPips name={habit.name} count={todayCount} max={perDay} onSet={onSetCount} />;
+  const pausedEl = !done && habitPausedOn(state, habit.id, today) && <span className="freq-tag paused-tag" title="Las tarjetas están en pausa: hoy no cuenta como fallado"><Icon name="pause" /> En pausa</span>;
+  const freqEl = weekly && <span className={weekDone ? 'freq-tag done' : 'freq-tag'}>{weekCount}/{habit.perWeek} esta semana</span>;
+  const weekEl = (
+    <span className="week" aria-label="Últimos 7 días">
+      {week.map((d) => {
+        const on = isHabitDone(state, habit.id, d);
+        const rest = !on && habitPausedOn(state, habit.id, d);
+        const cls = on ? 'dot on' : shields.includes(d) ? 'dot shield' : rest ? 'dot paused' : 'dot';
+        const tip = `${dayWords(d)}${on ? ': hecho' : shields.includes(d) ? ': congelado con un escudo' : rest ? ': en pausa (vacaciones)' : ''}`;
+        return onToggleDay && d !== today
+          ? <button type="button" key={d} className={cls} title={tip} aria-label={`${on ? 'Desmarcar' : 'Marcar'} ${habit.name} (${dayWords(d).toLowerCase()})`} aria-pressed={on} onClick={() => onToggleDay(d)} />
+          : <span key={d} className={cls} title={tip} />;
+      })}
+    </span>
+  );
+  const streakEl = (
+    <span className={`streak streak-chip${streak === 0 ? ' none' : streak >= 7 ? ' hot' : ''}${done || weekDone ? ' lit' : ''}`}
+      title={streak > 0 ? `Racha: ${streak} ${weekly ? (streak === 1 ? 'semana seguida' : 'semanas seguidas') : (streak === 1 ? 'día seguido' : 'días seguidos')}` : 'Sin racha todavía'}>
+      <Icon name={iced ? 'snowflake' : 'flame'} />
+      {streak > 0 ? <><b className="mono">{streak}</b> {weekly ? 'sem' : streak === 1 ? 'día' : 'días'}</> : 'sin racha'}
+    </span>
+  );
+  const goalEl = habit.progression && <span className="goal-tag" title="Meta actual (sobrecarga progresiva)">meta {progressionText(habit)}</span>;
+  const focusEl = focusMin > 0 && <span className="goal-tag" title="Minutos de Deep Work de hoy / los que lo marcan">{Math.min(deepWorkMinutesOnDay(state, today), focusMin)}/{focusMin} min</span>;
+  const hasSub = !!(pipsEl || pausedEl || freqEl || goalEl || focusEl);
   return (
     <li className={[done ? 'item done' : risk ? 'item at-risk' : 'item', iced && 'iced', freeze && 'freezing'].filter(Boolean).join(' ')} data-habit={habit.id}>
       {freeze && <IceBurst key={freeze.usedAt} />}
@@ -468,32 +497,21 @@ export function HabitItem({
         ✓
       </button>
       <div className="item-body">
-        {onToggleDay
-          ? <button type="button" className="habit-open" aria-expanded={open} onClick={() => setOpen(!open)} title="Ver historial"><span className="item-title">{habit.name}</span><Icon name="chevron-down" /></button>
-          : <span className="item-title">{habit.name}</span>}
-        <span className="item-meta">
-          {perDay > 1 && <DayPips name={habit.name} count={todayCount} max={perDay} onSet={onSetCount} />}
-          {!done && habitPausedOn(state, habit.id, today) && <span className="freq-tag paused-tag" title="Las tarjetas están en pausa: hoy no cuenta como fallado"><Icon name="pause" /> En pausa</span>}
-          {weekly && <span className={weekDone ? 'freq-tag done' : 'freq-tag'}>{weekCount}/{habit.perWeek} esta semana</span>}
-          <span className="week" aria-label="Últimos 7 días">
-            {week.map((d) => {
-              const on = isHabitDone(state, habit.id, d);
-              const rest = !on && habitPausedOn(state, habit.id, d);
-              const cls = on ? 'dot on' : shields.includes(d) ? 'dot shield' : rest ? 'dot paused' : 'dot';
-              const tip = `${dayWords(d)}${on ? ': hecho' : shields.includes(d) ? ': congelado con un escudo' : rest ? ': en pausa (vacaciones)' : ''}`;
-              return onToggleDay && d !== today
-                ? <button type="button" key={d} className={cls} title={tip} aria-label={`${on ? 'Desmarcar' : 'Marcar'} ${habit.name} (${dayWords(d).toLowerCase()})`} aria-pressed={on} onClick={() => onToggleDay(d)} />
-                : <span key={d} className={cls} title={tip} />;
-            })}
-          </span>
-          <span className={`streak streak-chip${streak === 0 ? ' none' : streak >= 7 ? ' hot' : ''}${done || weekDone ? ' lit' : ''}`}
-            title={streak > 0 ? `Racha: ${streak} ${weekly ? (streak === 1 ? 'semana seguida' : 'semanas seguidas') : (streak === 1 ? 'día seguido' : 'días seguidos')}` : 'Sin racha todavía'}>
-            <Icon name={iced ? 'snowflake' : 'flame'} />
-            {streak > 0 ? <><b className="mono">{streak}</b> {weekly ? 'sem' : streak === 1 ? 'día' : 'días'}</> : 'sin racha'}
-          </span>
-          {habit.progression && <span className="goal-tag" title="Meta actual (sobrecarga progresiva)">meta {progressionText(habit)}</span>}
-          {focusMin > 0 && <span className="goal-tag" title="Minutos de Deep Work de hoy / los que lo marcan">{Math.min(deepWorkMinutesOnDay(state, today), focusMin)}/{focusMin} min</span>}
-        </span>
+        {compact ? (
+          <div className="hb-row">
+            <div className="hb-main">
+              {titleEl}
+              {hasSub && <span className="hb-sub">{pipsEl}{pausedEl}{freqEl}{goalEl}{focusEl}</span>}
+            </div>
+            {weekEl}
+            {streakEl}
+          </div>
+        ) : (
+          <>
+            {titleEl}
+            <span className="item-meta">{pipsEl}{pausedEl}{freqEl}{weekEl}{streakEl}{goalEl}{focusEl}</span>
+          </>
+        )}
         {(risk || (savable && stock > 0)) && (
           <p className="habit-risk small-text">
             {risk && <span>Ayer fallaste. {habit.minimum ? <>Hoy vale con el mínimo: <b>{habit.minimum}</b>.</> : 'Hoy cuenta aunque sea poco.'}</span>}

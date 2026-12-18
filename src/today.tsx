@@ -1,4 +1,5 @@
 // Barra de Hoy: lo que llevas hoy de un vistazo (XP, foco, misiones, hábitos) y tu racha de días activos.
+import { useState } from 'react';
 import type { GameState } from './types';
 import { currentStudyPause, dailyCap, dayKey, deepWorkMinutesOnDay, habitSatisfied, isHabitDone, xpOnDay } from './game';
 import { activeDayStreak } from './core';
@@ -36,6 +37,9 @@ export function TodayStrip({ state, now }: { state: GameState; now: number }) {
   const capped = questXp >= capQ || habitXp >= capH;
   const warn = decayWarning(state, now);
   const lost = recentDecay(state, now);
+  // La «x» oculta el aviso el resto del día; mañana vuelve si sigue haciendo falta.
+  const [hideDay, setHideDay] = useState(() => { try { return localStorage.getItem('excelsior:decay-off'); } catch { return null; } });
+  const hideNote = () => { try { localStorage.setItem('excelsior:decay-off', today); } catch { /* sin almacenamiento */ } setHideDay(today); };
   return (
     <>
     <section className="today-strip" aria-label="Tu día">
@@ -51,12 +55,13 @@ export function TodayStrip({ state, now }: { state: GameState; now: number }) {
         extra={streak.days > 0 ? ` streak-tile${streak.today ? ' lit' : ' pending'}` : ''}
       />
     </section>
-    {(warn || (lost > 0 && xp === 0)) && (
+    {(warn || (lost > 0 && xp === 0)) && hideDay !== today && (
       <p className="decay-note small-text" role="status" data-testid="decay-note">
         <Icon name="alert" />
         <span>{warn
           ? <>Ayer no hiciste nada. Si hoy tampoco, pierdes {warn.lose > 0 ? <b>{warn.lose} XP</b> : 'XP'} (el 5 % de lo que llevas de nivel) y cada día parado, otro tanto. Nunca bajas de nivel.{lost > 0 && <> Esta semana ya has perdido <b>{lost} XP</b>.</>}</>
           : <>Has perdido <b>{lost} XP</b> por días sin actividad esta semana. Con cualquier cosa que hagas hoy se para.</>}</span>
+        <button type="button" className="icon-btn decay-x" onClick={hideNote} aria-label="Ocultar el aviso hoy" title="Ocultar hoy"><Icon name="x" /></button>
       </p>
     )}
     </>
