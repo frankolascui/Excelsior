@@ -2234,3 +2234,9 @@ svg .node-icon { color: var(--fg); }
 /* core.css puede cargarse después (otro trozo de CSS): estas reglas ganan por especificidad, no por orden */
 @media (min-width: 761px) { .screen > .today-strip { margin-right: 0; } }
 .today-fill .top3-list { margin: 0; }
+
+/* Lo que se abre en un portal (selectores, confirmaciones, ayuda) va por encima del cierre del día (200);
+   si no, el calendario del cierre no se podía editar porque los selectores quedaban detrás. */
+body .pop { z-index: 320; }
+body .overlay.sure-overlay { z-index: 310; }
+body .info-pop { z-index: 320; }
