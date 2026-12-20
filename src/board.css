@@ -141,3 +141,20 @@
 .scroll-title { padding-right: 60px; text-overflow: ellipsis; }
 .scroll-actions button:not(.primary):not(.link) { background: color-mix(in srgb, var(--fg) 6%, transparent); border: 1px solid var(--ink-edge); color: var(--fg); border-radius: 10px; padding: 8px 14px; font: inherit; }
 @media (max-width: 600px) { .sheet.quest-sheet { align-self: end; } .scroll .scroll-seal { top: 28px; right: 14px; } }
+
+/* Encargo estilo contrato (referencia de Nicolas, 2026-12-20): código, rango, medallón, recompensa y casillas cuadradas */
+.scroll-head { position: relative; display: flex; align-items: center; gap: 12px; }
+.scroll-head .scroll-eyebrow { text-align: left; }
+.scroll-code { margin: 0 0 2px; font-size: 12px; letter-spacing: .12em; color: var(--muted); }
+.scroll-rank { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 8px; font: 800 22px/1 var(--display); color: #1a1205; background: var(--c1); box-shadow: 0 0 14px color-mix(in srgb, var(--c1) 45%, transparent); }
+.scroll-rank.rank-medio { background: #6ee7a8; box-shadow: 0 0 14px rgba(110, 231, 168, .35); }
+.scroll-rank.rank-bajo { background: #7cc4f5; box-shadow: 0 0 14px rgba(124, 196, 245, .35); }
+.scroll .scroll-seal { position: static; margin-left: auto; width: 48px; height: 48px; margin-right: 34px; }
+.scroll-title { text-align: left; padding-right: 0; }
+.scroll-medal { display: grid; place-items: center; width: 76px; height: 76px; margin: 0 auto; border-radius: 50%; border: 1px solid var(--ink-edge); color: var(--c1); background: radial-gradient(circle, color-mix(in srgb, var(--c1) 14%, transparent), transparent 70%); }
+.scroll-medal .ico { width: 38px; height: 38px; }
+.scroll-reward { border-style: solid; letter-spacing: .04em; text-transform: uppercase; }
+.scroll-check { border-radius: 5px; }
+.scroll-add input { border-style: solid; }
+.scroll-subs li { padding: 6px 10px; border: 1px solid color-mix(in srgb, var(--line) 80%, transparent); border-radius: 8px; background: color-mix(in srgb, var(--bg) 25%, transparent); }
+@media (max-width: 600px) { .scroll .scroll-seal { margin-right: 36px; width: 40px; height: 40px; } .scroll-medal { width: 56px; height: 56px; } .scroll-medal .ico { width: 28px; height: 28px; } }

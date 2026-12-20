@@ -13,6 +13,10 @@ import { DatePicker, ImpactPicker } from './pickers';
 import { Icon } from './icons';
 
 type Game = ReturnType<typeof useGame>;
+const RANK = { alto: 'A', medio: 'B', bajo: 'C' } as const;
+/** Icono del medallón según de dónde viene el encargo. */
+const medal = (q: Quest): 'books' | 'sparkles' | 'anvil' | 'target' | 'flag' =>
+  q.academy ? 'books' : q.sss ? 'sparkles' : q.kingdomId ? 'anvil' : impactOf(q) === 'alto' ? 'target' : 'flag';
 
 export function QuestScroll({ game, quest, onClose, focusQuest, capNote, questOpts, more }: {
   game: Game; quest: Quest; onClose: () => void; focusQuest: (q: Quest) => void; capNote: string;
@@ -31,22 +35,31 @@ export function QuestScroll({ game, quest, onClose, focusQuest, capNote, questOp
   const kids = childrenOf(state, quest.id);
   const locked = !!quest.sss; // los encargos de camino los crea Project Zero: no se renombran
   const kingdom = kingdomName(state, quest.kingdomId);
+  const rank = RANK[impactOf(quest)];
+  const code = `ENC-${String([...quest.id].reduce((a, c) => (a * 31 + c.charCodeAt(0)) % 1000, 7)).padStart(3, '0')}`;
 
   return (
     <article className={`scroll band-${impactOf(quest)}`}>
       <button type="button" className="icon-btn sheet-x" onClick={onClose} aria-label="Cerrar" title="Cerrar"><Icon name="x" /></button>
-      <p className="scroll-eyebrow"><span aria-hidden="true">❖</span> {band.title} <span aria-hidden="true">❖</span></p>
-      {seal && <span className={`seal scroll-seal ${seal.tone}`}>{seal.label}</span>}
+      <header className="scroll-head">
+        <span className={`scroll-rank rank-${impactOf(quest)}`} title={`${band.title}: rango ${rank}`} aria-label={`Rango ${rank}`}>{rank}</span>
+        <div>
+          <p className="scroll-code mono">{code}</p>
+          <p className="scroll-eyebrow">{band.title}</p>
+        </div>
+        {seal && <span className={`seal scroll-seal ${seal.tone}`}>{seal.label}</span>}
+      </header>
       <input
         className="scroll-title" value={title} disabled={locked} maxLength={120} aria-label="Título del encargo"
         onChange={(e) => setTitle(e.target.value)}
         onBlur={() => { if (!locked && title.trim() && title.trim() !== quest.title) act((st) => updateQuest(st, quest.id, { title })); }}
       />
+      <div className="scroll-medal" aria-hidden="true"><Icon name={medal(quest)} /></div>
       <div className="scroll-meta">
         <ImpactPicker value={impactOf(quest)} label="Importancia" onChange={(v) => act((st) => setQuestImpact(st, quest.id, v))} />
         <DatePicker value={quest.deadline ?? null} label="Fecha límite" placeholder="Sin fecha" clearLabel="Quitar fecha"
           onChange={(d) => act((st) => setQuestDeadline(st, quest.id, d))} />
-        <span className="scroll-reward mono">+{questXp(quest)} XP</span>
+        <span className="scroll-reward mono">Recompensa · +{questXp(quest)} XP</span>
         {kingdom && <span className="scroll-tag">{kingdom}</span>}
       </div>
       <label className="scroll-label" htmlFor="scroll-desc">Descripción</label>
