@@ -2240,3 +2240,15 @@ svg .node-icon { color: var(--fg); }
 body .pop { z-index: 320; }
 body .overlay.sure-overlay { z-index: 310; }
 body .info-pop { z-index: 320; }
+
+/* Hoy: una sola escala de letra y de relleno en todos los paneles de las columnas */
+:is(.today-cols, .today-evening) .panel { padding: 14px 16px; }
+:is(.today-cols, .today-evening) .panel h3,
+.today-cols .academy-today-txt > b { font-size: 17px; font-weight: 700; line-height: 1.2; }
+:is(.today-cols, .today-evening) .panel h3 { display: inline-flex; align-items: center; gap: 8px; }
+.today-cols .academy-today-txt { font-size: 13px; gap: 8px; }
+.today-cols .academy-today-txt > .ico { font-size: 17px; }
+.today-cols :is(.hb-main .item-title, .today-fill .top3-title, .reminders .item-title) { font-size: 15px; font-weight: 500; line-height: 1.3; }
+.today-cols :is(.academy-today-list, .reminders .item-meta, .hb-sub) { font-size: 12.5px; }
+.today-cols .ev-chip { font-size: 13px; }
+.today-cols .panel.academy-today button { padding: 6px 12px; }

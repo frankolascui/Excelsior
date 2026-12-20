@@ -86,7 +86,7 @@ export function AcademyPanel({ state, now }: { state: GameState; now: number }) 
         <b>Academy</b>
         <span className="muted"> · {paused ? 'tarjetas en pausa' : done ? 'estudio de hoy hecho' : cards > 0 ? `${cards} repasadas hoy${minutes ? ` · ${formatMinutes(minutes)}` : ''}` : 'aún sin repasar hoy'}</span>
       </p>
-      <button className={paused || done ? 'secondary' : 'primary'} onClick={() => { location.hash = '#academy'; }}>{paused ? 'Abrir' : 'Repasar'}</button>
+      <button className="secondary small" onClick={() => { location.hash = '#academy'; }}>{paused ? 'Abrir' : 'Repasar'}</button>
       </div>
       {tasks.length > 0 && (
         <ul className="academy-today-list" data-testid="academy-today-tasks">
