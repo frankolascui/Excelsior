@@ -56,3 +56,13 @@ export function boardBands(s: GameState, roots: Quest[], now: number): Record<Im
 export function shiftBand(from: Impact, step: -1 | 1): Impact | null {
   return BAND_ORDER[BAND_ORDER.indexOf(from) + step] ?? null;
 }
+
+/** Guarda la descripción del encargo (máx. 600 caracteres); vacía la borra. */
+export function setQuestDescription(s: GameState, id: string, text: string): GameState {
+  const clean = text.trim().slice(0, 600);
+  return { ...s, quests: s.quests.map((q) => {
+    if (q.id !== id) return q;
+    const { description: _old, ...rest } = q;
+    return clean ? { ...rest, description: clean } : rest;
+  }) };
+}

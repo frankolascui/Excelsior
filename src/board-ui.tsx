@@ -7,6 +7,7 @@ import { completeQuest } from './game';
 import { kingdomName } from './kingdoms';
 import { pathLabel } from './tree';
 import { Icon } from './icons';
+import { QuestScroll } from './board-scroll';
 import './board.css';
 
 type Game = ReturnType<typeof useGame>;
@@ -65,10 +66,9 @@ export function QuestBoard({ game, roots, now, focusQuest, capNote, questOpts, r
   );
   const modal = openRoot && (
     <div className="sheet-bg" role="dialog" aria-modal="true" aria-label={`Encargo: ${openRoot.title}`} onClick={(e) => e.target === e.currentTarget && setOpen(null)}>
-      <div className="sheet panel quest-sheet">
-        <button type="button" className="icon-btn sheet-x" onClick={() => setOpen(null)} aria-label="Cerrar" title="Cerrar"><Icon name="x" /></button>
-        <p className="eyebrow">{BANDS[impactNow(openRoot)].title}</p>
-        <ul className="list">{renderOpen(openRoot)}</ul>
+      <div className="sheet quest-sheet">
+        <QuestScroll game={game} quest={openRoot} onClose={() => setOpen(null)} focusQuest={focusQuest} capNote={capNote} questOpts={questOpts}
+          more={renderOpen(openRoot)} />
       </div>
     </div>
   );
