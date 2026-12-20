@@ -34,6 +34,8 @@ export interface Quest {
   startsOn?: string; // repetición programada: no sale en pendientes hasta ese día (YYYY-MM-DD local)
   spawnedId?: string; // la repetición que creó al completarse (para deshacer)
   steps?: QuestStep[]; // pasos (subtareas) para partir una misión grande; no dan XP por separado
+  /** Descripción del encargo (texto libre); se ve en el pergamino del Tablón. */
+  description?: string;
   /** Impacto que esperas de ella. No da XP: sirve para decidir qué hacer primero. */
   impact?: Impact;
   /** Cuándo decidiste conservarla en la limpieza (no vuelve a preguntar en 14 días). */

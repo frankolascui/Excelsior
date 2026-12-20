@@ -21,3 +21,16 @@ describe('tablón', () => {
     expect(shiftBand('bajo', 1)).toBeNull();
   });
 });
+
+import { addQuest, createProfile, emptyState } from './game';
+import { setQuestDescription } from './board';
+describe('descripción', () => {
+  it('guarda y borra', () => {
+    let st = addQuest(createProfile(emptyState(), 'N', [], now), 'A', 'main', now);
+    const id = st.quests[0].id;
+    st = setQuestDescription(st, id, '  Detalles  ');
+    expect(st.quests[0].description).toBe('Detalles');
+    st = setQuestDescription(st, id, '   ');
+    expect(st.quests[0].description).toBeUndefined();
+  });
+});
