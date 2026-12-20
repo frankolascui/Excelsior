@@ -1154,6 +1154,8 @@ export function Kingdoms({ game, focusQuest }: { game: Game; focusQuest: (q: Que
               {!current.closedAt && <CityForm onCreate={(n) => { const next = addKingdom(state, n, Date.now(), current.id); act(() => next); open(next.kingdoms.at(-1)!.id); }} />}
             </>
           );
+          // reino de un camino: sin ciudades, solo su escena (crece con los pasos)
+          if (current.sss) return <KingdomCard key={current.id} game={game} kingdomId={current.id} focusQuest={focusQuest} />;
           return buildings(state, current.id).length === 0
             ? <KingdomCard key={current.id} game={game} kingdomId={current.id} focusQuest={focusQuest} shelf={shelf} />
             : (
@@ -1258,10 +1260,11 @@ function KingdomCard({ game, kingdomId, focusQuest, capital = false, shelf }: { 
             <h2 id={`k-${kingdomId}`} className="kingdom-name">
               {capital && <span className="eyebrow kingdom-capital">Capital del reino</span>}
               {kingdom.name}
-              <button className="icon-btn kingdom-edit" onClick={() => { setNewName(kingdom.name); setRenaming(true); }} aria-label={`Renombrar ${kingdom.name}`} title="Renombrar"><Icon name="pencil" /></button>
+              {!kingdom.sss && <button className="icon-btn kingdom-edit" onClick={() => { setNewName(kingdom.name); setRenaming(true); }} aria-label={`Renombrar ${kingdom.name}`} title="Renombrar"><Icon name="pencil" /></button>}
             </h2>
           )}
           <p className="kingdom-stage"><Icon name={p.icon} /> {p.stage}{bonus > 0 && <> · tributo +{bonus} <Icon name="coin" className="coin-ico" /></>}</p>
+          {kingdom.sss && <p className="muted small-text"><Icon name="mountain-climb" /> Crece solo: cada paso que superas en el camino de Project Zero levanta una construcción.</p>}
           {closed ? (
             <p className="kingdom-monument"><Icon name="laurel-crown" /> Monumento desde el {new Date(kingdom.closedAt!).toLocaleDateString('es-ES', { day: 'numeric', month: 'long', year: 'numeric' })}</p>
           ) : (() => {
@@ -1273,7 +1276,7 @@ function KingdomCard({ game, kingdomId, focusQuest, capital = false, shelf }: { 
               </div>
             ) : <p className="muted small-text">Tu reino ya es glorioso. Cada construcción nueva lo hace aún más grande.</p>;
           })()}
-          {!closed && <div className="kingdom-due">
+          {!closed && !kingdom.sss && <div className="kingdom-due">
             <DatePicker value={kingdom.deadline ?? null} onChange={(d) => act((s) => setKingdomDeadline(s, kingdomId, d))} label={`Fecha objetivo de ${kingdom.name}`} clearLabel="Quitar fecha objetivo" className={due ? `due due-${due.tone}` : 'kingdom-due-add'}>
               <Icon name="calendar" /> {due ? (p.complete ? `objetivo: ${shortDate(kingdom.deadline!)}` : due.text.replace('vence', 'objetivo')) : 'Fecha objetivo'}
             </DatePicker>
@@ -1284,7 +1287,7 @@ function KingdomCard({ game, kingdomId, focusQuest, capital = false, shelf }: { 
           <span className="muted small-text">{p.built === 1 ? 'construcción' : 'construcciones'}{toBuild > 0 && <><br />{toBuild} por construir</>}</span>
         </div>
       </header>
-      {idle >= STALE_KINGDOM_DAYS && (
+      {idle >= STALE_KINGDOM_DAYS && !kingdom.sss && (
         <div className="kingdom-idle" role="status">
           <span><Icon name="hourglass" /> {isCity ? 'Esta ciudad lleva' : 'Este reino lleva'} {idle} días parado{isCity ? 'a' : ''}. Si el proyecto ya acabó o no va a seguir, ciérralo.</span>
           {p.built > 0
@@ -1318,12 +1321,12 @@ function KingdomCard({ game, kingdomId, focusQuest, capital = false, shelf }: { 
           </button>
           {showBuilt && (
             <ul className="list">
-              {built.map((q) => <QuestItem key={q.id} quest={q} onUndo={() => act((s) => ({ state: undoQuest(s, q.id), xp: 0 }))} />)}
+              {built.map((q) => <QuestItem key={q.id} quest={q} onUndo={kingdom.sss ? undefined : () => act((s) => ({ state: undoQuest(s, q.id), xp: 0 }))} />)}
             </ul>
           )}
         </>
       )}
-      {closed ? (
+      {kingdom.sss ? null : closed ? (
         <div className="kingdom-actions">
           <button type="button" className="ghost" onClick={() => act((s) => reopenKingdom(s, kingdomId))}><Icon name="anvil" /> Reabrir para seguir construyendo</button>
         </div>

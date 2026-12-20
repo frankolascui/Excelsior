@@ -231,6 +231,8 @@ export interface Kingdom {
   closedAt?: number;
   /** Si tiene, es una ciudad de ese reino (p. ej. «Calculadora» dentro de «Programación»). Sin él, es un reino. */
   parentId?: string;
+  /** Reino de un camino de Project Zero: crece solo, una construcción por paso superado (sss-paths.ts). */
+  sss?: { goalId: string };
 }
 
 /** Meta personal medible (dinero, peso, personas…) que se exige para desbloquear un avatar. */

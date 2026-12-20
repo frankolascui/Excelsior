@@ -118,3 +118,26 @@ describe('prácticas de la submisión', () => {
     expect(pathStepToday(s, pa.id, now)).toBeUndefined();
   });
 });
+
+import { pathRealmsFrom, syncPathRealms } from './sss-paths';
+import { kingdomProgress, staleKingdoms } from './kingdoms';
+describe('reinos que crecen con los caminos', () => {
+  const done = (g: string, n: number) => steps(g, n).map((x) => (x.done ? { ...x, doneAt: now - 1000 } : x));
+  it('cada camino con pasos superados (o en «Ahora») es un reino; cada paso, una construcción sin XP', () => {
+    const realms = pathRealmsFrom([goal('a'), goal('b'), goal('c')], [...done('a', 2), ...done('b', 0), ...done('c', 0)], [path('c')], now);
+    expect(realms.map((r) => r.goalId)).toEqual(['a', 'c']);
+    const s = syncPathRealms(base(), realms, now);
+    expect(s.kingdoms.map((k) => k.id)).toEqual(['pz:a', 'pz:c']);
+    expect(kingdomProgress(s, 'pz:a').built).toBe(2);
+    expect(s.xp).toEqual(base().xp);
+    expect(syncPathRealms(s, realms, now)).toBe(s);
+    expect(staleKingdoms(s, now + 60 * 86_400_000)).toHaveLength(0);
+  });
+  it('deshacer un paso quita su construcción; camino terminado = monumento', () => {
+    let s = syncPathRealms(base(), pathRealmsFrom([goal('a')], done('a', 2), [], now), now);
+    s = syncPathRealms(s, pathRealmsFrom([goal('a')], done('a', 1), [], now), now);
+    expect(kingdomProgress(s, 'pz:a').built).toBe(1);
+    s = syncPathRealms(s, pathRealmsFrom([goal('a', { status: 'cumplida' })], done('a', 3), [], now), now);
+    expect(s.kingdoms.find((k) => k.id === 'pz:a')?.closedAt).toBe(now);
+  });
+});

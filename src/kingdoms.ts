@@ -151,7 +151,8 @@ export function kingdomIdleDays(s: GameState, kingdomId: string, now: number): n
 
 /** Reinos abiertos que llevan 14 días o más sin moverse. */
 export function staleKingdoms(s: GameState, now: number) {
-  return s.kingdoms.filter((k) => !k.closedAt && kingdomIdleDays(s, k.id, now) >= STALE_KINGDOM_DAYS);
+  // los reinos de caminos crecen solos desde Project Zero: no se avisa de ellos
+  return s.kingdoms.filter((k) => !k.closedAt && !k.sss && kingdomIdleDays(s, k.id, now) >= STALE_KINGDOM_DAYS);
 }
 
 /** Un reino «terminado»: cerrado como monumento, o con todo construido (3 o más). */
