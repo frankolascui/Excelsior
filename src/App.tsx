@@ -228,6 +228,14 @@ export default function App() {
     go('deepwork');
   }
 
+  /** «Empezar 5 min» desde Hoy: arranca ya el Deep Work con el nombre del bloque. */
+  function startBlock(label: string) {
+    setPreselect(null);
+    setPresetIntent(label);
+    setAutoStart(true);
+    go('deepwork');
+  }
+
   if (!state.profile) {
     if (cloudEnabled && !ADMIN && !cloud.ready) return null;
     if (cloudEnabled && !ADMIN && !cloud.email && !guest) return <Welcome onGuest={() => { saveGuest(true); setGuest(true); }} />;
@@ -326,7 +334,7 @@ export default function App() {
         <PathSync game={game} />
         {locked ? <LockedScreen tab={tab} level={level} xp={totalXp(state)} /> : (
           <>
-            {tab === 'hoy' && <Dashboard game={game} go={go} focusQuest={focusQuest} guide={tutorial.guide} />}
+            {tab === 'hoy' && <Dashboard game={game} go={go} focusQuest={focusQuest} guide={tutorial.guide} startFocus={startBlock} />}
             {tab === 'misiones' && <Quests game={game} focusQuest={focusQuest} startFocus={startFocus} />}
             {tab === 'reinos' && <Kingdoms game={game} focusQuest={focusQuest} />}
             {tab === 'arena' && <Arena game={game} />}
