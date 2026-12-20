@@ -41,6 +41,7 @@ import { Inventory } from './inventory';
 import { Icon } from './icons';
 import { MinimalTimer } from './minimal-timer';
 import { AcademyPanel, TodayStrip } from './today';
+import { OnTimePanel } from './on-time-ui';
 import { SssPanel } from './sss-today-ui';
 import { QuestNode } from './tree-ui';
 import { QuestBoard } from './board-ui';
@@ -132,8 +133,8 @@ export function Onboarding({ game, onBack }: { game: Game; onBack?: () => void }
 // ---------- Hoy (Dashboard) ----------
 
 export function Dashboard({
-  game, go, focusQuest, guide,
-}: { game: Game; go: (t: Tab) => void; focusQuest: (q: Quest | null) => void; guide: string }) {
+  game, go, focusQuest, guide, startFocus,
+}: { game: Game; go: (t: Tab) => void; focusQuest: (q: Quest | null) => void; guide: string; startFocus?: (label: string) => void }) {
   const { state, act } = game;
   const now = useNow(30_000);
   const today = dayKey(now);
@@ -176,6 +177,7 @@ export function Dashboard({
     <div className="screen">
       {!fresh && <TodayStrip state={state} now={now} />}
       <ReviewBanner state={state} now={now} guide={guide} />
+      {!fresh && startFocus && <OnTimePanel state={state} now={now} start={startFocus} />}
       {healthFounded(state) && <SleepClockCard onRecord={() => openSystemHabit('health')} />}
       <section className="now" aria-labelledby="now-h" data-tour="now">
         <div className="now-top">
