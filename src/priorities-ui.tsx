@@ -13,6 +13,7 @@ import { hasOpenChildren, pathLabel, treeProgress } from './tree';
 import './priorities.css';
 import { InfoTip } from './infotip';
 import { sfx } from './sfx';
+import { useFold } from './fold';
 
 const impactName = (q: Quest) => IMPACTS.find((x) => x.id === impactOf(q))!.name.toLowerCase();
 
@@ -99,15 +100,19 @@ export function TomorrowPanel({ game, now }: { game: Game; now: number }) {
   const { due, back } = tomorrowQuests(game.state, now);
   const [open, setOpen] = useState(false);
   const chosen = priorityQuests(game.state, dayKey(shiftDay(now, 1)));
+  const fold = useFold('hoy-manana', false);
   return (
-    <section className="panel tomorrow-panel" aria-labelledby="tomorrow-h">
+    <section className={`panel tomorrow-panel${fold.cls}`} aria-labelledby="tomorrow-h">
       <header className="panel-head">
         <div className="with-info">
           <h3 id="tomorrow-h"><Icon name="sunrise" /> Las 3 de mañana</h3>
           <InfoTip label="Para qué sirve"><p>Deja decididas hoy las 3 de mañana: al día siguiente salen solas en Hoy. Lo que no terminas de Las 3 de hoy lo puedes pasar aquí desde Hoy.</p></InfoTip>
         </div>
-        {!open && <button type="button" className="link" onClick={() => setOpen(true)}>{chosen.length ? 'Cambiar' : 'Elegir'}</button>}
+        {fold.open && !open && <button type="button" className="link" onClick={() => setOpen(true)}>{chosen.length ? 'Cambiar' : 'Elegir'}</button>}
+        {!fold.open && <span className="count mono">{chosen.length}/3</span>}
+        {fold.button}
       </header>
+      {fold.open && <>
       <TomorrowPriorities game={game} now={now} bare open={open} setOpen={setOpen} />
       {due.length > 0 && (
         <p className="tomorrow-more"><Icon name="calendar" /> Vence mañana: {due.map((q) => q.title).join(' · ')}</p>
@@ -115,6 +120,7 @@ export function TomorrowPanel({ game, now }: { game: Game; now: number }) {
       {back.length > 0 && (
         <p className="tomorrow-more muted"><Icon name="repeat" /> Vuelve mañana: {back.map((q) => q.title).join(' · ')}</p>
       )}
+      </>}
     </section>
   );
 }

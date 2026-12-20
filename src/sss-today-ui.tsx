@@ -9,7 +9,9 @@ export function SssPanel({ game }: { game: Game }) {
     const r = reconcileSssXp(game.state, list, Date.now());
     if (r.state !== game.state) game.act((st) => reconcileSssXp(st, list, Date.now()));
   };
-  const list = useSssToday(apply);
+  // Los pasos que ya son encargos de un camino salen en «¿Qué hago ahora?»: aquí no se repiten.
+  const linked = new Set(game.state.quests.map((q) => q.sss?.stepId).filter(Boolean));
+  const list = useSssToday(apply).filter((p) => !linked.has(p.stepId));
   if (!list.length) return null;
   const done = list.filter((p) => p.doneAt).length;
   const toggle = async (p: SssPractice) => {
@@ -19,12 +21,12 @@ export function SssPanel({ game }: { game: Game }) {
     game.act((st) => reconcileSssXp(st, sssRows(), Date.now()), 'Tope diario de XP por misiones alcanzado: la práctica cuenta igual.');
   };
   return (
-    <section className="panel academy-today sss-today" aria-label="Del camino (SSS)" data-testid="sss-today">
+    <section className="panel academy-today sss-today" aria-label="Del camino (Project Zero)" data-testid="sss-today">
       <div className="academy-today-row">
         <p className="academy-today-txt">
           <Icon name="mountain-climb" />
           <b>Del camino</b>
-          <span className="muted"> · {done}/{list.length} prácticas de SSS</span>
+          <span className="muted"> · {done}/{list.length} prácticas de Project Zero</span>
         </p>
       </div>
       <ol className="top3-list">

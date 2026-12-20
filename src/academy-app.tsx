@@ -60,7 +60,7 @@ function StudyStrip({ game }: { game: Game }) {
           ? <><Icon name="check" /> Hábito de hoy cumplido · {today} {today === 1 ? 'tarjeta' : 'tarjetas'}</>
           : paused
             ? <>Hoy descansas: el hábito no cuenta como fallado</>
-            : <>Hoy {today} {today === 1 ? 'tarjeta' : 'tarjetas'} · repasa {left} más o haz un simulacro para el hábito</>}
+            : <>Hábito de hoy: vacía la cola, repasa {left} {left === 1 ? 'tarjeta' : 'tarjetas'} más o haz un simulacro</>}
       </span>
       <InfoTip label="Cómo da XP Academy">
         <p>Repasar cuenta como Deep Work de estudio: 1 XP por minuto de repaso real (como mucho 2 min por tarjeta). Vaciar la cola del día da +{STUDY_RULES.clearBonus} XP una vez al día. Tu hábito «Estudiar» (y la racha) se marca solo al vaciar la cola, al repasar {STUDY_RULES.habitCards} tarjetas o al entregar un simulacro. El tiempo de un simulacro hecho aquí también cuenta como Deep Work de estudio.</p>

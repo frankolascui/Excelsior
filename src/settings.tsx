@@ -274,6 +274,7 @@ export function WeeklyChronicle({ game, guide, now, go }: { game: Game; guide: s
   const { state, act } = game;
   const w = weekSummary(state, now);
   const [hidden, setHidden] = useState(() => seenWeek() === w.weekKey);
+  const [open, setOpen] = useState(false);
   // revisada en cualquier dispositivo = cerrada (la revisión viaja con la partida)
   if (hidden || weeklyReview(state, w.weekKey) || (w.xp === 0 && w.prevXp === 0)) return null;
   // El reto respeta la escalera: si el boss de tu punto débil aún está bloqueado, se propone otro disponible.
@@ -288,16 +289,20 @@ export function WeeklyChronicle({ game, guide, now, go }: { game: Game; guide: s
     }
     setHidden(true);
   }
-  const verdict = w.deltaPct === null ? 'Primera semana registrada.' : w.deltaPct >= 0 ? `+${w.deltaPct} % frente a la anterior. Sigue así.` : `${w.deltaPct} % frente a la anterior. Esta semana, recupera terreno.`;
+  const verdict = w.deltaPct === null ? 'Primera semana registrada.' : w.deltaPct === 0 ? 'Igual que la semana anterior.' : w.deltaPct > 0 ? `+${w.deltaPct} % frente a la anterior. Sigue así.` : `${w.deltaPct} % frente a la anterior. Esta semana, recupera terreno.`;
   return (
-    <section className="panel chronicle" aria-labelledby="chron-h">
+    <section className="panel chronicle-fold" aria-labelledby="chron-h">
       <header className="panel-head">
         <div>
           <p className="eyebrow">Crónica de {guide} · {fmt(w.from)} – {fmt(w.to)}</p>
           <h3 id="chron-h">La semana pasada ganaste <span className="mono">{w.xp}</span> XP</h3>
         </div>
-        <button className="icon-btn" onClick={close} aria-label="Cerrar crónica" title="Cerrar"><Icon name="x" /></button>
+        <span className="chron-actions">
+          <button className="link small" onClick={() => setOpen(!open)} aria-expanded={open}>{open ? 'Ocultar' : 'Ver crónica'}</button>
+          <button className="icon-btn" onClick={close} aria-label="Cerrar crónica" title="Cerrar"><Icon name="x" /></button>
+        </span>
       </header>
+      {open && <>
       <p className="muted">{verdict}</p>
       <div className="chron-stats">
         <span><b className="mono">{w.activeDays}/7</b> días activos</span>
@@ -308,7 +313,7 @@ export function WeeklyChronicle({ game, guide, now, go }: { game: Game; guide: s
       </div>
       {challenge && <p>Reto: derrota a <strong><Icon name={challenge.icon} /> {challenge.name}</strong> esta semana.</p>}
       <ChronicleOath state={state} />
-      <p className="muted small-text">La revisión de la semana (qué funcionó, qué cambias) se hace en SSS.</p>
+      <p className="muted small-text">La revisión de la semana (qué funcionó, qué cambias) se hace en Project Zero.</p>
       <div className="settings-row">
         {canSummon && (
           <button className="secondary" onClick={() => { act((s) => summonBoss(s, challenge!.id, Date.now()).state); sfx.summon(); go('arena'); close(); }}>
@@ -318,6 +323,7 @@ export function WeeklyChronicle({ game, guide, now, go }: { game: Game; guide: s
         <button className="ghost" onClick={close}>Entendido</button>
         <CopyReportButton state={state} monday={w.weekKey} />
       </div>
+      </>}
     </section>
   );
 }

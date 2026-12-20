@@ -16,6 +16,28 @@ export interface NewsEntry {
 /** La más nueva primero. Al publicar una versión, añade su entrada arriba y sube APP_VERSION en version.ts. */
 export const NEWS: NewsEntry[] = [
   {
+    version: '4.2', date: '2026-12-20', title: 'El Tablón de encargos',
+    groups: [
+      { name: 'Misiones', items: [
+        'Tablón de encargos: franjas por impacto, arrastrar y sellos de fecha.',
+        'Cada encargo se abre en grande, como un pergamino con rango, tareas y recompensa.',
+        'Elige vista Tarjetas o Lista dentro del Tablón.',
+        'Los pasos de tus caminos de Project Zero llegan como encargos.',
+      ] },
+      { name: 'Hoy', items: [
+        'Hoy empieza por la acción: Las 3 arriba y la Crónica plegada.',
+        'Panel «A su hora»: tus bloques del calendario y botón «Empezar 5 min».',
+        'Hábitos en un panel plegable, una fila por hábito.',
+        'Puedes cerrar el aviso de XP perdido con la «x».',
+        'Una sola escala de letra en todos los paneles.',
+      ] },
+      { name: 'Deep Work', items: [
+        'Empieza en un toque con tu último modo.',
+        'La sesión se para sola al cerrar el día o tras más de 1 h de descanso.',
+      ] },
+    ],
+  },
+  {
     version: '4.1', date: '2026-12-17', title: 'Menos números, más claro',
     groups: [
       { name: 'Cierre del día', items: [

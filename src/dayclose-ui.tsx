@@ -1,7 +1,7 @@
 // Panel de cierre del día: se abre solo en la franja que elijas (por defecto 20–23) y cierra todo de una pasada.
 import { useEffect, useState } from 'react';
 import type { Game } from './screens';
-import { completeQuest, dayKey, isHabitDone, shiftDay, toggleHabit } from './game';
+import { completeQuest, dayKey, isHabitDone, shiftDay, stopTimer, toggleHabit } from './game';
 import { sfx } from './sfx';
 import { Icon } from './icons';
 import { addBlockFor } from './life';
@@ -228,6 +228,15 @@ export function DayCloseGate({ game, blocked }: { game: Game; blocked: boolean }
     addEventListener('excelsior:open-dayclose', open);
     return () => removeEventListener('excelsior:open-dayclose', open);
   }, []);
+  // Deep Work se para solo al abrir el cierre del día, y si el descanso lleva más de 1 h.
+  const timer = game.state.activeTimer;
+  useEffect(() => {
+    if (!timer) return;
+    const overRest = (timer.phase ?? 'focus') === 'break' && now - (timer.phaseStartedAt ?? timer.startedAt) > 3_600_000;
+    if (!closing && !overRest) return;
+    game.act((st) => stopTimer(st, Date.now()));
+    game.toast(closing ? 'Deep Work parado al abrir el cierre del día.' : 'Deep Work parado: llevabas más de 1 h de descanso.', 'info');
+  }, [closing, now, timer]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (closing || blocked) return;
     const check = () => { if (shouldAutoOpen(game.state, Date.now(), loadWindow(), loadDismissed(), healthSettings())) { setAuto(true); setClosing(true); } };

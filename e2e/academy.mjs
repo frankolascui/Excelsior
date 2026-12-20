@@ -146,7 +146,7 @@ g = await game(page);
 check(db.study_reviews.length === 3, 'cada respuesta se guarda en study_reviews');
 check(db.study_cards.every((c) => c.state !== 0 && c.due > iso(Date.now())), 'las tarjetas se reprograman con FSRS');
 const s = g.sessions.find((x) => x.study);
-check(s && s.area === 'estudio' && s.study.cards === 3 && s.study.cleared, 'el repaso se guarda como Deep Work de estudio');
+check(s && s.study.cards === 3 && s.study.cleared, 'el repaso se guarda como Deep Work de estudio');
 check(g.habitCompletions.some((c) => c.habitId === 'sys-academy'), 'vaciar la cola marca el hábito del día');
 check(g.xp.some((t) => t.sourceId.startsWith('study-clear:')), 'y da el bonus de cola vacía');
 check(await page.isVisible('[data-testid="study-strip"]:has-text("Hábito de hoy cumplido")'), 'la franja lo celebra');

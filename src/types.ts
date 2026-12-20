@@ -34,6 +34,8 @@ export interface Quest {
   startsOn?: string; // repetición programada: no sale en pendientes hasta ese día (YYYY-MM-DD local)
   spawnedId?: string; // la repetición que creó al completarse (para deshacer)
   steps?: QuestStep[]; // pasos (subtareas) para partir una misión grande; no dan XP por separado
+  /** Descripción del encargo (texto libre); se ve en el pergamino del Tablón. */
+  description?: string;
   /** Impacto que esperas de ella. No da XP: sirve para decidir qué hacer primero. */
   impact?: Impact;
   /** Cuándo decidiste conservarla en la limpieza (no vuelve a preguntar en 14 días). */
@@ -43,6 +45,11 @@ export interface Quest {
    * Con `plan`, es un simulacro que el plan del examen pide y que aún no has creado en Academy.
    */
   academy?: { simId: string; subjectId: string; plan?: { examId: string; n: number }; task?: AcademyTaskLink };
+  /**
+   * Camino de Project Zero (ver sss-paths.ts). Sin `stepId` es la misión del camino; con `stepId`, la submisión
+   * del paso actual. `practiceId` = fila de sss_today que guardó esta repetición al completarse.
+   */
+  sss?: { goalId: string; stepId?: string; practiceId?: string };
 }
 
 /**

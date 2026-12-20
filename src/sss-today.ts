@@ -11,6 +11,8 @@ import { ADMIN } from './admin';
 export interface SssPractice {
   id: string;
   day: string;
+  goalId: string;
+  stepId: string;
   pathTitle: string;
   title: string;
   drill: string;
@@ -18,7 +20,7 @@ export interface SssPractice {
   doneAt: number | null;
 }
 
-interface Row { id: string; day: string; path_title: string; title: string; drill: string; xp: number; done_at: string | null }
+interface Row { id: string; day: string; goal_id: string; step_id: string; path_title: string; title: string; drill: string; xp: number; done_at: string | null }
 
 export const sssSourceId = (id: string) => `sss:${id}`;
 /** Días que se miran hacia atrás: una práctica marcada ayer en SSS da su XP aunque abras Excelsior hoy. */
@@ -36,6 +38,11 @@ export function reconcileSssXp(s: GameState, rows: SssPractice[], now: number): 
   for (const p of rows) {
     const sid = sssSourceId(p.id);
     const has = state.xp.some((t) => t.sourceId === sid);
+    // Práctica guardada por una submisión de camino: su XP ya lo dio la misión (sss-paths.ts).
+    if (state.quests.some((q) => q.sss?.practiceId === p.id)) {
+      if (has) state = { ...state, xp: state.xp.filter((t) => t.sourceId !== sid) };
+      continue;
+    }
     if (p.doneAt && !has) {
       const left = ADMIN ? p.xp : dailyCap(state, 'quest', now) - xpOnDay(state, dayKey(now), 'quest');
       const amount = Math.max(0, Math.min(p.xp, left));
@@ -54,7 +61,7 @@ export function reconcileSssXp(s: GameState, rows: SssPractice[], now: number): 
 }
 
 const toPractice = (r: Row): SssPractice => ({
-  id: r.id, day: r.day, pathTitle: r.path_title, title: r.title, drill: r.drill, xp: r.xp,
+  id: r.id, day: r.day, goalId: r.goal_id, stepId: r.step_id, pathTitle: r.path_title, title: r.title, drill: r.drill, xp: r.xp,
   doneAt: r.done_at ? Date.parse(r.done_at) : null,
 });
 
@@ -71,7 +78,7 @@ let lastPull = 0;
 let missingTable = false;
 const AGAIN_MS = 5 * 60_000;
 
-async function pull(force = false): Promise<SssPractice[] | null> {
+export async function pull(force = false): Promise<SssPractice[] | null> {
   const userId = getUserId();
   if (!userId || missingTable) return null;
   if (!force && Date.now() - lastPull < AGAIN_MS) return null;
@@ -79,7 +86,7 @@ async function pull(force = false): Promise<SssPractice[] | null> {
   const today = dayKey(Date.now());
   const from = dayKey(shiftDay(Date.now(), -BACK_DAYS));
   const { data, error } = await cloudClient().from('sss_today')
-    .select('id, day, path_title, title, drill, xp, done_at').eq('user_id', userId).gte('day', from).lte('day', today);
+    .select('id, day, goal_id, step_id, path_title, title, drill, xp, done_at').eq('user_id', userId).gte('day', from).lte('day', today);
   if (error) {
     // Sin SSS (la tabla no existe): no se vuelve a preguntar en esta sesión.
     if (/sss_today|Could not find the table|does not exist/i.test(error.message)) missingTable = true;
@@ -105,6 +112,21 @@ export async function setSssDone(id: string, done: boolean): Promise<boolean> {
 }
 
 export const sssRows = () => rows;
+export const useSssRows = (): SssPractice[] => { useVersion(); return rows; };
+
+/** Guarda (o crea) una práctica como hecha. La escribe Excelsior al completar la submisión de un camino. */
+export async function putSssDone(p: SssPractice): Promise<boolean> {
+  const userId = getUserId();
+  if (!userId || !p.doneAt) return false;
+  const { error } = await cloudClient().from('sss_today').upsert({
+    user_id: userId, id: p.id, day: p.day, goal_id: p.goalId, step_id: p.stepId, path_title: p.pathTitle,
+    title: p.title, drill: p.drill, xp: p.xp, done_at: new Date(p.doneAt).toISOString(), updated_at: new Date().toISOString(),
+  });
+  if (error) return false;
+  const i = rows.findIndex((x) => x.id === p.id);
+  setRows(i < 0 ? [...rows, p] : rows.map((x) => (x.id === p.id ? { ...x, doneAt: p.doneAt } : x)));
+  return true;
+}
 
 /**
  * Prácticas de SSS para hoy. Lee al entrar con cuenta, al volver a la pestaña y cada 5 min como mucho.

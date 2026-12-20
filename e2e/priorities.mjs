@@ -136,14 +136,12 @@ check(!(await page.isVisible('.cleanup')), 'posponer la quita de la limpieza');
 
 // Cierre del día: las 3 de mañana
 await page.click('.nav-item:has-text("Hoy")');
-await page.click('.dayclose-folded button:has-text("Hacerlo ahora")');
-await page.fill('#day-advanced', 'Presentación terminada.');
+if (!(await page.isVisible('.tomorrow-panel .panel-head .link'))) await page.click('.tomorrow-panel .fold-toggle');
 await page.click('.tomorrow-panel .panel-head .link');
 await page.click('.tomorrow .prio-option:has-text("Llamar al tutor")');
 await page.click('.tomorrow button:has-text("Fijar prioridades")');
 check(await seen(page, '.tomorrow-list li:has-text("Llamar al tutor")'), 'las de mañana quedan elegidas');
-await page.click('.day-close button:has-text("Guardar el día")');
-await page.locator('.day-close').screenshot({ path: `${out}/p5-cierre-manana.png` });
+await page.locator('.tomorrow-panel').screenshot({ path: `${out}/p5-cierre-manana.png` });
 await page.clock.fastForward('24:00:00');
 await page.reload();
 await page.waitForSelector('.nav');

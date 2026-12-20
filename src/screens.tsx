@@ -24,6 +24,7 @@ import {
   addHabit, addQuest, IMPACT_TYPE, cancelTimer, CUSTOM_LIMITS, maxPerWeek, updateHabit, updateQuest, completeQuest, createProfile, dayKey, deepWorkMinutesOnDay,
   deleteHabit, deleteQuest, focusPercent, habitStreakDays, levelInfo, pendingQuests, scheduledQuests, setQuestDeadline, setQuestRepeat, setPhase, timerTotals,
   pomodoroStatus, pomodoroStep, startTimer, stopTimer, suggest, questXp, setFocusHabit, FOCUS_HABIT_ID, PRIORITY_BONUS, impactOf, toggleHabit, setHabitDayCount, habitCleared, habitsInOrder, reorderHabits, totalXp, undoQuest, XP_RULES,
+  isHabitDone,
 } from './game';
 import {
   MeasureList, ConfirmButton, deadlineLabel, formatClock, shortDate, formatMinutes, HabitItem, LevelBar, QuestItem,
@@ -33,21 +34,26 @@ import { HeroJournal, ReviewBanner, TimedGoals } from './ritual';
 import { QuestCalendar } from './calendar';
 import { AvatarPortrait, initialOf } from './portrait';
 import { DayClose, UpcomingEvents } from './life-ui';
+import { useFold } from './fold';
 import { RemindersPanel } from './agenda-ui';
 import { AchievementsPanel } from './achievements-ui';
 import { Inventory } from './inventory';
 import { Icon } from './icons';
 import { MinimalTimer } from './minimal-timer';
 import { AcademyPanel, TodayStrip } from './today';
+import { OnTimePanel } from './on-time-ui';
 import { SssPanel } from './sss-today-ui';
 import { QuestNode } from './tree-ui';
+import { QuestBoard } from './board-ui';
+import { PathStrip, PathsSection } from './paths-ui';
+import { withoutOldPractice } from './sss-paths';
 import { effectiveDeadline, hasOpenChildren, pathLabel, treeProgress } from './tree';
 import { addSubQuest, rootsInOrder, splitIntoSessions } from './tree-actions';
 import { SessionEdit } from './session-ui';
 import { RateDialog, SessionRating } from './productivity-ui';
 import { formatHours, productivityWeek, sessionProductivity } from './productivity';
 import { QuestTemplates } from './templates-ui';
-import { addBlockFor } from './life';
+import { addBlockFor, laterReminders, todayReminders } from './life';
 import type { BlockWhen } from './block-add';
 import { LadderPanel } from './ladder-ui';
 import { DragHandle, draftToProgression, FocusHabitAdd, HabitHints, HabitMonth, MinimumInput, PerDayInput, ProgressionInput, progressionDraft, RetiredHabits, weekShareText, type ProgressionDraft } from './habits-ui';
@@ -127,8 +133,8 @@ export function Onboarding({ game, onBack }: { game: Game; onBack?: () => void }
 // ---------- Hoy (Dashboard) ----------
 
 export function Dashboard({
-  game, go, focusQuest, guide,
-}: { game: Game; go: (t: Tab) => void; focusQuest: (q: Quest | null) => void; guide: string }) {
+  game, go, focusQuest, guide, startFocus,
+}: { game: Game; go: (t: Tab) => void; focusQuest: (q: Quest | null) => void; guide: string; startFocus?: (label: string) => void }) {
   const { state, act } = game;
   const now = useNow(30_000);
   const today = dayKey(now);
@@ -149,6 +155,12 @@ export function Dashboard({
   // el resto de «Las 3 de hoy» va debajo de la principal; las demás misiones, en Misiones
   const restPrio = prioQs.filter((q) => q.id !== heroPrio);
   const more = pending.filter((q) => q.id !== hero?.id && !priorityOf(state, today, q)).length;
+  const habitFold = useFold('hoy-habitos', true);
+  // Recordatorios manda; si deja hueco, se rellena con misiones (las que no están ya en Las 3 ni arriba).
+  const remCount = todayReminders(state, now).length;
+  const room = Math.max(2, state.habits.length - 2) - remCount;
+  const fillQuests = room > 0 ? pending.filter((q) => q.id !== hero?.id && !priorityOf(state, today, q) && !hasOpenChildren(state, q.id)).slice(0, room) : [];
+  const habitsDone = state.habits.filter((h) => isHabitDone(state, h.id, today)).length;
   const sssWeek = useSssWeek(now);
   const focus = sssWeek?.focus ?? weekFocus(state, now);
   const change = sssWeek?.change ?? currentChange(state, now);
@@ -164,9 +176,8 @@ export function Dashboard({
   return (
     <div className="screen">
       {!fresh && <TodayStrip state={state} now={now} />}
-      <WeeklyChronicle game={game} guide={guide} now={now} go={go} />
       <ReviewBanner state={state} now={now} guide={guide} />
-      <UpcomingEvents state={state} now={now} />
+      {!fresh && startFocus && <OnTimePanel state={state} now={now} start={startFocus} />}
       {healthFounded(state) && <SleepClockCard onRecord={() => openSystemHabit('health')} />}
       <section className="now" aria-labelledby="now-h" data-tour="now">
         <div className="now-top">
@@ -261,30 +272,55 @@ export function Dashboard({
           </>
         )}
       </section>
+      <WeeklyChronicle game={game} guide={guide} now={now} go={go} />
 
-      <div className={state.habits.length > 0 ? 'columns' : 'columns one'}>
-        <div className="col-stack">
-        <SssPanel game={game} />
-        <AcademyPanel state={state} now={now} />
-        {(pending.length > 0 || !fresh) && <TomorrowPanel game={game} now={now} />}
-        <RemindersPanel game={game} now={now} />
-        {/* en escritorio llena el hueco bajo los recordatorios; en el móvil baja tras los hábitos (CSS) */}
-        {!fresh && <div className="today-dayclose"><DayClose game={game} now={now} /></div>}
-        </div>
-
-        {state.habits.length > 0 && <section className="panel today-habits">
+      {/* Por orden de uso: hábitos a la izquierda; lo diario a la derecha. Las dos columnas acaban a la misma altura (CSS). */}
+      <div className={state.habits.length > 0 ? 'columns today-cols' : 'columns today-cols one'}>
+        {state.habits.length > 0 && <section className={`panel today-habits side-panel${habitFold.cls}`} aria-labelledby="hab-h">
           <header className="panel-head">
-            <h3>Hábitos de hoy</h3>
-            <button className="link" onClick={() => go('habitos')}>Gestionar <Icon name="arrow-right" /></button>
+            <h3 id="hab-h"><Icon name="nav-habitos" /> Hábitos de hoy</h3>
+            <span className="count mono" title="Hechos hoy">{habitsDone}/{state.habits.length}</span>
+            {habitFold.open && <button className="link" onClick={() => go('habitos')}>Gestionar <Icon name="arrow-right" /></button>}
+            {habitFold.button}
           </header>
-          <ul className="list" ref={habitList}>
+          {habitFold.open && <ul className="list side-list" ref={habitList}>
             {habitsInOrder(state, now).map((h) => (
               <HabitItem key={h.id} state={state} habit={h} now={now} compact onToggle={() => act((st) => toggleHabit(st, h.id, Date.now()), CAP_HABIT, { sound: 'habit' })}
                 onSetCount={(n) => act((st) => setHabitDayCount(st, h.id, n, Date.now()), CAP_HABIT, { sound: 'habit' })}
                 onToggleDay={(d) => act((st) => toggleHabit(st, h.id, Date.now(), d), CAP_HABIT, { sound: 'habit' })} onShield={(d) => spendHabitShield(game, h.id, d)} />
             ))}
-          </ul>
+          </ul>}
         </section>}
+
+        <div className="col-stack">
+        <UpcomingEvents state={state} now={now} />
+        <SssPanel game={game} />
+        <AcademyPanel state={state} now={now} />
+        {(remCount > 0 || laterReminders(state, now).length > 0 || fillQuests.length === 0) && <RemindersPanel game={game} now={now} />}
+        {fillQuests.length > 0 && (
+          <section className="panel today-fill" aria-labelledby="fill-h">
+            <header className="panel-head">
+              <h3 id="fill-h"><Icon name="nav-misiones" /> Misiones</h3>
+              <button className="link" onClick={() => go('misiones')}>Ver todas <Icon name="arrow-right" /></button>
+            </header>
+            <ol className="top3-list">
+              {fillQuests.map((q) => (
+                <li key={q.id}>
+                  <button className="check" aria-label={`Completar ${q.title}`} title="Completar misión" onClick={() => complete(q)}>✓</button>
+                  <span className="top3-title">{pathLabel(state, q) && <span className="item-path">{pathLabel(state, q)}</span>}{q.title}</span>
+                  <button className="ghost small" onClick={() => focusQuest(q)} title="Hacer Deep Work en esta misión"><Icon name="play" /> Foco</button>
+                </li>
+              ))}
+            </ol>
+          </section>
+        )}
+        </div>
+      </div>
+
+      {/* Lo del final del día: dos mitades iguales */}
+      <div className="today-evening">
+        {(pending.length > 0 || !fresh) && <TomorrowPanel game={game} now={now} />}
+        {!fresh && <DayClose game={game} now={now} />}
       </div>
 
       {!fresh && <HeroLine state={state} now={now} onOpen={() => go('personaje')} />}
@@ -318,7 +354,7 @@ function HeroLine({ state, now, onOpen }: { state: GameState; now: number; onOpe
         </span>
         <Icon name="arrow-right" />
       </button>
-      <RitualCTA state={state} now={now} />
+      <RitualCTA state={state} now={now} quiet />
     </section>
   );
 }
@@ -341,8 +377,9 @@ export function Quests({ game, focusQuest, startFocus }: { game: Game; focusQues
   const { state, act } = game;
   const now = useNow(60_000);
   // Las misiones de Academy (simulacros y tareas del plan) van en su propio apartado (Nicolas, 2026-12-11).
-  const pending = pendingQuests(state, now).filter((q) => !q.academy);
-  const roots = rootsInOrder(state, now).filter((q) => !q.academy);
+  // Los caminos de Project Zero van aparte: Hiperión encarga el paso y la sección «Caminos» (sss-paths.ts).
+  const roots = rootsInOrder(state, now).filter((q) => !q.academy && !q.sss);
+  const pathRoots = rootsInOrder(state, now).filter((q) => q.sss);
   const today0 = new Date(now); today0.setHours(0, 0, 0, 0);
   const academy = state.quests
     .filter((q) => q.academy && (!q.completedAt || q.completedAt >= today0.getTime()))
@@ -351,14 +388,14 @@ export function Quests({ game, focusQuest, startFocus }: { game: Game; focusQues
   const prio = priorityIds(state, dayKey(now));
   const [showScheduled, setShowScheduled] = useState(false);
   const [showAcadAll, setShowAcadAll] = useState(false);
-  const [view, setView] = useState<'list' | 'calendar'>(() => {
+  const [view, setView] = useState<'board' | 'calendar'>(() => {
     try {
-      return localStorage.getItem(VIEW_KEY) === 'calendar' ? 'calendar' : 'list';
+      return localStorage.getItem(VIEW_KEY) === 'calendar' ? 'calendar' : 'board';
     } catch {
-      return 'list';
+      return 'board';
     }
   });
-  function pickView(v: 'list' | 'calendar') {
+  function pickView(v: 'board' | 'calendar') {
     setView(v);
     try {
       localStorage.setItem(VIEW_KEY, v);
@@ -368,9 +405,9 @@ export function Quests({ game, focusQuest, startFocus }: { game: Game; focusQues
   }
   const toggle = (
     <div className="segmented view-toggle" role="radiogroup" aria-label="Vista de misiones">
-      {(['list', 'calendar'] as const).map((v) => (
+      {(['board', 'calendar'] as const).map((v) => (
         <button key={v} type="button" role="radio" aria-checked={view === v} className={view === v ? 'seg on' : 'seg'} onClick={() => pickView(v)}>
-          {v === 'list' ? <><Icon name="list" /> Lista</> : <><Icon name="calendar" /> Calendario</>}
+          {v === 'board' ? <><Icon name="flag" /> Tablón</> : <><Icon name="calendar" /> Calendario</>}
         </button>
       ))}
     </div>
@@ -384,6 +421,27 @@ export function Quests({ game, focusQuest, startFocus }: { game: Game; focusQues
       {toggle}
     </div>
   );
+  const renderOpen = (root: Quest, st: GameState = state) => (
+          <QuestNode state={st} quest={root} render={(q, extra) => (
+            <QuestItem
+              key={q.id}
+              quest={q}
+              {...extra}
+              kingdom={kingdomName(state, q.kingdomId)}
+              onComplete={() => act((st) => completeQuest(st, q.id, Date.now()), CAP_QUEST, questOpts(q))}
+              onUndo={() => act((st) => undoQuest(st, q.id))}
+              onStart={() => focusQuest(q)}
+              onEdit={q.sss ? undefined : (t, v) => act((st) => updateQuest(st, q.id, { title: t, ...v }))}
+              onDeadline={(d) => act((st) => setQuestDeadline(st, q.id, d))}
+              onRepeat={q.kingdomId ? undefined : (d) => act((st) => setQuestRepeat(st, q.id, d))}
+              onImpact={(v) => act((st) => setQuestImpact(st, q.id, v))}
+              priority={prio.includes(q.id)}
+              {...treeActions(act, q.id)}
+              onBlock={(w) => addBlock(game, { kind: 'quest', id: q.id }, q.title, w)}
+              onDelete={q.sss ? undefined : () => act((st) => deleteQuest(st, q.id))}
+            />
+          )} />
+  );
   if (view === 'calendar') {
     return (
       <div className="screen">
@@ -396,39 +454,15 @@ export function Quests({ game, focusQuest, startFocus }: { game: Game; focusQues
     <div className="screen">
       {title}
       <section className="panel" data-tour="quest-add">
-        <QuickAddQuest autoFocus onAdd={(t, ty, c) => act((st) => addQuest(st, t, ty, Date.now(), c))} />
+        <QuickAddQuest autoFocus compact onAdd={(t, ty, c) => act((st) => addQuest(st, t, ty, Date.now(), c))} />
         <QuestTemplates game={game} />
       </section>
       <CleanupPanel game={game} now={now} />
-      <TomorrowPanel game={game} now={now} />
-      <section className="panel">
-        <header className="panel-head"><h3>Pendientes</h3><span className="count mono">{pending.length}</span></header>
-        {roots.length === 0 ? <p className="empty">Nada pendiente. Crea una misión arriba.</p> : (
-          <ul className="list">
-            {roots.map((root) => (
-              <QuestNode key={root.id} state={state} quest={root} render={(q, extra) => (
-                <QuestItem
-                  key={q.id}
-                  quest={q}
-                  {...extra}
-                  kingdom={kingdomName(state, q.kingdomId)}
-                  onComplete={() => act((st) => completeQuest(st, q.id, Date.now()), CAP_QUEST, questOpts(q))}
-                  onUndo={() => act((st) => undoQuest(st, q.id))}
-                  onStart={() => focusQuest(q)}
-                  onEdit={(t, v) => act((st) => updateQuest(st, q.id, { title: t, ...v }))}
-                  onDeadline={(d) => act((st) => setQuestDeadline(st, q.id, d))}
-                  onRepeat={q.kingdomId ? undefined : (d) => act((st) => setQuestRepeat(st, q.id, d))}
-                  onImpact={(v) => act((st) => setQuestImpact(st, q.id, v))}
-                  priority={prio.includes(q.id)}
-                  {...treeActions(act, q.id)}
-                  onBlock={(w) => addBlock(game, { kind: 'quest', id: q.id }, q.title, w)}
-                  onDelete={() => act((st) => deleteQuest(st, q.id))}
-                />
-              )} />
-            ))}
-          </ul>
-        )}
-      </section>
+      <p className="hint board-hint">Arrastra un encargo para cambiar su importancia; púlsalo para verlo en grande y configurarlo.</p>
+      <PathStrip game={game} now={now} focusQuest={focusQuest} capNote={CAP_QUEST} questOpts={questOpts} />
+      <QuestBoard game={game} roots={roots} now={now} focusQuest={focusQuest} capNote={CAP_QUEST} questOpts={questOpts}
+        renderOpen={(root) => renderOpen(root)} />
+      <PathsSection roots={pathRoots} renderOpen={(root) => renderOpen(root, withoutOldPractice(state, now))} />
       {academy.length > 0 && (
         <section className="panel academy-quests" data-testid="academy-quests">
           <header className="panel-head"><h3><Icon name="books" /> Academy</h3><span className="count mono">{academy.filter((q) => !q.completedAt).length}</span></header>
@@ -493,6 +527,15 @@ interface SessionResult {
 
 const POMO_KEY = 'excelsior:pomodoro';
 const POMODOROS = [{ focus: 50, rest: 10 }, { focus: 90, rest: 30 }];
+const LAST_MODE_KEY = 'excelsior:dw-last'; // 'free' | '50/10' | '90/30'
+function lastMode(): string {
+  try {
+    const v = localStorage.getItem(LAST_MODE_KEY);
+    return v === '50/10' || v === '90/30' ? v : 'free';
+  } catch {
+    return 'free';
+  }
+}
 
 const PHASE_LABEL = { focus: 'Foco', break: 'Descanso', distraction: 'Distracción' } as const;
 
@@ -525,7 +568,7 @@ function RingFill({ r, progressAt }: { r: number; progressAt: (t: number) => num
   return <circle ref={ref} cx="140" cy="140" r={r} className="ring-fill" strokeDasharray={C} strokeDashoffset={C * (1 - progressAt(Date.now()))} transform="rotate(-90 140 140)" />;
 }
 
-export function DeepWork({ game, preselect, presetIntent = '', clearPreselect }: { game: Game; preselect: string | null; presetIntent?: string; clearPreselect: () => void }) {
+export function DeepWork({ game, preselect, presetIntent = '', autoStart = false, clearPreselect }: { game: Game; preselect: string | null; presetIntent?: string; autoStart?: boolean; clearPreselect: () => void }) {
   const { state, act } = game;
   const now = useNow(250);
   const [questId, setQuestId] = useState<string | null>(preselect);
@@ -555,8 +598,14 @@ export function DeepWork({ game, preselect, presetIntent = '', clearPreselect }:
   const timer = state.activeTimer;
   const linkedQuest = questId ? state.quests.find((q) => q.id === questId && !q.completedAt) : null;
   const finishing = useRef(false);
+  const last = lastMode();
 
   function start(pomodoro?: { focus: number; rest: number }) {
+    try {
+      localStorage.setItem(LAST_MODE_KEY, pomodoro ? `${pomodoro.focus}/${pomodoro.rest}` : 'free');
+    } catch {
+      /* ignorado */
+    }
     act((s) => startTimer(s, linkedQuest?.id ?? null, 0, Date.now(), { intent, pomodoro }));
     sfx.start();
     setResult(null);
@@ -564,6 +613,16 @@ export function DeepWork({ game, preselect, presetIntent = '', clearPreselect }:
     clearPreselect();
     finishing.current = false;
   }
+
+  // «Empezar Deep Work» desde Hoy o una misión: arranca ya, con el último modo usado.
+  const autoStarted = useRef(false);
+  useEffect(() => {
+    if (!autoStart || autoStarted.current) return;
+    autoStarted.current = true;
+    if (state.activeTimer) { clearPreselect(); return; }
+    const m = lastMode();
+    start(POMODOROS.find((p) => `${p.focus}/${p.rest}` === m));
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   function stop() {
     act((s) => {
@@ -762,6 +821,7 @@ export function DeepWork({ game, preselect, presetIntent = '', clearPreselect }:
           <span className="mode-icon" aria-hidden="true"><Icon name="timer" /></span>
           <span className="mode-title">Sesión libre</span>
           <span className="mode-sub">Cronómetro. Paras cuando quieras.</span>
+          <span className={last === 'free' ? 'primary wide' : 'secondary wide'}><Icon name="play" /> Empezar</span>
         </button>
         <div className="mode-card as-div">
           <span className="mode-icon" aria-hidden="true"><Icon name="repeat" /></span>
@@ -774,7 +834,7 @@ export function DeepWork({ game, preselect, presetIntent = '', clearPreselect }:
             ))}
           </div>
           <span className="mode-sub">Bloques largos para entrar en flow: {POMODOROS[pomo].focus} min de foco y {POMODOROS[pomo].rest} de descanso.</span>
-          <button className="primary wide" onClick={() => start(POMODOROS[pomo])}><Icon name="play" /> Empezar Pomodoro</button>
+          <button className={last === 'free' ? 'secondary wide' : 'primary wide'} onClick={() => start(POMODOROS[pomo])}><Icon name="play" /> Empezar Pomodoro</button>
         </div>
       </div>
       <AmbientPanel />
