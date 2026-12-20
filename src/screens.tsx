@@ -45,8 +45,8 @@ import { OnTimePanel } from './on-time-ui';
 import { SssPanel } from './sss-today-ui';
 import { QuestNode } from './tree-ui';
 import { QuestBoard } from './board-ui';
-import { PathStrip, PathsSection } from './paths-ui';
-import { withoutOldPractice } from './sss-paths';
+import { OfferStrip } from './paths-ui';
+import { pathStepToday, withoutOldPractice } from './sss-paths';
 import { effectiveDeadline, hasOpenChildren, pathLabel, treeProgress } from './tree';
 import { addSubQuest, rootsInOrder, splitIntoSessions } from './tree-actions';
 import { SessionEdit } from './session-ui';
@@ -377,9 +377,9 @@ export function Quests({ game, focusQuest, startFocus }: { game: Game; focusQues
   const { state, act } = game;
   const now = useNow(60_000);
   // Las misiones de Academy (simulacros y tareas del plan) van en su propio apartado (Nicolas, 2026-12-11).
-  // Los caminos de Project Zero van aparte: Hiperión encarga el paso y la sección «Caminos» (sss-paths.ts).
-  const roots = rootsInOrder(state, now).filter((q) => !q.academy && !q.sss);
-  const pathRoots = rootsInOrder(state, now).filter((q) => q.sss);
+  // Un camino aceptado sale como una tarjeta más mientras tenga el paso de hoy pendiente (sss-paths.ts).
+  const stepOf = (q: Quest) => (q.sss && !q.sss.stepId ? pathStepToday(state, q.id, now) : undefined);
+  const roots = rootsInOrder(state, now).filter((q) => !q.academy && (!q.sss || stepOf(q)));
   const today0 = new Date(now); today0.setHours(0, 0, 0, 0);
   const academy = state.quests
     .filter((q) => q.academy && (!q.completedAt || q.completedAt >= today0.getTime()))
@@ -459,10 +459,9 @@ export function Quests({ game, focusQuest, startFocus }: { game: Game; focusQues
       </section>
       <CleanupPanel game={game} now={now} />
       <p className="hint board-hint">Arrastra un encargo para cambiar su importancia; púlsalo para verlo en grande y configurarlo.</p>
-      <PathStrip game={game} now={now} focusQuest={focusQuest} capNote={CAP_QUEST} questOpts={questOpts} />
+      <OfferStrip game={game} now={now} />
       <QuestBoard game={game} roots={roots} now={now} focusQuest={focusQuest} capNote={CAP_QUEST} questOpts={questOpts}
-        renderOpen={(root) => renderOpen(root)} />
-      <PathsSection roots={pathRoots} renderOpen={(root) => renderOpen(root, withoutOldPractice(state, now))} />
+        stepOf={stepOf} renderOpen={(root) => renderOpen(root, root.sss ? withoutOldPractice(state, now) : state)} />
       {academy.length > 0 && (
         <section className="panel academy-quests" data-testid="academy-quests">
           <header className="panel-head"><h3><Icon name="books" /> Academy</h3><span className="count mono">{academy.filter((q) => !q.completedAt).length}</span></header>

@@ -1,12 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { completeQuest, createProfile, dayKey, emptyState, pendingQuests, undoQuest } from './game';
-import { activePathsFrom, linkPractice, pathAssignments, planPracticeOps, syncPathQuests, withoutOldPractice, type ActivePath, type PzGoal, type PzStep } from './sss-paths';
+import { acceptPath, activePathsFrom, linkPractice, pathOffers, pathStepToday, planPracticeOps, syncPathQuests, withoutOldPractice, type ActivePath, type PzGoal, type PzStep } from './sss-paths';
 import { reconcileSssXp, sssSourceId, type SssPractice } from './sss-today';
 import type { GameState } from './types';
 
 const now = new Date(2026, 11, 17, 12).getTime();
 const today = dayKey(now);
 const base = () => createProfile(emptyState(), 'Nico', [], now);
+const accept = (s: GameState, ps: ActivePath[]) => ps.reduce((st, p) => acceptPath(st, p, now), s);
 const goal = (id: string, patch: Partial<PzGoal> = {}): PzGoal => ({ id, title: `Camino ${id}`, path: true, status: 'activa', createdAt: 1, ...patch });
 const steps = (g: string, done = 0): PzStep[] => [0, 1, 2].map((i) => ({ id: `${g}-s${i}`, goalId: g, title: `Paso ${i}`, order: i, done: i < done, xp: 20 }));
 const path = (g: string, i = 0): ActivePath => ({ goalId: g, title: `Camino ${g}`, step: { id: `${g}-s${i}`, title: `Paso ${i}`, drill: '', xp: 20 } });
@@ -28,33 +29,39 @@ describe('caminos en «Ahora»', () => {
 });
 
 describe('caminos como encargos', () => {
-  it('crea la misión del camino y la submisión del paso, cada día, sin duplicar', () => {
-    const s = syncPathQuests(base(), [path('a')], now);
+  it('Hiperión lo ofrece; aceptar crea la misión del camino y la submisión, cada día', () => {
+    expect(syncPathQuests(base(), [path('a')], now)).toEqual(base());
+    expect(pathOffers(base(), [path('a')])).toHaveLength(1);
+    const s = accept(base(), [path('a')]);
     const parent = s.quests.find((q) => q.sss?.goalId === 'a' && !q.sss.stepId)!;
     const kid = kidOf(s, 'a');
     expect(kid.parentId).toBe(parent.id);
     expect(kid.repeat).toEqual([0, 1, 2, 3, 4, 5, 6]);
     expect(kid.xp).toBe(20);
     expect(pendingQuests(s, now).map((q) => q.id)).toContain(kid.id);
+    expect(pathOffers(s, [path('a')])).toHaveLength(0);
+    expect(acceptPath(s, path('a'), now)).toBe(s);
     expect(syncPathQuests(s, [path('a')], now)).toBe(s);
   });
-  it('paso superado en Project Zero: sale el siguiente con la misma repetición', () => {
-    let s = syncPathQuests(base(), [path('a')], now);
+  it('paso superado en Project Zero: se quita el viejo y se ofrece el siguiente con la misma repetición', () => {
+    let s = accept(base(), [path('a')]);
     const id = kidOf(s, 'a').id;
     s = { ...s, quests: s.quests.map((q) => (q.id === id ? { ...q, repeat: [1, 3, 5] } : q)) };
     s = syncPathQuests(s, [path('a', 1)], now);
-    const kid = kidOf(s, 'a');
-    expect(kid.sss?.stepId).toBe('a-s1');
-    expect(kid.repeat).toEqual([1, 3, 5]);
     expect(s.quests.some((q) => q.id === id)).toBe(false);
+    expect(pathOffers(s, [path('a', 1)])).toHaveLength(1);
+    s = acceptPath(s, path('a', 1), now);
+    expect(kidOf(s, 'a').sss?.stepId).toBe('a-s1');
+    expect(kidOf(s, 'a').repeat).toEqual([1, 3, 5]);
   });
-  it('camino fuera de «Ahora»: se cierra sin XP y se reabre si vuelve', () => {
-    let s = syncPathQuests(base(), [path('a')], now);
+  it('camino fuera de «Ahora»: se cierra sin XP; si vuelve, se ofrece otra vez', () => {
+    let s = accept(base(), [path('a')]);
     const xp = s.xp.length;
     s = syncPathQuests(s, [], now);
     expect(s.quests.filter((q) => q.sss && !q.completedAt)).toHaveLength(0);
     expect(s.xp.length).toBe(xp);
-    s = syncPathQuests(s, [path('a')], now);
+    expect(pathOffers(s, [path('a')])).toHaveLength(1);
+    s = acceptPath(s, path('a'), now);
     expect(s.quests.filter((q) => q.sss?.goalId === 'a' && !q.sss.stepId)).toHaveLength(1);
     expect(kidOf(s, 'a')).toBeTruthy();
   });
@@ -62,7 +69,7 @@ describe('caminos como encargos', () => {
 
 describe('prácticas de la submisión', () => {
   it('completar aquí guarda la práctica de hoy; enlazada, no da XP dos veces', () => {
-    let s = syncPathQuests(base(), [path('a')], now);
+    let s = accept(base(), [path('a')]);
     const id = kidOf(s, 'a').id;
     s = completeQuest(s, id, now).state;
     const ops = planPracticeOps(s, [], now);
@@ -77,7 +84,7 @@ describe('prácticas de la submisión', () => {
     expect(kidOf(s, 'a').sss?.practiceId).toBeUndefined();
   });
   it('marcada en Project Zero: la submisión se completa sola, una vez', () => {
-    let s = syncPathQuests(base(), [path('a')], now);
+    let s = accept(base(), [path('a')]);
     s = reconcileSssXp(s, [row()], now).state; // «Del camino» ya dio su XP
     const ops = planPracticeOps(s, [row()], now);
     const done = ops.state.quests.find((q) => q.sss?.practiceId === row().id)!;
@@ -87,7 +94,7 @@ describe('prácticas de la submisión', () => {
     expect(ops.push).toHaveLength(0);
   });
   it('deshacer aquí desmarca la práctica; desmarcar allí deshace la misión', () => {
-    let s = syncPathQuests(base(), [path('a')], now);
+    let s = accept(base(), [path('a')]);
     const id = kidOf(s, 'a').id;
     s = linkPractice(completeQuest(s, id, now).state, id, row().id);
     const undone = undoQuest(s, id);
@@ -99,11 +106,15 @@ describe('prácticas de la submisión', () => {
     // recién escrita desde aquí: una lectura vieja no la deshace
     expect(planPracticeOps(s, [row({ doneAt: null })], now, new Set([row().id])).state).toBe(s);
   });
-  it('Hiperión encarga un paso por camino y la vista quita repeticiones viejas', () => {
-    let s = syncPathQuests(base(), [path('a'), path('b')], now);
-    expect(pathAssignments(s, now).map((x) => x.step.sss?.stepId)).toEqual(['a-s0', 'b-s0']);
+  it('la tarjeta del camino marca el paso de hoy; la vista quita repeticiones viejas', () => {
+    let s = accept(base(), [path('a'), path('b')]);
+    const pa = s.quests.find((q) => q.sss?.goalId === 'a' && !q.sss.stepId)!;
+    expect(pathStepToday(s, pa.id, now)?.sss?.stepId).toBe('a-s0');
     const yesterday = now - 86_400_000;
     s = completeQuest(s, kidOf(s, 'a').id, yesterday).state;
+    expect(pathStepToday(s, pa.id, now)).toBeTruthy();
     expect(withoutOldPractice(s, now).quests.filter((q) => q.sss?.goalId === 'a' && q.completedAt)).toHaveLength(0);
+    s = completeQuest(s, kidOf(s, 'a').id, now).state;
+    expect(pathStepToday(s, pa.id, now)).toBeUndefined();
   });
 });

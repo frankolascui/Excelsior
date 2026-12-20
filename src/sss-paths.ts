@@ -1,9 +1,10 @@
 // Caminos de Project Zero como encargos (T2 del plan del núcleo, 2026-12-17).
 // Project Zero define QUÉ (el camino y su paso actual, tabla sss_plan, solo lectura aquí).
 // Excelsior decide CUÁNDO: el camino es una misión y el paso actual su submisión (repetición, bloque, Las 3).
+// Hiperión ofrece el paso actual de los caminos de «Ahora» (máx. 3) y tú lo aceptas (o «Ahora no», hasta mañana).
 // Completar la submisión guarda la práctica en sss_today; superar el paso en Project Zero cierra la
-// submisión y abre la del paso siguiente. Entran solos los caminos de «Ahora» (máx. 3).
-import { useEffect, useRef } from 'react';
+// submisión y Hiperión ofrece el siguiente.
+import { useEffect, useRef, useSyncExternalStore } from 'react';
 import type { GameState, Quest } from './types';
 import { cloudClient, getUserId, useCloud } from './cloud';
 import { completeQuest, dayKey, shiftDay, uid, undoQuest } from './game';
@@ -56,63 +57,91 @@ function dayAt(day: string): number {
 }
 
 /**
- * Pone las misiones al día con los caminos activos. Pura: devuelve el mismo estado si no cambia nada.
- * - Camino nuevo en «Ahora» → misión del camino + submisión del paso actual (cada día; la repetición se cambia aquí).
- * - Paso superado en Project Zero → la submisión pendiente del paso viejo se quita y sale la del siguiente,
- *   con la misma repetición e impacto.
+ * Pone al día los caminos que ya aceptaste. Pura: devuelve el mismo estado si no cambia nada.
+ * No crea encargos: Hiperión los ofrece (pathOffers) y tú los aceptas (acceptPath).
+ * - Paso superado en Project Zero → se quita la submisión pendiente del paso viejo; el nuevo se ofrece.
  * - Camino que sale de «Ahora» (o terminado) → se quita su submisión pendiente y la misión se cierra sin XP.
- *   Si vuelve, se reabre. El historial de repeticiones hechas se conserva.
+ * El historial de repeticiones hechas se conserva.
  */
 export function syncPathQuests(s: GameState, paths: ActivePath[], now: number): GameState {
   let quests = s.quests;
   let changed = false;
   const set = (next: Quest[]) => { quests = next; changed = true; };
   const active = new Map(paths.map((p) => [p.goalId, p]));
-  const taken = (id: string) => quests.some((q) => q.id === id);
 
-  // caminos que ya no están en «Ahora»
-  for (const parent of quests.filter((q) => isPathQuest(q) && !q.completedAt && !active.has(q.sss!.goalId))) {
-    const stale = quests.filter((q) => q.parentId === parent.id && isStepQuest(q) && !q.completedAt).map((q) => q.id);
-    if (stale.length) set(quests.filter((q) => !stale.includes(q.id)));
-    if (!quests.some((q) => q.parentId === parent.id && !q.completedAt)) {
-      set(quests.map((q) => (q.id === parent.id ? { ...q, completedAt: now } : q)));
+  for (const parent of quests.filter((q) => isPathQuest(q) && !q.completedAt)) {
+    const p = active.get(parent.sss!.goalId);
+    const open = quests.filter((q) => q.parentId === parent.id && isStepQuest(q) && !q.completedAt);
+    const stale = open.filter((q) => !p || q.sss!.stepId !== p.step.id);
+    if (stale.length) {
+      // se guarda cómo la tenías (repetición) para el paso siguiente
+      const rep = stale[0].repeat;
+      set(quests.filter((q) => !stale.includes(q)).map((q) => (q.id === parent.id && rep?.length ? { ...q, sss: { ...q.sss!, repeat: rep } } : q)));
     }
-  }
-
-  for (const p of paths) {
-    let parent = quests.find((q) => isPathQuest(q) && q.sss!.goalId === p.goalId);
-    if (!parent) {
-      parent = {
-        id: taken(`pz:${p.goalId}`) ? uid() : `pz:${p.goalId}`, title: p.title, type: 'daily', impact: 'medio',
-        createdAt: now, completedAt: null, sss: { goalId: p.goalId },
-      };
-      set([...quests, parent]);
-    } else if (parent.completedAt || parent.title !== p.title) {
-      const pid = parent.id;
-      set(quests.map((q) => (q.id === pid ? { ...q, title: p.title, completedAt: null } : q)));
-    }
-    const pid = parent.id;
-    const kids = quests.filter((q) => q.parentId === pid && isStepQuest(q));
-    const open = kids.filter((q) => !q.completedAt);
-    const keep = open.find((q) => q.sss!.stepId === p.step.id);
-    const stale = open.filter((q) => q !== keep);
-    if (stale.length) set(quests.filter((q) => !stale.includes(q)));
-    if (keep) {
-      if (keep.title !== p.step.title || keep.xp !== p.step.xp) {
-        set(quests.map((q) => (q.id === keep.id ? { ...q, title: p.step.title, xp: p.step.xp } : q)));
+    if (!p) {
+      if (!quests.some((q) => q.parentId === parent.id && !q.completedAt)) {
+        set(quests.map((q) => (q.id === parent.id ? { ...q, completedAt: now } : q)));
       }
       continue;
     }
-    // la submisión nueva hereda cómo la tenías (repetición e impacto) de la anterior
-    const tpl = stale[0] ?? kids.filter((q) => q.completedAt).sort((a, b) => b.completedAt! - a.completedAt!)[0];
-    const kid: Quest = {
-      id: taken(`pz:${p.step.id}`) ? uid() : `pz:${p.step.id}`, title: p.step.title, type: tpl?.type ?? 'daily',
-      impact: tpl?.impact ?? 'medio', xp: p.step.xp, repeat: tpl?.repeat?.length ? tpl.repeat : EVERY_DAY,
-      parentId: pid, createdAt: now, completedAt: null, sss: { goalId: p.goalId, stepId: p.step.id },
-    };
-    set([...quests, kid]);
+    if (parent.title !== p.title) set(quests.map((q) => (q.id === parent.id ? { ...q, title: p.title } : q)));
+    const keep = open.find((q) => q.sss!.stepId === p.step.id);
+    if (keep && (keep.title !== p.step.title || keep.xp !== p.step.xp)) {
+      set(quests.map((q) => (q.id === keep.id ? { ...q, title: p.step.title, xp: p.step.xp } : q)));
+    }
   }
   return changed ? { ...s, quests } : s;
+}
+
+/** Pasos que Hiperión te ofrece: caminos de «Ahora» cuyo paso actual aún no aceptaste. */
+export function pathOffers(s: GameState, paths: ActivePath[]): ActivePath[] {
+  return paths.filter((p) => !s.quests.some((q) => q.sss?.stepId === p.step.id && !q.completedAt && q.sss.goalId === p.goalId));
+}
+
+/**
+ * Aceptar el encargo: la misión del camino (nueva o reabierta) y la submisión del paso, cada día por defecto.
+ * Si ya aceptaste pasos de ese camino, hereda su repetición e impacto.
+ */
+export function acceptPath(s: GameState, p: ActivePath, now: number): GameState {
+  if (!pathOffers(s, [p]).length) return s;
+  let quests = s.quests;
+  const taken = (id: string) => quests.some((q) => q.id === id);
+  let parent = quests.find((q) => isPathQuest(q) && q.sss!.goalId === p.goalId);
+  if (!parent) {
+    parent = {
+      id: taken(`pz:${p.goalId}`) ? uid() : `pz:${p.goalId}`, title: p.title, type: 'daily', impact: 'medio',
+      createdAt: now, completedAt: null, sss: { goalId: p.goalId },
+    };
+    quests = [...quests, parent];
+  } else {
+    const pid = parent.id;
+    parent = { ...parent, title: p.title, completedAt: null };
+    quests = quests.map((q) => (q.id === pid ? parent! : q));
+  }
+  const pid = parent.id;
+  const tpl = quests.filter((q) => q.parentId === pid && isStepQuest(q)).sort((a, b) => b.createdAt - a.createdAt)[0];
+  const kid: Quest = {
+    id: taken(`pz:${p.step.id}`) ? uid() : `pz:${p.step.id}`, title: p.step.title, type: parent.type,
+    impact: parent.impact ?? 'medio', xp: p.step.xp, repeat: parent.sss?.repeat ?? (tpl?.repeat?.length ? tpl.repeat : EVERY_DAY),
+    parentId: pid, createdAt: now, completedAt: null, sss: { goalId: p.goalId, stepId: p.step.id },
+  };
+  return { ...s, quests: [...quests, kid] };
+}
+
+/** «Ahora no»: el paso no se vuelve a ofrecer hasta mañana (se guarda en este navegador). */
+const SKIP_KEY = 'excelsior:pz-skip';
+export function skippedToday(now: number): Record<string, string> {
+  try {
+    const all = JSON.parse(localStorage.getItem(SKIP_KEY) ?? '{}') as Record<string, string>;
+    const today = dayKey(now);
+    return Object.fromEntries(Object.entries(all).filter(([, d]) => d === today));
+  } catch {
+    return {};
+  }
+}
+export function skipOffer(stepId: string, now: number) {
+  try { localStorage.setItem(SKIP_KEY, JSON.stringify({ ...skippedToday(now), [stepId]: dayKey(now) })); } catch { /* ignorado */ }
+  bump();
 }
 
 export const practiceIdOf = (stepId: string, day: string) => `${stepId}:${day}`;
@@ -197,24 +226,27 @@ export function linkPractice(s: GameState, questId: string, practiceId: string):
   };
 }
 
-/** Pasos de caminos para hoy (lo que encarga Hiperión): una submisión por camino abierto. */
-export function pathAssignments(s: GameState, now: number): { parent: Quest; step: Quest }[] {
+/** La submisión que toca hoy de un camino aceptado (la que se marca desde su tarjeta). */
+export function pathStepToday(s: GameState, parentId: string, now: number): Quest | undefined {
   const today = dayKey(now);
-  const t0 = new Date(now); t0.setHours(0, 0, 0, 0);
-  const out: { parent: Quest; step: Quest }[] = [];
-  for (const parent of s.quests.filter((q) => isPathQuest(q) && !q.completedAt)) {
-    const kids = s.quests.filter((q) => q.parentId === parent.id && isStepQuest(q));
-    // hoy: la pendiente que toca hoy; si ya la hiciste, la hecha de hoy
-    const step = kids.find((q) => !q.completedAt && (!q.startsOn || q.startsOn <= today))
-      ?? kids.filter((q) => q.completedAt && q.completedAt >= t0.getTime()).sort((a, b) => b.completedAt! - a.completedAt!)[0];
-    if (step) out.push({ parent, step });
-  }
-  return out.slice(0, MAX_PATHS);
+  return s.quests.find((q) => q.parentId === parentId && isStepQuest(q) && !q.completedAt && (!q.startsOn || q.startsOn <= today));
 }
 
 // ---------- Lectura de Project Zero y sincronía ----------
 
 interface PlanBits { goals: PzGoal[]; steps: PzStep[] }
+
+// Caminos de «Ahora» leídos de Project Zero (para las ofertas de Hiperión).
+let activeCache: ActivePath[] = [];
+let cacheVersion = 0;
+const cacheListeners = new Set<() => void>();
+function bump() { cacheVersion++; cacheListeners.forEach((f) => f()); }
+const subscribeCache = (f: () => void) => { cacheListeners.add(f); return () => { cacheListeners.delete(f); }; };
+/** Caminos de «Ahora» (vacío sin cuenta o sin Project Zero). */
+export function useActivePaths(): ActivePath[] {
+  useSyncExternalStore(subscribeCache, () => cacheVersion);
+  return activeCache;
+}
 let missing = false;
 const AGAIN_MS = 5 * 60_000;
 
@@ -263,6 +295,8 @@ export function usePathSync(game: SyncGame) {
       void pull(true).catch(() => null);
       readPaths(userId, Date.now()).then((paths) => {
         if (!alive || !paths) return;
+        activeCache = paths;
+        bump();
         const g = ref.current;
         if (syncPathQuests(g.state, paths, Date.now()) !== g.state) g.act((st) => syncPathQuests(st, paths, Date.now()));
       }, () => {});

@@ -1,15 +1,17 @@
-/* Caminos de Project Zero en Misiones: franja de Hiperión y sección plegada. */
-.path-strip { display: grid; gap: 8px; padding: 12px 14px; border-left: 3px solid var(--c1); }
-.path-strip-head { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 0.9rem; }
+/* Encargos ofrecidos (Hiperión y los pasos de tus caminos), encima del Tablón. */
+.offer-strip { display: grid; gap: 10px; padding: 12px 14px; border-left: 3px solid var(--c1); }
+.offer-head { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 0.9rem; }
 .path-guide { display: inline-grid; place-items: center; width: 26px; height: 26px; border-radius: 50%;
   background: color-mix(in srgb, var(--c1) 16%, transparent); color: var(--c1); }
-.path-strip-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
-.path-strip-list li { display: flex; align-items: center; gap: 10px; min-width: 0; }
-.path-strip-list li.done .path-strip-title { text-decoration: line-through; opacity: 0.6; }
-.path-strip-txt { flex: 1; min-width: 0; display: flex; flex-direction: column; }
-.path-strip-title { overflow-wrap: anywhere; }
-.path-strip-xp { font-size: 0.78rem; color: var(--muted); white-space: nowrap; }
-.paths-fold .hint { margin-top: 0; }
+.offer-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.offer { display: flex; align-items: center; gap: 12px; min-width: 0; padding: 8px 10px; border-radius: 10px;
+  border: 1px dashed color-mix(in srgb, var(--c1) 35%, var(--line)); background: color-mix(in srgb, var(--c1) 4%, transparent); }
+.offer-txt { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.offer-title { overflow-wrap: anywhere; }
+.offer-xp { font-size: 0.78rem; color: var(--muted); white-space: nowrap; }
+.offer-actions { display: flex; gap: 6px; flex-shrink: 0; }
 @media (max-width: 640px) {
-  .path-strip-list li .ghost.small { padding-inline: 8px; }
+  .offer { flex-wrap: wrap; }
+  .offer-txt { flex-basis: calc(100% - 70px); }
+  .offer-actions { width: 100%; justify-content: flex-end; }
 }

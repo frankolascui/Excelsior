@@ -48,8 +48,9 @@ export interface Quest {
   /**
    * Camino de Project Zero (ver sss-paths.ts). Sin `stepId` es la misión del camino; con `stepId`, la submisión
    * del paso actual. `practiceId` = fila de sss_today que guardó esta repetición al completarse.
+   * `repeat` (solo en la del camino) = repetición del último paso, para el siguiente que aceptes.
    */
-  sss?: { goalId: string; stepId?: string; practiceId?: string };
+  sss?: { goalId: string; stepId?: string; practiceId?: string; repeat?: number[] };
 }
 
 /**

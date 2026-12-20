@@ -2,7 +2,7 @@
 // Arrastrar una tarjeta a otra franja cambia el impacto (setQuestImpact); no hay estado propio.
 import type { GameState, Impact, Quest } from './types';
 import { impactOf, questXp } from './game';
-import { effectiveDeadline } from './tree';
+import { descendants, effectiveDeadline } from './tree';
 
 export const BAND_ORDER: Impact[] = ['alto', 'medio', 'bajo'];
 export const BANDS: Record<Impact, { title: string; hint: string }> = {
@@ -34,20 +34,28 @@ export function sealFor(deadline: string | undefined, now: number): Seal | null 
   return { label, days, tone: days <= 2 ? 'rose' : 'amber' };
 }
 
-export interface Card { quest: Quest; seal: Seal | null; xp: number; subs: number }
+/** `step` = la submisión de hoy de un camino aceptado: la tarjeta la enseña y la marca a ella. */
+export interface Card { quest: Quest; seal: Seal | null; xp: number; subs: number; step?: Quest; deadline?: string }
+
+/** Fecha que ordena un encargo: la más cercana entre la suya, la heredada y la de sus submisiones pendientes. */
+export function boardDeadline(s: GameState, q: Quest): string | undefined {
+  return [effectiveDeadline(s, q), ...descendants(s, q.id).filter((d) => !d.completedAt).map((d) => d.deadline)]
+    .filter((d): d is string => !!d).sort()[0];
+}
 
 /** Franjas con sus tarjetas: primero lo que vence antes; sin fecha al final. */
-export function boardBands(s: GameState, roots: Quest[], now: number): Record<Impact, Card[]> {
+export function boardBands(s: GameState, roots: Quest[], now: number, stepOf: (q: Quest) => Quest | undefined = () => undefined): Record<Impact, Card[]> {
   const out: Record<Impact, Card[]> = { alto: [], medio: [], bajo: [] };
   for (const q of roots) {
-    const dl = effectiveDeadline(s, q);
+    const step = stepOf(q);
+    const dl = boardDeadline(s, q);
     out[impactOf(q)].push({
-      quest: q, seal: sealFor(dl, now), xp: questXp(q),
-      subs: s.quests.filter((x) => x.parentId === q.id && !x.completedAt).length,
+      quest: q, seal: sealFor(dl, now), xp: questXp(step ?? q), step, deadline: dl,
+      subs: step ? 0 : s.quests.filter((x) => x.parentId === q.id && !x.completedAt).length,
     });
   }
   for (const k of BAND_ORDER) {
-    out[k].sort((a, b) => (effectiveDeadline(s, a.quest) ?? '9999').localeCompare(effectiveDeadline(s, b.quest) ?? '9999') || a.quest.createdAt - b.quest.createdAt);
+    out[k].sort((a, b) => (a.deadline ?? '9999').localeCompare(b.deadline ?? '9999') || a.quest.createdAt - b.quest.createdAt);
   }
   return out;
 }
