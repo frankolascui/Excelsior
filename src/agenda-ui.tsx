@@ -18,6 +18,7 @@ import { Icon, plain } from './icons';
 import { shortDate } from './ui';
 import { SessionEdit } from './session-ui';
 import { createAcademyExam, deleteAcademyExam, pushAcademyExam, useAcademySubjects } from './academy-exams-cloud';
+import { useBackClose } from './back';
 
 export const WEEKDAY_NAMES = ['lun', 'mar', 'mié', 'jue', 'vie', 'sáb', 'dom'];
 
@@ -297,6 +298,7 @@ export function AgendaForm({ game, day, time, end: initialEnd, onDone, compact, 
 }
 
 function Sheet({ label, onClose, children }: { label: string; onClose: () => void; children: ReactNode }) {
+  useBackClose(true, onClose);
   const close = useRef(onClose);
   close.current = onClose;
   useEffect(() => {
@@ -328,6 +330,7 @@ const SCOPE_NAMES: Record<EditScope, string> = { one: 'Este evento', following: 
 /** Como en Google Calendar: a qué eventos de la serie se aplica el cambio (o el borrado). */
 export function ScopeDialog({ title, onPick, onCancel }: { title: string; onPick: (s: EditScope) => void; onCancel: () => void }) {
   const [scope, setScope] = useState<EditScope>('one');
+  useBackClose(true, onCancel);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onCancel();
     window.addEventListener('keydown', onKey);

@@ -813,13 +813,17 @@ export function pomodoroStatus(t: ActiveTimer, now: number) {
   return { done, focusLeft, restLeft };
 }
 
-/** Al acabar un pomodoro: lo cuenta y empieza el descanso. */
+/**
+ * Al acabar un pomodoro: lo cuenta y empieza el descanso. El bloque acaba cuando se cumplen sus minutos,
+ * no cuando vuelves a abrir la app: lo que pase después no cuenta como foco.
+ */
 export function pomodoroStep(s: GameState, now: number): GameState {
   const t = s.activeTimer;
   const st = t && pomodoroStatus(t, now);
   if (!t?.pomodoro || !st || (t.phase ?? 'focus') !== 'focus' || st.focusLeft > 0) return s;
   const done = st.done + 1;
-  const next = setPhase(s, 'break', now);
+  const over = timerTotals(t, now).focusMs - done * t.pomodoro.focus * 60_000;
+  const next = setPhase(s, 'break', Math.max(t.phaseStartedAt ?? t.startedAt, now - over));
   return { ...next, activeTimer: { ...next.activeTimer!, pomoDone: done, restMs: t.pomodoro.rest * 60_000 } };
 }
 
@@ -886,7 +890,8 @@ export interface StopResult extends ActionResult {
  * Solo el tiempo de foco da XP; en cuenta atrás, como mucho los minutos objetivo.
  */
 export function stopTimer(s: GameState, now: number): StopResult {
-  const t = s.activeTimer;
+  // si el bloque de Pomodoro ya acabó (app cerrada), se corta ahí antes de contar
+  const t = pomodoroStep(s, now).activeTimer;
   if (!t) return { state: s, xp: 0, session: null };
   const totals = timerTotals(t, now);
   let elapsed = Math.floor(totals.focusMs / 60000);

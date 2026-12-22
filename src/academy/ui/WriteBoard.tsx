@@ -10,6 +10,7 @@ import { Icon, type IconName } from './Icon';
 // Se guarda en este dispositivo y, con cuenta, en la nube (boardSync.ts): se ve en todos tus dispositivos.
 import { getUserId } from '../../cloud';
 import { readLocal, saveLocal, syncBoard, syncPendingBoards, type BoardStatus } from '../boardSync';
+import { useBackClose } from '../../back';
 import {
   emptyBoard, hitShape, hitStroke, isEmpty, moveItem, rebase, removeItem, sameDrawing, shapeBox, strokeBox, round, drawing,
   type BoardData as Board, type Box, type ItemRef, type Label, type Shape, type ShapeKind, type Stroke, type View,
@@ -135,6 +136,7 @@ function bounds(b: Board, ctx: CanvasRenderingContext2D | null) {
  * Mover: herramienta mano, espacio + arrastrar, rueda, o dos dedos. Ampliar: Ctrl + rueda, pellizco o los botones.
  */
 export function WriteBoard({ storageKey, onClose, title }: { storageKey: string; onClose: () => void; title?: string }) {
+  useBackClose(true, onClose);
   // Una copia de otra cuenta en este navegador no se enseña ni se sube.
   const [first] = useState(() => { const b = readLocal(storageKey); const uid = getUserId(); return b.uid && uid && b.uid !== uid ? { ...emptyBoard(), view: b.view } : b; });
   const [data, setData] = useState<Board>(() => drawing(first));

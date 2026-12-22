@@ -9,6 +9,7 @@ import { pathLabel } from './tree';
 import { Icon } from './icons';
 import { QuestScroll } from './board-scroll';
 import './board.css';
+import { useBackClose } from './back';
 
 type Game = ReturnType<typeof useGame>;
 const MODE_KEY = 'excelsior:board-mode';
@@ -42,6 +43,7 @@ export function QuestBoard({ game, roots, now, focusQuest, capNote, questOpts, r
   }
   const [open, setOpen] = useState<string | null>(null);
   const openRoot = open ? roots.find((q) => q.id === open) : undefined;
+  useBackClose(!!openRoot, () => setOpen(null));
   useEffect(() => {
     if (!openRoot) return;
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(null);

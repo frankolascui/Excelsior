@@ -4,6 +4,7 @@ import { useFold } from './fold';
 import { APP_VERSION } from './version';
 import { cmpVersion, majorOf, NEWS, newsGroups, newsToAnnounce, type NewsEntry } from './news';
 import { Icon } from './icons';
+import { useBackClose } from './back';
 
 const longDate = (d: string) => new Date(`${d}T12:00:00`).toLocaleDateString('es-ES', { day: 'numeric', month: 'long', year: 'numeric' });
 
@@ -21,6 +22,7 @@ function NewsBody({ entry }: { entry: NewsEntry }) {
 }
 
 function NewsDialog({ entry, onClose, onIndex }: { entry: NewsEntry; onClose: () => void; onIndex?: () => void }) {
+  useBackClose(true, onClose);
   return (
     <div className="overlay" role="dialog" aria-modal="true" aria-labelledby="news-h" onClick={onClose}>
       <div className="news-dialog" onClick={(e) => e.stopPropagation()}>
@@ -36,6 +38,7 @@ function NewsDialog({ entry, onClose, onIndex }: { entry: NewsEntry; onClose: ()
 
 /** Índice de todas las versiones (de la más nueva a la primera): al pulsar una se ve todo lo que trajo. */
 function NewsCenter({ initial, onClose }: { initial: string; onClose: () => void }) {
+  useBackClose(true, onClose);
   const [sel, setSel] = useState(initial);
   const entry = NEWS.find((n) => n.version === sel) ?? NEWS[0];
   return (

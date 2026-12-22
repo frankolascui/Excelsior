@@ -108,3 +108,21 @@
 .acad .plan-flags { display: flex; flex-wrap: wrap; gap: 6px; padding: 0 14px; margin: 4px 0 6px; }
 .acad .plan-flag { font-size: 13px; padding: 2px 10px; border-radius: 99px; background: var(--surface-2); color: var(--muted); }
 .acad .plan-flag.warn { color: var(--danger); }
+
+/* ---------- Móvil: que nada se salga ni quede bajo la barra ---------- */
+@media (max-width: 760px) {
+  .acad .binder-open, .acad .editor { grid-template-columns: minmax(0, 1fr); }
+  .acad .binder-open > *, .acad .sheet-area, .acad .sheet-area .stack { min-width: 0; }
+  .acad .sheet-area .stack { grid-template-columns: minmax(0, 1fr); }
+  /* Solo las pestañas del tema se deslizan de lado; el resto de la hoja no se mueve. */
+  .acad .mode-tabs { overflow-x: auto; scrollbar-width: none; }
+  .acad .mode-tabs button { flex: none; padding: 8px 10px; }
+
+  /* Repasando: sin la franja del juego, y los botones siempre a la vista sobre el menú. */
+  .acad:has(section.review) > .study-strip { display: none; }
+  .acad .flashcard { min-height: min(38dvh, 340px); }
+  .acad .review .reveal-row, .acad .review .grades {
+    position: sticky; bottom: calc(72px + env(safe-area-inset-bottom)); z-index: 5;
+    padding: 8px 0; background: var(--bg);
+  }
+}

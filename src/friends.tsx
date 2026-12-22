@@ -14,6 +14,7 @@ import { Icon } from './icons';
 import { InfoTip } from './infotip';
 import { inviteLink } from './invite';
 import { Fold } from './fold';
+import { useBackClose } from './back';
 
 export function Face({ p, size = 56 }: { p: Pick<PublicProfile, 'name' | 'photo' | 'avatar_index' | 'avatar_name'>; size?: number }) {
   return <AvatarPortrait tier={p.avatar_index} label={initialOf(p.name)} photo={p.photo ?? undefined} size={size} title={p.avatar_name} />;
@@ -36,6 +37,7 @@ function RelationButton({ game, p, rel }: { game: Game; p: PublicProfile; rel: R
 }
 
 export function ProfileDialog({ game, p, onClose }: { game: Game; p: PublicProfile; onClose: () => void }) {
+  useBackClose(true, onClose);
   const { rows } = useSocial();
   const me = useCloud().userId!;
   const rel = relationWith(me, p.user_id, rows);

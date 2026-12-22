@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Icon } from './Icon';
+import { useBackClose } from '../../back';
 
 interface T { s: number; x: number; y: number }
 const clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v));
@@ -77,6 +78,7 @@ export function ZoomLayer({ children, label, onClose, still }: {
     if (!(e.target as HTMLElement).closest('.zoom-content')) setTimeout(() => { if (lastTap.current === now) onClose(); }, 300);
   }
 
+  useBackClose(true, onClose);
   return createPortal(
     <div className="acad-zoom" role="dialog" aria-modal="true" aria-label={label}
       {...(still

@@ -2252,3 +2252,5 @@ body .info-pop { z-index: 320; }
 .today-cols :is(.academy-today-list, .reminders .item-meta, .hb-sub) { font-size: 12.5px; }
 .today-cols .ev-chip { font-size: 13px; }
 .today-cols .panel.academy-today button { padding: 6px 12px; }
+
+.still-there { max-width: 460px; margin: 0 auto; padding: 10px 14px; border: 1px solid #f0b429; border-radius: 12px; font-size: 0.9rem; text-align: center; }

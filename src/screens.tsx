@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { sureThen } from './confirm';
 import type { useGame } from './store';
 import type { BlockTask, FocusPhase, GameState, Impact, Quest, QuestType } from './types';
@@ -155,6 +155,7 @@ export function Dashboard({
   // el resto de «Las 3 de hoy» va debajo de la principal; las demás misiones, en Misiones
   const restPrio = prioQs.filter((q) => q.id !== heroPrio);
   const more = pending.filter((q) => q.id !== hero?.id && !priorityOf(state, today, q)).length;
+  const steadyHabits = useSteadyHabits(state, now);
   const habitFold = useFold('hoy-habitos', true);
   // Recordatorios manda; si deja hueco, se rellena con misiones (las que no están ya en Las 3 ni arriba).
   const remCount = todayReminders(state, now).length;
@@ -284,7 +285,7 @@ export function Dashboard({
             {habitFold.button}
           </header>
           {habitFold.open && <ul className="list side-list" ref={habitList}>
-            {habitsInOrder(state, now).map((h) => (
+            {steadyHabits.map((h) => (
               <HabitItem key={h.id} state={state} habit={h} now={now} compact onToggle={() => act((st) => toggleHabit(st, h.id, Date.now()), CAP_HABIT, { sound: 'habit' })}
                 onSetCount={(n) => act((st) => setHabitDayCount(st, h.id, n, Date.now()), CAP_HABIT, { sound: 'habit' })}
                 onToggleDay={(d) => act((st) => toggleHabit(st, h.id, Date.now(), d), CAP_HABIT, { sound: 'habit' })} onShield={(d) => spendHabitShield(game, h.id, d)} />
@@ -726,9 +727,17 @@ export function DeepWork({ game, preselect, presetIntent = '', autoStart = false
           <div className="ring-center">
             <span className="phase-pill">{resting ? (pomoSt!.restLeft === 0 ? 'Descanso terminado' : 'Descanso') : PHASE_LABEL[totals.phase]}</span>
             <span className="ring-time mono">{formatClock(shown)}</span>
-            <span className="ring-sub">{resting ? 'de descanso' : countdown || pomoSt ? 'quedan de foco' : 'de foco'} · +{Math.floor(totals.focusMs / 60000)} XP</span>
+            <span className="ring-sub">{resting ? 'de descanso' : countdown || pomoSt ? 'quedan de foco' : 'de foco'} · +{Math.min(XP_RULES.maxSessionMinutes, Math.floor(totals.focusMs / 60000)) * XP_RULES.deepWorkPerMinute} XP</span>
           </div>
         </div>
+
+        {/* Sesión olvidada: se pregunta en vez de seguir sumando en silencio. */}
+        {totals.focusMs >= XP_RULES.maxSessionMinutes * 60_000 && (
+          <p className="still-there" role="status"><strong>¿Seguías ahí?</strong> Solo cuentan {formatMinutes(XP_RULES.maxSessionMinutes)}. Si paraste antes, pulsa «Terminar sesión» y corrige la hora de fin.</p>
+        )}
+        {resting && timer.restMs && now - (timer.phaseStartedAt ?? now) > timer.restMs + 5 * 60_000 && (
+          <p className="still-there" role="status"><strong>¿Seguías ahí?</strong> El bloque acabó hace {formatMinutes(Math.floor((now - (timer.phaseStartedAt ?? now)) / 60_000))}. Solo cuento hasta ahí.</p>
+        )}
 
         <div className="focus-stats" aria-label="Tiempo de la sesión">
           <div><span className="mono">{formatClock(totals.breakMs)}</span><span>Descanso</span></div>
@@ -878,6 +887,16 @@ function spendHabitShield(game: Game, habitId: string, day: string) {
 
 const HABITS_IDEAL = { min: 4, max: 7 };
 
+/**
+ * El orden (pendientes arriba) se calcula al entrar, no al marcar: si la lista se moviera bajo el dedo,
+ * el segundo toque marcaría otro hábito. Vuelve a ordenarse al cambiar de día, de sección o de hábitos.
+ */
+function useSteadyHabits(state: GameState, now: number) {
+  const key = `${dayKey(now)}|${state.habits.map((h) => h.id).join()}`;
+  const ids = useMemo(() => habitsInOrder(state, now).map((h) => h.id), [key]); // eslint-disable-line react-hooks/exhaustive-deps
+  return ids.flatMap((id) => state.habits.find((h) => h.id === id) ?? []);
+}
+
 export function Habits({ game, guide }: { game: Game; guide: string }) {
   const { state, act } = game;
   const now = useNow(30_000);
@@ -888,7 +907,7 @@ export function Habits({ game, guide }: { game: Game; guide: string }) {
   const [minimum, setMinimum] = useState('');
   const [prog, setProg] = useState<ProgressionDraft>(() => progressionDraft());
   const [perDay, setPerDay] = useState(1);
-  const ordered = habitsInOrder(state, now);
+  const ordered = useSteadyHabits(state, now);
   const habitList = useHabitFlip<HTMLUListElement>();
   const doneIds = new Set(ordered.filter((h) => habitCleared(state, h, now)).map((h) => h.id));
   async function shareWeek() {

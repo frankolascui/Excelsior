@@ -4,6 +4,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { sfx } from '../sfx';
 import { Icon } from './Icon';
+import { useBackClose } from '../../back';
 
 interface ConfirmReq { kind: 'confirm'; title: string; message?: string; confirmLabel?: string; cancelLabel?: string; danger?: boolean; resolve: (v: boolean) => void }
 interface TextReq { kind: 'text'; title: string; label?: string; initial?: string; confirmLabel?: string; resolve: (v: string | null) => void }
@@ -25,6 +26,7 @@ export function DialogHost() {
   const [text, setText] = useState('');
   const inputRef = useRef<HTMLInputElement>(null);
   const okRef = useRef<HTMLButtonElement>(null);
+  useBackClose(!!req, () => close(false));
 
   useEffect(() => {
     show = (r) => { setReq(r); setText(r.kind === 'text' ? r.initial ?? '' : ''); sfx.open(); };

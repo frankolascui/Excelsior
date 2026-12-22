@@ -15,6 +15,7 @@ import { SleepClockCard } from './health-diary-ui';
 import { openSystemHabit } from './nav-state';
 import { TimeGrid } from './agenda-ui';
 import { shortDate, useNow } from './ui';
+import { useBackClose } from './back';
 
 const STEPS = ['Hoy', 'Mañana', 'Tú', 'Sueño'] as const;
 
@@ -34,6 +35,7 @@ export function DayClosePanel({ game, auto, onClose, onDismiss }: { game: Game; 
   const [picking, setPicking] = useState(false);
   const [times, setTimes] = useState<Record<string, string>>({});
   const last = step === steps.length - 1;
+  useBackClose(!auto, onDismiss);
 
   const pending = pendingToday(state, now);
   const habits = habitsToClose(state, now);

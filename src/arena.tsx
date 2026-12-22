@@ -25,6 +25,7 @@ import './arena.css';
 import { Fold } from './fold';
 import { InfoTip } from './infotip';
 import { Select } from './pickers';
+import { useBackClose } from './back';
 
 const BOSS_ICONS: IconName[] = ['dragon-head', 'snake', 'bull', 'wolf', 'lion', 'evil-eye', 'vortex', 'tornado', 'scorpion', 'eagle', 'spider', 'death-skull', 'ogre', 'zombie', 'shark', 'octopus'];
 
@@ -307,6 +308,7 @@ function TemplateCard({ t, state, now, full, onSummon }: { t: BossTemplate; stat
 function Overlay({ className, label, onClose, autoMs, children }: { className: string; label: string; onClose: () => void; autoMs: number; children: ReactNode }) {
   const btn = useRef<HTMLDivElement>(null);
   const close = useRef(onClose);
+  useBackClose(true, onClose);
   close.current = onClose;
   useEffect(() => {
     btn.current?.querySelector('button')?.focus();

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { SureHost } from './confirm';
+import { onLayer, useBackClose } from './back';
 import { HealthHandoff, hasHealthHandoff } from './health-handoff';
 import { APP_VERSION, APP_VERSION_LABEL } from './version';
 import { AchievementPopup } from './achievements-ui';
@@ -83,6 +84,7 @@ export default function App() {
   const [ritual, setRitual] = useState(false);
   const [sheet, setSheet] = useState<'more' | null>(null);
   const [folded, setFolded] = useState(loadFolded);
+  useBackClose(!!sheet, () => setSheet(null));
   // Cerrada, la barra asoma al llevar el cursor al borde izquierdo y se esconde poco después de quitarlo.
   const [peek, setPeek] = useState(false);
   const peekTimer = useRef<number>(0);
@@ -112,6 +114,7 @@ export default function App() {
   useEffect(() => onReviewRequest(() => setReview(true)), []);
   const avatar = avatarInfo(state, Date.now());
   const alerts = useSocialAlerts(game);
+  useBackClose(!!game.levelUp, game.dismissLevelUp);
 
   const closeBlocked = !!tour || ritual || review || !!game.levelUp || !!game.conflict || handoff || !introSeen || !!(cloud.email && !game.cloudChecked) || !state.profile;
 
@@ -174,14 +177,16 @@ export default function App() {
   useEffect(() => {
     const onHash = () => setTab(tabFromHash());
     window.addEventListener('hashchange', onHash);
-    return () => window.removeEventListener('hashchange', onHash);
+    window.addEventListener('popstate', onHash);
+    return () => { window.removeEventListener('hashchange', onHash); window.removeEventListener('popstate', onHash); };
   }, []);
 
   function go(to: Tab) {
     const t = alias(to);
     setTab(t);
     try {
-      history.replaceState(null, '', `#${t}`);
+      // Cada sección es una entrada del historial: «atrás» vuelve a la anterior. Desde una ventana, ocupa la suya.
+      history[onLayer() || location.hash === `#${t}` ? 'replaceState' : 'pushState'](null, '', `#${t}`);
     } catch {
       /* sin historial disponible */
     }
