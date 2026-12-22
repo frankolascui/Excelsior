@@ -893,7 +893,10 @@ export function stopTimer(s: GameState, now: number): StopResult {
   // si el bloque de Pomodoro ya acabó (app cerrada), se corta ahí antes de contar
   const t = pomodoroStep(s, now).activeTimer;
   if (!t) return { state: s, xp: 0, session: null };
-  const totals = timerTotals(t, now);
+  // y si el descanso automático terminó hace rato, la sesión acabó con él, no ahora
+  const restEnd = t.phase === 'break' && t.restMs ? (t.phaseStartedAt ?? now) + t.restMs : now;
+  const end = now - restEnd > 5 * 60_000 ? restEnd : now;
+  const totals = timerTotals(t, end);
   let elapsed = Math.floor(totals.focusMs / 60000);
   if (t.targetMinutes > 0) elapsed = Math.min(elapsed, t.targetMinutes);
   const minutes = Math.min(elapsed, XP_RULES.maxSessionMinutes);
@@ -906,7 +909,7 @@ export function stopTimer(s: GameState, now: number): StopResult {
     questId: quest?.id ?? null,
     label: quest?.title ?? t.intent ?? 'Deep Work libre',
     startedAt: t.startedAt,
-    endedAt: now,
+    endedAt: end,
     minutes,
     breakMinutes: Math.floor(totals.breakMs / 60000),
     distractionMinutes: Math.floor(totals.distractionMs / 60000),
@@ -917,9 +920,9 @@ export function stopTimer(s: GameState, now: number): StopResult {
   const amount = minutes * XP_RULES.deepWorkPerMinute;
   let state: GameState = { ...s, activeTimer: null, sessions: [...s.sessions, session] };
   state = withXp(state, {
-    at: now, amount, source: 'deepwork', sourceId: session.id, label: session.label
+    at: end, amount, source: 'deepwork', sourceId: session.id, label: session.label
   });
-  const focus = checkFocusHabit(state, now);
+  const focus = checkFocusHabit(state, end);
   return { state: focus.state, xp: amount + focus.xp, session, capped: elapsed > XP_RULES.maxSessionMinutes || focus.capped };
 }
 
