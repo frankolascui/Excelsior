@@ -2306,3 +2306,5 @@ b.cal-due { color: var(--c1); }
   .touring .main { padding-bottom: 60vh; }
 }
 .health-how .health-rules { margin-top: 10px; }
+.dw-base { display: flex; align-items: center; gap: 6px; margin: 2px 2px 0; }
+.dw-base b { color: var(--fg); }

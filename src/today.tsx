@@ -6,6 +6,7 @@ import { activeDayStreak } from './core';
 import { academyFounded, cardsToday, ACADEMY_HABIT_ID } from './academy-game';
 import { decayWarning, recentDecay } from './decay';
 import { formatMinutes } from './ui';
+import { deepWorkVsBase } from './dw-base';
 import { tasksToday } from './academy/study/plan';
 import { Icon, type IconName } from './icons';
 
@@ -37,6 +38,7 @@ export function TodayStrip({ state, now }: { state: GameState; now: number }) {
   const capped = questXp >= capQ || habitXp >= capH;
   const warn = decayWarning(state, now);
   const lost = recentDecay(state, now);
+  const dw = deepWorkVsBase(state, now);
   // La «x» oculta el aviso el resto del día; mañana vuelve si sigue haciendo falta.
   const [hideDay, setHideDay] = useState(() => { try { return localStorage.getItem('excelsior:decay-off'); } catch { return null; } });
   const hideNote = () => { try { localStorage.setItem('excelsior:decay-off', today); } catch { /* sin almacenamiento */ } setHideDay(today); };
@@ -55,6 +57,12 @@ export function TodayStrip({ state, now }: { state: GameState; now: number }) {
         extra={streak.days > 0 ? ` streak-tile${streak.today ? ' lit' : ' pending'}` : ''}
       />
     </section>
+    {dw && (
+      <p className="dw-base muted small-text" data-testid="dw-base">
+        <Icon name="hourglass" />
+        <span>Deep Work esta semana <b>{formatMinutes(dw.week)}</b> · base {formatMinutes(dw.base)}</span>
+      </p>
+    )}
     {(warn || (lost > 0 && xp === 0)) && hideDay !== today && (
       <p className="decay-note small-text" role="status" data-testid="decay-note">
         <Icon name="alert" />
