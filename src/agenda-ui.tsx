@@ -297,17 +297,19 @@ export function AgendaForm({ game, day, time, end: initialEnd, onDone, compact, 
   );
 }
 
-function Sheet({ label, onClose, children }: { label: string; onClose: () => void; children: ReactNode }) {
+export function Sheet({ label, onClose, children }: { label: string; onClose: () => void; children: ReactNode }) {
   useBackClose(true, onClose);
   const close = useRef(onClose);
   close.current = onClose;
+  const root = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && close.current();
+    // Con dos ventanas abiertas (una dentro de otra), Escape cierra solo la de arriba.
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && [...document.querySelectorAll('.sheet-bg')].pop() === root.current && close.current();
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, []);
   return (
-    <div className="sheet-bg" role="dialog" aria-modal="true" aria-label={label} onClick={(e) => e.target === e.currentTarget && onClose()}>
+    <div ref={root} className="sheet-bg" role="dialog" aria-modal="true" aria-label={label} onClick={(e) => e.target === e.currentTarget && onClose()}>
       <div className="sheet panel">
         <button className="icon-btn sheet-x" onClick={onClose} aria-label="Cerrar" title="Cerrar"><Icon name="x" /></button>
         {children}

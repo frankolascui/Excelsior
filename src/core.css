@@ -565,3 +565,18 @@ button.tg-session { font-family: inherit; justify-content: flex-start; align-ite
 .academy-today-txt { display: flex; align-items: center; gap: 6px; margin: 0; min-width: 0; font-size: 13px; }
 .panel.academy-today button { flex: none; padding: 6px 14px; }
 .dayclose-fold { flex: 1 0 100%; }
+
+/* «A su hora» y «Ajustar hoy» */
+.on-time-row { flex-wrap: wrap; }
+.on-time-row .academy-today-txt { flex: 1 1 220px; flex-wrap: wrap; }
+.on-time-actions { display: flex; gap: 8px; margin-left: auto; }
+.adjust { display: grid; gap: 10px; min-width: 0; }
+.adjust h2 { margin: 0; padding-right: 36px; }
+.adjust > .secondary { justify-self: start; }
+.adjust-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.adjust-list p { margin: 0 0 6px; }
+.adjust-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.adjust-undo { margin: 0; font-size: 13px; }
+.on-time-row .academy-today-txt { display: block; }
+.on-time-row .academy-today-txt > svg { vertical-align: -3px; margin-right: 6px; }
+@media (max-width: 480px) { .adjust-actions button.small { padding-inline: 10px; } }

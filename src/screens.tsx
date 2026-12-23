@@ -42,6 +42,7 @@ import { Icon } from './icons';
 import { MinimalTimer } from './minimal-timer';
 import { AcademyPanel, TodayStrip } from './today';
 import { OnTimePanel } from './on-time-ui';
+import { AdjustToday } from './adjust-today';
 import { SssPanel } from './sss-today-ui';
 import { QuestNode } from './tree-ui';
 import { QuestBoard } from './board-ui';
@@ -179,7 +180,7 @@ export function Dashboard({
     <div className="screen">
       {!fresh && <TodayStrip state={state} now={now} />}
       <ReviewBanner state={state} now={now} guide={guide} />
-      {!fresh && startFocus && <OnTimePanel state={state} now={now} start={startFocus} />}
+      {!fresh && startFocus && <OnTimePanel game={game} now={now} start={startFocus} />}
       {healthFounded(state) && <SleepClockCard onRecord={() => openSystemHabit('health')} />}
       <section className="now" aria-labelledby="now-h" data-tour="now">
         <div className="now-top">
@@ -579,6 +580,7 @@ export function DeepWork({ game, preselect, presetIntent = '', autoStart = false
   const [asking, setAsking] = useState<string | null>(null);
   const [intent, setIntent] = useState(presetIntent);
   const [mini, setMini] = useState(false);
+  const [adjusting, setAdjusting] = useState(false);
   const [pomo, setPomo] = useState(() => {
     try {
       return localStorage.getItem(POMO_KEY) === '90' ? 1 : 0;
@@ -601,13 +603,13 @@ export function DeepWork({ game, preselect, presetIntent = '', autoStart = false
   const finishing = useRef(false);
   const last = lastMode();
 
-  function start(pomodoro?: { focus: number; rest: number }) {
+  function start(pomodoro?: { focus: number; rest: number }, label = intent) {
     try {
       localStorage.setItem(LAST_MODE_KEY, pomodoro ? `${pomodoro.focus}/${pomodoro.rest}` : 'free');
     } catch {
       /* ignorado */
     }
-    act((s) => startTimer(s, linkedQuest?.id ?? null, 0, Date.now(), { intent, pomodoro }));
+    act((s) => startTimer(s, linkedQuest?.id ?? null, 0, Date.now(), { intent: label, pomodoro }));
     sfx.start();
     setResult(null);
     setIntent('');
@@ -705,6 +707,8 @@ export function DeepWork({ game, preselect, presetIntent = '', autoStart = false
             }}
           />
         )}
+        {adjusting && <AdjustToday game={game} now={now} onClose={() => setAdjusting(false)} />}
+        <button className="ghost small adjust-open" onClick={() => setAdjusting(true)}><Icon name="clock" /> Ajustar hoy</button>
         <button className="icon-btn mini-open" onClick={() => setMini(true)} aria-label="Vista mínima" title="Vista mínima"><Icon name="maximize" /></button>
         <p className="eyebrow">{eyebrow}</p>
         {title && <h1 className="focus-label">{title}</h1>}
@@ -783,6 +787,8 @@ export function DeepWork({ game, preselect, presetIntent = '', autoStart = false
           <p>Foco real = foco ÷ (foco + distracción) × 100.</p>
         </InfoTip>
       </div>
+
+      <OnTimePanel game={game} now={now} startLabel="Empezar" start={(label) => { const m = lastMode(); start(POMODOROS.find((p) => `${p.focus}/${p.rest}` === m), label); }} />
 
       {result && shown && (
         <section className="panel result" aria-live="polite">
