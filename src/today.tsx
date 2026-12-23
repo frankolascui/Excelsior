@@ -44,7 +44,7 @@ export function TodayStrip({ state, now }: { state: GameState; now: number }) {
     <>
     <section className="today-strip" aria-label="Tu día">
       <Tile icon="zap" value={`+${xp}`} label="XP hoy" sub={capped ? 'tope' : undefined} hot={xp > 0} />
-      <Tile icon="hourglass" value={formatMinutes(minutes)} label="de foco" hot={minutes > 0} />
+      <Tile icon="hourglass" value={formatMinutes(minutes).replace(/(\d+ h \d+) min$/, '$1')} label="de foco" hot={minutes > 0} />
       {due.length > 0 && <Tile icon="repeat" value={`${habitsDone}/${due.length}`} label="hábitos" ratio={habitsDone / due.length} hot={habitsDone === due.length} />}
       <Tile
         icon="flame"

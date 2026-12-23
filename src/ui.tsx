@@ -6,7 +6,7 @@ import { avatarInfo, formatNum } from './avatars';
 import { measures } from './measures';
 import type { IconName } from './icon-data';
 import {
-  daysUntil, CUSTOM_LIMITS, dayKey, deepWorkMinutesOnDay, FOCUS_HABIT_RULES, habitAtRisk, habitPausedOn, impactOf, TYPE_IMPACT, habitDayCount, habitStreak, habitWeekCount, habitXp, isHabitDone, levelInfo, QUEST_LABEL, repeatLabel, questXp, shiftDay, totalXp, XP_RULES,
+  addQuest, sameName, daysUntil, CUSTOM_LIMITS, dayKey, deepWorkMinutesOnDay, FOCUS_HABIT_RULES, habitAtRisk, habitPausedOn, impactOf, TYPE_IMPACT, habitDayCount, habitStreak, habitWeekCount, habitXp, isHabitDone, levelInfo, QUEST_LABEL, repeatLabel, questXp, shiftDay, totalXp, XP_RULES,
 } from './game';
 import { CustomizeToggle, InlineEdit, XpEditor, type CustomValue } from './customize';
 import { DatePicker, dayWords, ImpactPicker, RepeatPicker } from './pickers';
@@ -253,6 +253,16 @@ export function QuestItem({
 }
 
 const TYPES: QuestType[] = ['main', 'daily', 'side'];
+
+/** Crea la misión y, si ya tenías otra pendiente con el mismo nombre, lo dice (sin impedirlo). */
+export function addQuestTold(
+  game: { state: GameState; act: (fn: (s: GameState) => GameState) => unknown; toast: (text: string, tone?: 'xp' | 'info' | 'level', ms?: number) => void },
+  title: string, type: QuestType, opts?: Parameters<typeof addQuest>[4],
+) {
+  const twin = game.state.quests.find((q) => !q.completedAt && sameName(q.title, title));
+  game.act((s) => addQuest(s, title, type, Date.now(), opts));
+  if (twin) game.toast(`Ya tenías «${twin.title}» pendiente: ahora hay dos.`, 'info', 4500);
+}
 
 export function QuickAddQuest({
   onAdd, autoFocus = false, fixedDeadline, compact = false,

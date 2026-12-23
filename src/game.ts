@@ -659,6 +659,12 @@ export function addHabit(
   return { ...s, habits: [...s.habits, habit] };
 }
 
+/** El mismo nombre sin contar mayúsculas, tildes ni espacios de más. */
+export const sameName = (a: string, b: string): boolean => {
+  const n = (x: string) => x.normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().replace(/\s+/g, ' ').toLowerCase();
+  return n(a) === n(b);
+};
+
 /** Edita un hábito; los cambios valen para los próximos días (lo ya ganado no cambia). */
 export function updateHabit(s: GameState, id: string, patch: { name?: string; xp?: number; minimum?: string; perDay?: number }): GameState {
   return {

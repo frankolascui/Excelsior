@@ -4,7 +4,7 @@ import { sureThen } from './confirm';
 import { createPortal } from 'react-dom';
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type FormEvent, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react';
 import type { Game } from './screens';
-import type { CalendarEvent, EventKind, EventRepeat, GameState, Reminder, RepeatRule } from './types';
+import type { CalendarEvent, EventKind, EventRepeat, GameState, Quest, Reminder, RepeatRule } from './types';
 import { completeQuest, dayKey, pendingQuests, toggleHabit, uid, undoQuest } from './game';
 import {
   addEvent, addReminder, deleteEvent, deleteReminder, dueAlerts, EVENT_COLORS, EVENT_KINDS, eventColor, eventIcon, eventSpan, eventsOn, fromMin,
@@ -525,8 +525,8 @@ const snap = (m: number) => Math.round(m / SNAP) * SNAP;
  * y la línea de «ahora». Los eventos se arrastran para moverlos (también a otro día en la semana) y se estiran por abajo;
  * pulsar un hueco o arrastrar sobre él añade algo a esa hora.
  */
-export function TimeGrid({ game, days, now, onPickDay, startFocus }: {
-  game: Game; days: string[]; now: number; onPickDay?: (day: string) => void; startFocus?: (label: string) => void;
+export function TimeGrid({ game, days, now, onPickDay, startFocus, due, onDue }: {
+  game: Game; days: string[]; now: number; /** Misiones que vencen, por día: salen en «todo el día». */ due?: Map<string, Quest[]>; onDue?: (day: string) => void; onPickDay?: (day: string) => void; startFocus?: (label: string) => void;
 }) {
   const { state } = game;
   const today = dayKey(now);
@@ -673,7 +673,7 @@ export function TimeGrid({ game, days, now, onPickDay, startFocus }: {
 
       <div className="tg-row tg-allday">
         <span className="tg-gutter muted">todo el día</span>
-        {days.map((d) => <AllDay key={d} state={state} day={d} onOpen={(e) => setOpen({ id: e.id, day: d })} />)}
+        {days.map((d) => <AllDay key={d} state={state} day={d} due={due?.get(d)} onDue={onDue} onOpen={(e) => setOpen({ id: e.id, day: d })} />)}
       </div>
 
       <div className="tg-scroll" ref={scroller}>
@@ -718,12 +718,13 @@ export function TimeGrid({ game, days, now, onPickDay, startFocus }: {
   );
 }
 
-/** Fila de «todo el día»: solo eventos sin hora (misiones y recordatorios van en su panel, debajo del calendario). */
-function AllDay({ state, day, onOpen }: { state: GameState; day: string; onOpen: (e: CalendarEvent) => void }) {
+/** Fila de «todo el día»: eventos sin hora y misiones que vencen (pulsarlas abre su panel, debajo del calendario). */
+function AllDay({ state, day, due = [], onDue, onOpen }: { state: GameState; day: string; due?: Quest[]; onDue?: (day: string) => void; onOpen: (e: CalendarEvent) => void }) {
   const evs = eventsOn(state, day).filter((e) => !e.time);
   return (
     <div className="tg-cell">
       {evs.map((e) => <button key={e.id} className={`tg-chip ev-${e.kind}`} style={evStyle(e)} onClick={() => onOpen(e)}><Icon name={eventIcon(e.kind)} /> {eventLabel(e)}</button>)}
+      {due.map((q) => <button key={q.id} className="tg-chip cal-due" title={`Vence: ${q.title}`} onClick={() => onDue?.(day)}><Icon name="flag" /> {q.title}</button>)}
     </div>
   );
 }

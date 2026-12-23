@@ -54,7 +54,7 @@ export function ExamsPanel({ subjectId, topics }: { subjectId: string; topics: T
         <ul className="pages">
           {exams.length === 0 && (
             <li className="empty-state">
-              Aún no hay simulacros. Pide uno a la skill («hazme un simulacro de…»), y pégalo o suelta el .md aquí.
+              Aún no hay simulacros. Pide uno a tu IA («hazme un simulacro de…») y pega aquí el texto o suelta el archivo .md.
             </li>
           )}
           {exams.map((e) => {
@@ -145,7 +145,7 @@ function ImportExam({ subjectId, topics, onClose, onDone }: { subjectId: string;
     </>}>
       {!ready ? (
         <>
-          <DropZone accept=".md,.markdown,.txt,text/markdown" hint="el .md que te da la skill"
+          <DropZone accept=".md,.markdown,.txt,text/markdown" hint="el archivo .md del simulacro"
             onFiles={async ([f]) => { if (f) load(await f.text(), f.name); }} />
           <div className="or"><span>o pega el texto</span></div>
           <textarea rows={5} placeholder="Pega aquí el simulacro…" onPaste={(e) => { const t = e.clipboardData.getData('text'); if (t.trim()) { e.preventDefault(); load(t); } }} />

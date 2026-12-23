@@ -56,7 +56,7 @@ check(await page.isVisible('[data-testid="health-setup"] >> text=23:30'), 'cambi
 await page.click('[data-testid="found-health"]');
 await page.waitForSelector('[data-testid="night-form"]');
 const ess = await page.locator('.night-essential > *').evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().top)));
-check(ess.length === 6 && new Set(ess).size === 1, `los 6 campos de la noche en una línea (${ess.join(',')})`);
+check(ess.length === 3 && new Set(ess).size === 1, `los campos esenciales de la noche en una línea (${ess.join(',')})`);
 await page.click('.kingdom-back button:has-text("Mapa del reino")');
 await page.waitForTimeout(500);
 check(await page.isVisible('.realm-map .kingdom-node[aria-label^="Reino de la Salud"]'), 'el Reino de la Salud aparece en el mapa');

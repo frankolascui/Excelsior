@@ -21,13 +21,13 @@ import { sfx } from './sfx';
 import { confetti } from './confetti';
 import { XpChart } from './charts';
 import {
-  addHabit, addQuest, IMPACT_TYPE, cancelTimer, CUSTOM_LIMITS, maxPerWeek, updateHabit, updateQuest, completeQuest, createProfile, dayKey, deepWorkMinutesOnDay,
+  addHabit, addQuest, sameName, IMPACT_TYPE, cancelTimer, CUSTOM_LIMITS, maxPerWeek, updateHabit, updateQuest, completeQuest, createProfile, dayKey, deepWorkMinutesOnDay,
   deleteHabit, deleteQuest, focusPercent, habitStreakDays, levelInfo, pendingQuests, scheduledQuests, setQuestDeadline, setQuestRepeat, setPhase, timerTotals,
   pomodoroStatus, pomodoroStep, startTimer, stopTimer, suggest, questXp, setFocusHabit, FOCUS_HABIT_ID, PRIORITY_BONUS, impactOf, toggleHabit, setHabitDayCount, habitCleared, habitsInOrder, reorderHabits, totalXp, undoQuest, XP_RULES,
   isHabitDone,
 } from './game';
 import {
-  MeasureList, ConfirmButton, deadlineLabel, formatClock, shortDate, formatMinutes, HabitItem, LevelBar, QuestItem,
+  addQuestTold, MeasureList, ConfirmButton, deadlineLabel, formatClock, shortDate, formatMinutes, HabitItem, LevelBar, QuestItem,
   QuickAddQuest, useHabitFlip, useNow,
 } from './ui';
 import { HeroJournal, ReviewBanner, TimedGoals } from './ritual';
@@ -66,6 +66,7 @@ import { useSssWeek } from './sss-review';
 import { RitualCTA } from './ritual';
 import { IMPACTS, priorityIds, priorityOf, priorityQuests, pushToTomorrow, setQuestImpact } from './priorities';
 import { ACHIEVEMENTS } from './achievements';
+import { useBackClose, useTabAgain } from './back';
 
 export type Game = ReturnType<typeof useGame>;
 
@@ -229,7 +230,7 @@ export function Dashboard({
               <>
                 <h2>Crea tu primera misión.</h2>
                 <p className="now-sub">Algo concreto que quieras hacer hoy. Una sola línea basta.</p>
-                <QuickAddQuest onAdd={(t, ty, c) => act((st) => addQuest(st, t, ty, Date.now(), c))} />
+                <QuickAddQuest onAdd={(t, ty, c) => addQuestTold(game, t, ty, c)} />
               </>
             )}
             {s.kind === 'done' && (
@@ -261,7 +262,7 @@ export function Dashboard({
               <div className="now-foot">
                 {prioQs.length === 0 && pending.length > 0 && <button className="link" onClick={() => setPicking(true)}><Icon name="flag" /> Elegir las 3 de hoy</button>}
                 {more > 0 && <button className="link" onClick={() => go('misiones')}>{more} {more === 1 ? 'misión más' : 'misiones más'} <Icon name="arrow-right" /></button>}
-                <QuickCapture onAdd={(t) => act((st) => addQuest(st, t, 'daily', Date.now()))} />
+                <QuickCapture onAdd={(t) => addQuestTold(game, t, 'daily')} />
               </div>
             )}
             {(focus || change) && (
@@ -455,7 +456,7 @@ export function Quests({ game, focusQuest, startFocus }: { game: Game; focusQues
     <div className="screen">
       {title}
       <section className="panel" data-tour="quest-add">
-        <QuickAddQuest autoFocus compact onAdd={(t, ty, c) => act((st) => addQuest(st, t, ty, Date.now(), c))} />
+        <QuickAddQuest autoFocus compact onAdd={(t, ty, c) => addQuestTold(game, t, ty, c)} />
         <QuestTemplates game={game} />
       </section>
       <CleanupPanel game={game} now={now} />
@@ -920,6 +921,11 @@ export function Habits({ game, guide }: { game: Game; guide: string }) {
   function submit(e: FormEvent) {
     e.preventDefault();
     if (!name.trim()) return;
+    const twin = state.habits.find((h) => sameName(h.name, name));
+    if (twin) sureThen({ title: `Ya tienes el hábito «${twin.name}»`, message: '¿Quieres crear otro igual?', confirmLabel: 'Crear otro', icon: 'repeat' }, create);
+    else create();
+  }
+  function create() {
     const p = draftToProgression(prog, perWeek, perDay);
     act((s) => {
       const next = addHabit(s, name, Date.now(), { xp: custom.xp, perWeek, minimum, perDay });
@@ -1099,6 +1105,10 @@ export function Kingdoms({ game, focusQuest }: { game: Game; focusQuest: (q: Que
   const [openId, setOpenId] = useState<string | null>(navState.kingdom);
   const open = (id: string | null) => { navState.kingdom = id; setOpenId(id); window.scrollTo({ top: 0 }); };
   const current = state.kingdoms.find((k) => k.id === openId);
+  // «Atrás» sale de la ciudad a su reino y del reino al mapa; pulsar «Reinos» otra vez también lleva al mapa.
+  useBackClose(!!openId, () => open(null));
+  useBackClose(!!current?.parentId, () => open(state.kingdoms.some((k) => k.id === current?.parentId) ? current!.parentId! : null));
+  useTabAgain('reinos', () => open(null));
   function submit(e: FormEvent) {
     e.preventDefault();
     if (!name.trim()) return;

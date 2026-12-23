@@ -224,6 +224,12 @@ export function Tutorial({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tour, step]);
 
+  // Hueco abajo mientras dura: así lo señalado siempre puede subir por encima de la tarjeta del guía.
+  useEffect(() => {
+    document.documentElement.classList.add('touring');
+    return () => document.documentElement.classList.remove('touring');
+  }, []);
+
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
       if (e.key === 'Escape') onClose();

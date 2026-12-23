@@ -52,3 +52,14 @@ export function useBackClose(open: boolean, close: () => void): void {
     };
   }, [open]);
 }
+
+/** Pulsar en el menú la sección en la que ya estás: vuelve a su principio. */
+export function useTabAgain(tab: string, home: () => void): void {
+  const latest = useRef(home);
+  latest.current = home;
+  useEffect(() => {
+    const on = (e: Event) => { if ((e as CustomEvent<string>).detail === tab) latest.current(); };
+    window.addEventListener('excelsior:tab-again', on);
+    return () => window.removeEventListener('excelsior:tab-again', on);
+  }, [tab]);
+}

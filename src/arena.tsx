@@ -25,7 +25,7 @@ import './arena.css';
 import { Fold } from './fold';
 import { InfoTip } from './infotip';
 import { Select } from './pickers';
-import { useBackClose } from './back';
+import { useBackClose, useTabAgain } from './back';
 
 const BOSS_ICONS: IconName[] = ['dragon-head', 'snake', 'bull', 'wolf', 'lion', 'evil-eye', 'vortex', 'tornado', 'scorpion', 'eagle', 'spider', 'death-skull', 'ogre', 'zombie', 'shark', 'octopus'];
 
@@ -463,6 +463,8 @@ export function Arena({ game }: { game: Game }) {
   // La tienda va en su propia vista (como cada reino); al entrar en la Arena se ven los bosses.
   const [view, setViewState] = useState<'bosses' | 'shop'>('bosses');
   const setView = (v: 'bosses' | 'shop') => { setViewState(v); window.scrollTo({ top: 0 }); };
+  useBackClose(view === 'shop', () => setView('bosses'));
+  useTabAgain('arena', () => setView('bosses'));
 
   function showIntro(id: string) {
     remember(INTRO_KEY, id);

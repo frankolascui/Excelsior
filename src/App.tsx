@@ -186,7 +186,8 @@ export default function App() {
     setTab(t);
     try {
       // Cada sección es una entrada del historial: «atrás» vuelve a la anterior. Desde una ventana, ocupa la suya.
-      history[onLayer() || location.hash === `#${t}` ? 'replaceState' : 'pushState'](null, '', `#${t}`);
+      // Ya estás en esa sección con una ventana encima: al cerrarse, la ventana retira su entrada.
+      if (!(onLayer() && location.hash === `#${t}`)) history[onLayer() || location.hash === `#${t}` ? 'replaceState' : 'pushState'](null, '', `#${t}`);
     } catch {
       /* sin historial disponible */
     }
@@ -262,7 +263,7 @@ export default function App() {
     return (
       <button
         key={t.id} className={`nav-item${extra}${tab === t.id ? ' on' : ''}${open ? '' : ' locked'}`} aria-current={tab === t.id ? 'page' : undefined}
-        onClick={() => { go(t.id); setSheet(null); }} title={open ? `${t.label} · Ctrl + ↑ / ↓ para cambiar de sección` : `Se desbloquea en el nivel ${unlockLevel(t.id)}`}
+        onClick={() => { if (t.id === tab) dispatchEvent(new CustomEvent('excelsior:tab-again', { detail: t.id })); go(t.id); setSheet(null); }} title={open ? `${t.label} · Ctrl + ↑ / ↓ para cambiar de sección` : `Se desbloquea en el nivel ${unlockLevel(t.id)}`}
       >
         <span className="nav-glyph" aria-hidden="true"><Icon name={open ? t.glyph : 'lock'} /></span>
         <span className="nav-label">{t.label}</span>
@@ -426,6 +427,7 @@ export default function App() {
             ) : (
               <button className="primary big" onClick={game.dismissLevelUp} autoFocus>Seguir</button>
             )}
+            {(newlyUnlocked.length > 0 || avatar.ready) && <button className="ghost" onClick={game.dismissLevelUp}>Luego</button>}
           </div>
         </div>
       )}

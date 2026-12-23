@@ -18,20 +18,21 @@ function Medal({ a, locked = false }: { a: AchievementDef; locked?: boolean }) {
 
 /** Aviso al conseguir un logro; se van mostrando de uno en uno. */
 export function AchievementPopup({ queue, dismiss }: { queue: AchievementDef[]; dismiss: () => void }) {
-  const a = queue[0];
+  const n = queue.length;
+  // Todos a la vez en un aviso pequeño: en cadena tapaban la pantalla varios segundos.
   useEffect(() => {
-    if (!a) return;
-    const t = setTimeout(dismiss, 5200);
+    if (!n) return;
+    const t = setTimeout(dismiss, n > 1 ? 4500 : 3500);
     return () => clearTimeout(t);
-  }, [a, dismiss]);
-  if (!a) return null;
+  }, [n, dismiss]);
+  if (!n) return null;
+  const a = queue[0];
   return (
-    <button key={a.id} className={`achv-pop tier-${a.tier}`} onClick={dismiss} aria-live="assertive">
+    <button className={`achv-pop tier-${a.tier}`} onClick={dismiss} aria-live="polite">
       <Medal a={a} />
       <span className="achv-pop-text">
-        <span className="eyebrow"><Icon name="trophy" /> Logro desbloqueado · {TIER_LABEL[a.tier]}</span>
-        <strong className="achv-pop-name">{a.name}</strong>
-        <span className="muted small-text">{a.desc}</span>
+        <strong className="achv-pop-name">{n > 1 ? `${n} logros nuevos` : a.name}</strong>
+        <span className="muted small-text">{n > 1 ? queue.map((x) => x.name).join(' · ') : `Logro · ${a.desc}`}</span>
       </span>
     </button>
   );

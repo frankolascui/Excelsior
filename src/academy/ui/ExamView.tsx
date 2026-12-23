@@ -191,7 +191,7 @@ function Correct({ exam, subjectName, onSave }: { exam: Exam; subjectName: strin
           </div>
         </li>
       </ol>
-      <textarea className="correction-input" rows={8} value={correction} placeholder="Pega la corrección de Claude…"
+      <textarea className="correction-input" rows={8} value={correction} placeholder="Pega la corrección de tu IA…"
         onChange={(e) => {
           setCorrection(e.target.value);
           const g = gradeFromCorrection(e.target.value);

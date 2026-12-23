@@ -1,5 +1,5 @@
 // Panel de cierre del día: se abre solo en la franja que elijas (por defecto 20–23) y cierra todo de una pasada.
-import { useEffect, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { Game } from './screens';
 import { completeQuest, dayKey, isHabitDone, shiftDay, stopTimer, toggleHabit } from './game';
 import { sfx } from './sfx';
@@ -35,6 +35,8 @@ export function DayClosePanel({ game, auto, onClose, onDismiss }: { game: Game; 
   const [picking, setPicking] = useState(false);
   const [times, setTimes] = useState<Record<string, string>>({});
   const last = step === steps.length - 1;
+  const card = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => { card.current?.scrollTo({ top: 0 }); }, [step]); // cada paso empieza por su título
   useBackClose(!auto, onDismiss);
 
   const pending = pendingToday(state, now);
@@ -63,7 +65,7 @@ export function DayClosePanel({ game, auto, onClose, onDismiss }: { game: Game; 
 
   return (
     <div className="dc-overlay" role="dialog" aria-modal="true" aria-labelledby="dc-h" data-testid="dayclose-panel">
-      <div className={`overlay-card dc-card${step === 1 ? ' wide' : ''}`}>
+      <div ref={card} className={`overlay-card dc-card${step === 1 ? ' wide' : ''}`}>
         <div className="dc-bars" aria-hidden="true">
           {steps.map((s, i) => <span key={s} className={i < step ? 'on done' : i === step ? 'on' : ''} />)}
         </div>

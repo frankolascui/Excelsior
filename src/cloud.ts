@@ -1,6 +1,6 @@
 // Cuenta por email con código (Supabase) y copia de la partida en la nube.
 // localStorage sigue siendo la fuente inmediata; la nube es la copia que viaja entre dispositivos.
-import { createClient, type RealtimeChannel, type SupabaseClient, type Session } from '@supabase/supabase-js';
+import { createClient, type RealtimeChannel, type SupabaseClient } from '@supabase/supabase-js';
 import { useSyncExternalStore } from 'react';
 import type { GameState } from './types';
 import { SUPABASE_ANON_KEY, SUPABASE_URL } from './cloud-config';
@@ -88,13 +88,34 @@ export function useCloud(): CloudState {
   return useSyncExternalStore((l) => (listeners.add(l), () => listeners.delete(l)), () => cloud);
 }
 
-function applySession(s: Session | null) {
-  set({ email: s?.user.email ?? null, userId: s?.user.id ?? null, status: s ? cloud.status : 'off', ready: true });
+/** Cerrando sesión: una renovación que estaba a medias no vuelve a meterte. */
+let leaving = false;
+
+type Who = { id: string; email?: string };
+function applyUser(u: Who | null) {
+  set({ email: u?.email ?? null, userId: u?.id ?? null, status: u ? cloud.status : 'off', ready: true });
+}
+
+/**
+ * Tu cuenta según la sesión guardada en este navegador. Sin internet, Supabase no puede renovar una sesión caducada
+ * y dice que no hay ninguna, pero la deja guardada: sigues siendo tú. Si la sesión ya no vale de verdad, la borra.
+ */
+function storedUser(): Who | null {
+  try {
+    const u = JSON.parse(localStorage.getItem(AUTH_KEY) ?? 'null')?.user;
+    return typeof u?.id === 'string' ? { id: u.id, email: u.email } : null;
+  } catch {
+    return null;
+  }
 }
 
 if (cloudEnabled) {
-  sb().auth.getSession().then(({ data }) => applySession(data.session)).catch(() => set({ ready: true }));
-  sb().auth.onAuthStateChange((_e, s) => applySession(s));
+  sb().auth.getSession().then(({ data }) => applyUser(data.session?.user ?? storedUser())).catch(() => applyUser(storedUser()));
+  sb().auth.onAuthStateChange((e, s) => { if (leaving && s && e !== 'SIGNED_IN') return; applyUser(s?.user ?? (e === 'SIGNED_OUT' ? null : storedUser())); });
+  // Renovar sin conexión tarda hasta 30 s en rendirse: no se espera con la pantalla en blanco.
+  const early = () => { const u = cloud.ready ? null : storedUser(); if (u) applyUser(u); };
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) early();
+  else setTimeout(early, 3000);
 }
 
 // ---------- Login ----------
@@ -128,7 +149,13 @@ export async function verifyCode(email: string, code: string): Promise<string | 
  * (otros dispositivos y otras apps de la misma cuenta, como Project Zero).
  */
 export async function signOut() {
-  await sb().auth.signOut({ scope: 'local' });
+  leaving = true;
+  const done = sb().auth.signOut({ scope: 'local' }).catch(() => undefined);
+  // Sin internet y con la sesión caducada, Supabase no la borra (y tarda en decirlo): se borra aquí igualmente.
+  const clean = () => { localStorage.removeItem(AUTH_KEY); applyUser(null); };
+  await Promise.race([done, new Promise((r) => setTimeout(r, 2500))]);
+  if (storedUser()) clean();
+  void done.then(() => { leaving = false; if (!cloud.userId) localStorage.removeItem(AUTH_KEY); });
 }
 
 // ---------- Partida en la nube ----------

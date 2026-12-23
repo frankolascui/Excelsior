@@ -71,6 +71,9 @@ export function NightForm({ game, day, onDone }: { game: Game; day: string; onDo
   const showPerc = percDone < PERC_NOCHES || !!n.percibido.dormido || !!n.percibido.despertar;
   const hasDetails = !!(n.percibido.dormido || n.percibido.despertar || PHASES.some((p) => n.reloj.fases_min[p.k] != null) || ['estres', 'despertares', 'despierto_noche_min', 'siesta_min', 'ultima_cafeina', 'ultima_comida', 'pantalla_ultima_hora', 'ejercicio', 'luz_natural', 'notas'].some((k) => n.preguntas[k] != null));
   const [open, setOpen] = useState(hasDetails);
+  // Los datos del reloj salen abiertos si sueles apuntarlos (alguna de tus últimas 7 noches) o si esta ya los tiene.
+  const usesClock = (x: Night) => !!(x.reloj.dormido || x.reloj.despertar || x.reloj.total_dormido_min != null);
+  const [clockOpen, setClockOpen] = useState(() => usesClock(n) || [...nights].sort((a, b) => b.fecha.localeCompare(a.fecha)).slice(0, 7).some(usesClock));
 
   const update = (f: (x: Night) => Night) => setN((x) => {
     const next = f(x);
@@ -127,10 +130,6 @@ export function NightForm({ game, day, onDone }: { game: Game; day: string; onDo
       <div className="night-grid night-essential">
         <label className="field"><span>Me metí en la cama</span><TimeField id="night-cama" near={bedtimeGoal(settings)} label="Me metí en la cama" value={n.percibido.cama ?? ''} onChange={(v) => P('cama', v)} /></label>
         <label className="field"><span>Me levanté</span><TimeField id="night-levantado" near={settings.levantar} label="Me levanté" value={n.percibido.levantado ?? ''} onChange={(v) => P('levantado', v)} /></label>
-        <label className="field"><span>Me dormí (reloj)</span><TimeField id="night-dormido" near={bedtimeGoal(settings)} label="Me dormí (reloj)" value={n.reloj.dormido ?? ''} onChange={(v) => R('dormido', v)} /></label>
-        <label className="field"><span>Me desperté (reloj)</span><TimeField id="night-despertar" near={settings.levantar} label="Me desperté (reloj)" value={n.reloj.despertar ?? ''} onChange={(v) => R('despertar', v)} /></label>
-        <div className="field"><span>Total dormido (Salud)</span>
-          <HM id="night" label="Total dormido" value={n.reloj.total_dormido_min} onChange={(v) => update((x) => ({ ...x, reloj: { ...x.reloj, total_dormido_min: v } }))} /></div>
         <label className="field"><span>Peso (kg)</span><input id="night-peso" type="text" inputMode="decimal" value={rawPeso} placeholder="opcional" maxLength={6}
           onChange={(e) => { setRawPeso(e.target.value); setConfirmSig(null); saveDraft(n, e.target.value); }} /></label>
       </div>
@@ -147,6 +146,15 @@ export function NightForm({ game, day, onDone }: { game: Game; day: string; onDo
             ))}
           </div></div>
       </div>
+      <details className="night-more night-clock" open={clockOpen} onToggle={(e) => setClockOpen((e.target as HTMLDetailsElement).open)} data-testid="night-clock">
+        <summary><span className="eyebrow">Datos del reloj (opcional)</span> <span className="muted small-text">Horas dormidas y eficiencia</span></summary>
+        <div className="night-more-body">
+          <div className="night-grid">
+        <label className="field"><span>Me dormí (reloj)</span><TimeField id="night-dormido" near={bedtimeGoal(settings)} label="Me dormí (reloj)" value={n.reloj.dormido ?? ''} onChange={(v) => R('dormido', v)} /></label>
+        <label className="field"><span>Me desperté (reloj)</span><TimeField id="night-despertar" near={settings.levantar} label="Me desperté (reloj)" value={n.reloj.despertar ?? ''} onChange={(v) => R('despertar', v)} /></label>
+        <div className="field"><span>Total dormido (Salud)</span>
+          <HM id="night" label="Total dormido" value={n.reloj.total_dormido_min} onChange={(v) => update((x) => ({ ...x, reloj: { ...x.reloj, total_dormido_min: v } }))} /></div>
+          </div>
       <p className="muted small-text">Las horas del reloj y el total salen de Salud → Sueño. Puedes cambiar de app: lo que escribes se guarda como borrador.</p>
 
       <div className="night-live" aria-live="polite">
@@ -156,6 +164,8 @@ export function NightForm({ game, day, onDone }: { game: Game; day: string; onDo
         {showPerc && cell(fmtHm(calc.sueno_percibido_min), 'lo que crees')}
         {showPerc && cell(err == null ? '—' : `${err > 0 ? '+' : ''}${err} min`, 'error al dormirte')}
       </div>
+        </div>
+      </details>
       {avisos.length > 0 && <ul className="night-avisos" data-testid="night-avisos">{avisos.map((a) => <li key={a}>{a}</li>)}</ul>}
 
       <details className="night-more" open={open} onToggle={(e) => setOpen((e.target as HTMLDetailsElement).open)}>
