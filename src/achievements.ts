@@ -6,6 +6,7 @@ import { avatarInfo } from './avatars';
 import { deepWorkLevel, healthLevel } from './measures';
 import { bossStatus } from './bosses';
 import { kingdomFinished } from './kingdoms';
+import { isPathBuilding } from './areas';
 import { dayKey, habitStreakDays, levelInfo, totalXp } from './game';
 
 export type AchievementTier = 'bronce' | 'plata' | 'oro' | 'leyenda';
@@ -62,7 +63,7 @@ export function stats(s: GameState, now: number): Stats {
     dwBestSession: Math.max(0, ...s.sessions.map((x) => x.minutes)),
     pomodoros: s.sessions.reduce((n, x) => n + (x.pomodoros ?? 0), 0),
     xpBestDay: Math.max(0, ...byDay.values()),
-    quests: s.quests.filter((q) => q.completedAt).length,
+    quests: s.quests.filter((q) => q.completedAt && !isPathBuilding(q)).length,
     mainQuests: s.quests.filter((q) => q.completedAt && q.type === 'main').length,
     bestStreak: Math.max(0, ...s.habits.map((h) => habitStreakDays(s, h.id, now))),
     level: levelInfo(totalXp(s)).level,

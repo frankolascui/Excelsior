@@ -231,8 +231,11 @@ export interface Kingdom {
   closedAt?: number;
   /** Si tiene, es una ciudad de ese reino (p. ej. «Calculadora» dentro de «Programación»). Sin él, es un reino. */
   parentId?: string;
-  /** Reino de un camino de Project Zero: crece solo, una construcción por paso superado (sss-paths.ts). */
-  sss?: { goalId: string };
+  /**
+   * Crece solo con los caminos de Project Zero (sss-paths.ts): `block` = uno de los 6 reinos de la vida; `area` = uno
+   * de sus subreinos, con `left` pasos por superar. `goalId` = reino por camino (formato del 20-dic, se convierte solo).
+   */
+  sss?: { block?: string; area?: string; left?: number; goalId?: string };
 }
 
 /** Meta personal medible (dinero, peso, personas…) que se exige para desbloquear un avatar. */
@@ -321,6 +324,8 @@ export interface GameState {
   kingdoms: Kingdom[];
   /** Reino de la Salud (V3): obras levantadas por constancia. Las noches viven aparte (health.ts). */
   health?: { works: { id: string; kind: 'templo' | 'reloj' | 'palestra' | 'balanza'; week: string; at: number }[] };
+  /** Área que elegiste para un camino de Project Zero (goalId → área, ver areas.ts). Sin entrada, la propuesta. */
+  pathAreas?: Record<string, string>;
   goals: Goal[];
   /** Plantillas de misión propias (las prehechas viven en el código). */
   questTemplates?: QuestTemplate[];

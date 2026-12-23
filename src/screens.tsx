@@ -46,7 +46,7 @@ import { AdjustToday } from './adjust-today';
 import { SssPanel } from './sss-today-ui';
 import { QuestNode } from './tree-ui';
 import { QuestBoard } from './board-ui';
-import { OfferStrip } from './paths-ui';
+import { AreaPaths, OfferStrip } from './paths-ui';
 import { pathStepToday, withoutOldPractice } from './sss-paths';
 import { effectiveDeadline, hasOpenChildren, pathLabel, treeProgress } from './tree';
 import { addSubQuest, rootsInOrder, splitIntoSessions } from './tree-actions';
@@ -1150,7 +1150,7 @@ export function Kingdoms({ game, focusQuest }: { game: Game; focusQuest: (q: Que
         <div className="kingdom-back">
           <button className="ghost" onClick={() => open(realm?.id ?? null)}><Icon name="chevron-left" /> {realm?.name ?? 'Mapa del reino'}</button>
           {siblings.length > 1 && (
-            <div className="kingdom-tabs" role="tablist" aria-label={`Ciudades de ${realm?.name ?? 'este reino'}`}>
+            <div className="kingdom-tabs" role="tablist" aria-label={`${realm?.sss ? 'Subreinos' : 'Ciudades'} de ${realm?.name ?? 'este reino'}`}>
               {siblings.map((k) => (
                 <button key={k.id} type="button" role="tab" aria-selected={k.id === current.id} className={k.id === current.id ? 'chip-btn on' : 'chip-btn'} onClick={() => open(k.id)}>{k.name}</button>
               ))}
@@ -1158,6 +1158,7 @@ export function Kingdoms({ game, focusQuest }: { game: Game; focusQuest: (q: Que
           )}
         </div>
         <KingdomCard key={current.id} game={game} kingdomId={current.id} focusQuest={focusQuest} />
+        {current.sss?.area && <AreaPaths game={game} area={current.sss.area} />}
       </div>
     );
   }
@@ -1185,12 +1186,10 @@ export function Kingdoms({ game, focusQuest }: { game: Game; focusQuest: (q: Que
           const found = () => { const el = document.getElementById('new-city'); el?.scrollIntoView({ block: 'center', behavior: 'smooth' }); el?.focus({ preventScroll: true }); };
           const shelf = (
             <>
-              <RealmIsoMap name={current.name} cities={mapCities} onSelect={(id) => open(id)} onFound={current.closedAt ? undefined : found} />
-              {!current.closedAt && <CityForm onCreate={(n) => { const next = addKingdom(state, n, Date.now(), current.id); act(() => next); open(next.kingdoms.at(-1)!.id); }} />}
+              <RealmIsoMap name={current.name} cities={mapCities} onSelect={(id) => open(id)} onFound={current.closedAt || current.sss ? undefined : found} />
+              {!current.closedAt && !current.sss && <CityForm onCreate={(n) => { const next = addKingdom(state, n, Date.now(), current.id); act(() => next); open(next.kingdoms.at(-1)!.id); }} />}
             </>
           );
-          // reino de un camino: sin ciudades, solo su escena (crece con los pasos)
-          if (current.sss) return <KingdomCard key={current.id} game={game} kingdomId={current.id} focusQuest={focusQuest} />;
           return buildings(state, current.id).length === 0
             ? <KingdomCard key={current.id} game={game} kingdomId={current.id} focusQuest={focusQuest} shelf={shelf} />
             : (
@@ -1207,7 +1206,7 @@ export function Kingdoms({ game, focusQuest }: { game: Game; focusQuest: (q: Que
     <div className="screen">
       <div className="with-info">
         <h1 className="screen-title">Reinos</h1>
-        <InfoTip label="Cómo funcionan los reinos"><p>Un reino es un área grande (Programación) y sus ciudades son proyectos concretos (Calculadora, Temporizador). Cada tarea es una construcción y la ciudad crece al completarlas: aldea (1), villa (3), ciudad amurallada (6) y reino glorioso (10). Desde villa, cada construcción levantada paga 10 monedas de tributo. Cuando un proyecto acabe, ciérralo y quedará como monumento. Pulsa un reino en el mapa para entrar y ver sus ciudades.</p></InfoTip>
+        <InfoTip label="Cómo funcionan los reinos"><p>Un reino es un área grande (Programación) y sus ciudades son proyectos concretos (Calculadora, Temporizador). Cada tarea es una construcción y la ciudad crece al completarlas: aldea (1), villa (3), ciudad amurallada (6) y reino glorioso (10). Desde villa, cada construcción levantada paga 10 monedas de tributo. Cuando un proyecto acabe, ciérralo y quedará como monumento. Pulsa un reino en el mapa para entrar y ver sus ciudades.</p><p>Si tienes caminos en Project Zero, verás también seis reinos (Cuerpo, Dinero, Mente, Relaciones, Espíritu y Vida) con sus subreinos. Crecen solos: cada paso superado es una construcción.</p></InfoTip>
       </div>
       <RealmMap state={state} onSelect={(id) => open(id)} />
       <div className="kingdom-tabs kingdom-pick" aria-label="Entrar en un reino">
@@ -1245,7 +1244,7 @@ function KingdomCard({ game, kingdomId, focusQuest, capital = false, shelf }: { 
   const all = buildings(state, kingdomId).sort((a, b) => a.createdAt - b.createdAt);
   const pending = all.filter((q) => !q.completedAt);
   const built = all.filter((q) => q.completedAt);
-  const toBuild = shelf ? (p as { total: number }).total - p.built : pending.length;
+  const toBuild = shelf || kingdom.sss ? p.total - p.built : pending.length;
   const bonus = kingdomBonus(state, kingdomId);
   const [title, setTitle] = useState('');
   const [impact, setImpact] = useState<Impact>('medio');
@@ -1299,7 +1298,7 @@ function KingdomCard({ game, kingdomId, focusQuest, capital = false, shelf }: { 
             </h2>
           )}
           <p className="kingdom-stage"><Icon name={p.icon} /> {p.stage}{bonus > 0 && <> · tributo +{bonus} <Icon name="coin" className="coin-ico" /></>}</p>
-          {kingdom.sss && <p className="muted small-text"><Icon name="mountain-climb" /> Crece solo: cada paso que superas en el camino de Project Zero levanta una construcción.</p>}
+          {kingdom.sss && <p className="muted small-text"><Icon name="mountain-climb" /> Crece solo: cada paso que superas en tus caminos de Project Zero levanta una construcción{isCity ? '' : ' en su subreino'}.</p>}
           {closed ? (
             <p className="kingdom-monument"><Icon name="laurel-crown" /> Monumento desde el {new Date(kingdom.closedAt!).toLocaleDateString('es-ES', { day: 'numeric', month: 'long', year: 'numeric' })}</p>
           ) : (() => {

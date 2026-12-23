@@ -119,25 +119,92 @@ describe('prácticas de la submisión', () => {
   });
 });
 
-import { pathRealmsFrom, syncPathRealms } from './sss-paths';
-import { kingdomProgress, staleKingdoms } from './kingdoms';
-describe('reinos que crecen con los caminos', () => {
+import { areaOfPath, movePath, pathRealmsFrom, syncPathRealms } from './sss-paths';
+import { AREAS, guessArea } from './areas';
+import { citiesOf, kingdomProgress, realms, realmTotals, staleKingdoms } from './kingdoms';
+import { coinsEarned } from './economy';
+import { mergeStates } from './merge';
+describe('reinos por ámbitos y áreas', () => {
   const done = (g: string, n: number) => steps(g, n).map((x) => (x.done ? { ...x, doneAt: now - 1000 } : x));
-  it('cada camino con pasos superados (o en «Ahora») es un reino; cada paso, una construcción sin XP', () => {
-    const realms = pathRealmsFrom([goal('a'), goal('b'), goal('c')], [...done('a', 2), ...done('b', 0), ...done('c', 0)], [path('c')], now);
-    expect(realms.map((r) => r.goalId)).toEqual(['a', 'c']);
-    const s = syncPathRealms(base(), realms, now);
-    expect(s.kingdoms.map((k) => k.id)).toEqual(['pz:a', 'pz:c']);
-    expect(kingdomProgress(s, 'pz:a').built).toBe(2);
+  const from = (goals: PzGoal[], all: PzStep[], areas: { id: string; parentId?: string | null }[] = []) => pathRealmsFrom(goals, all, areas, now);
+  const built = (s: GameState, area: string) => kingdomProgress(s, `pz:a:${area}`).built;
+
+  it('6 reinos con 20 subreinos; cada paso superado construye en el área de su camino, sin XP', () => {
+    const p = from([goal('a', { title: 'Sueño 22:00-7:00' }), goal('b', { title: 'Backflip', status: 'pausada' })], [...done('a', 2), ...done('b', 1)]);
+    const s = syncPathRealms(base(), p, now);
+    expect(realms(s).map((k) => k.name)).toEqual(['Cuerpo', 'Dinero', 'Mente', 'Relaciones', 'Espíritu', 'Vida']);
+    expect(realms(s).flatMap((k) => citiesOf(s, k.id))).toHaveLength(20);
+    expect(built(s, 'salud')).toBe(2);
+    expect(built(s, 'fisico')).toBe(1);
+    expect(realmTotals(s, 'pz:r:cuerpo')).toMatchObject({ built: 3, total: 6, complete: false });
+    expect(kingdomProgress(s, 'pz:a:pareja').stage).toBe('Tierras baldías');
     expect(s.xp).toEqual(base().xp);
-    expect(syncPathRealms(s, realms, now)).toBe(s);
+    expect(syncPathRealms(s, p, now + 5)).toBe(s);
     expect(staleKingdoms(s, now + 60 * 86_400_000)).toHaveLength(0);
   });
-  it('deshacer un paso quita su construcción; camino terminado = monumento', () => {
-    let s = syncPathRealms(base(), pathRealmsFrom([goal('a')], done('a', 2), [], now), now);
-    s = syncPathRealms(s, pathRealmsFrom([goal('a')], done('a', 1), [], now), now);
-    expect(kingdomProgress(s, 'pz:a').built).toBe(1);
-    s = syncPathRealms(s, pathRealmsFrom([goal('a', { status: 'cumplida' })], done('a', 3), [], now), now);
-    expect(s.kingdoms.find((k) => k.id === 'pz:a')?.closedAt).toBe(now);
+  it('sin caminos no crea reinos ni toca los que haya', () => {
+    const s = base();
+    expect(syncPathRealms(s, from([goal('m', { path: false })], []), now)).toBe(s);
+  });
+  it('convierte los reinos por camino sin perder construcciones ni monedas, y respeta los tuyos', () => {
+    const old: GameState = {
+      ...base(),
+      kingdoms: [
+        { id: 'mio', name: 'Mío', createdAt: 1 },
+        { id: 'pz:a', name: 'Sueño', createdAt: 1, sss: { goalId: 'a' } },
+        { id: 'pz:z', name: 'Leer más', createdAt: 1, sss: { goalId: 'z' }, closedAt: 2 }, // borrado en Project Zero
+      ],
+      quests: [
+        { id: 'q', title: 'Mía', type: 'daily', createdAt: 1, completedAt: 2, kingdomId: 'mio' },
+        ...done('a', 3).map((x) => ({ id: `pz:built:${x.id}`, title: x.title, type: 'daily' as const, createdAt: 1, completedAt: 1, kingdomId: 'pz:a' })),
+        { id: 'pz:built:z0', title: 'Un libro', type: 'daily', createdAt: 1, completedAt: 1, kingdomId: 'pz:z' },
+      ],
+    };
+    const s = syncPathRealms(old, from([goal('a', { title: 'Sueño' })], done('a', 3)), now);
+    expect(s.quests).toHaveLength(old.quests.length);
+    expect(built(s, 'salud')).toBe(3);
+    expect(built(s, 'conocimiento')).toBe(1);
+    expect(s.kingdoms.filter((k) => k.sss?.goalId)).toHaveLength(0);
+    expect(s.kingdoms[0]).toBe(old.kingdoms[0]);
+    expect(s.quests[0]).toBe(old.quests[0]);
+    expect(coinsEarned(s, now).total).toBeGreaterThanOrEqual(coinsEarned(old, now).total);
+  });
+  it('deshacer un paso quita su construcción; borrar o descartar el camino, no', () => {
+    const g = [goal('a', { title: 'Sueño' }), goal('b', { title: 'Leer' })];
+    let s = syncPathRealms(base(), from(g, [...done('a', 2), ...done('b', 1)]), now);
+    s = syncPathRealms(s, from(g, [...done('a', 1), ...done('b', 1)]), now);
+    expect(built(s, 'salud')).toBe(1);
+    s = syncPathRealms(s, from([g[1]], done('b', 1)), now);
+    expect(built(s, 'salud')).toBe(1);
+    s = syncPathRealms(s, from([{ ...g[1], status: 'descartada' }], done('b', 1)), now);
+    expect(kingdomProgress(s, 'pz:a:conocimiento')).toMatchObject({ built: 1, total: 1 });
+  });
+  it('cambiar un camino de área se lleva lo construido y se recuerda', () => {
+    const p = from([goal('a', { title: 'Sueño' })], done('a', 2));
+    let s = syncPathRealms(base(), p, now);
+    s = movePath(s, 'a', 'libertad', p, now);
+    expect([built(s, 'salud'), built(s, 'libertad')]).toEqual([0, 2]);
+    expect(areaOfPath(s, p[0])).toBe('libertad');
+    expect(syncPathRealms(s, p, now)).toBe(s);
+  });
+  it('dos dispositivos que leen Project Zero a distinta hora no crean conflicto', () => {
+    const g = [goal('a', { title: 'Sueño' })];
+    const at = (n: number, from0: GameState) => syncPathRealms(from0, from(g, done('a', n)), now);
+    const b0 = at(0, base());
+    const r = mergeStates(b0, at(1, b0), at(2, b0));
+    expect(r.conflicts).toEqual([]);
+    expect(built(at(2, r.state), 'salud')).toBe(2);
+  });
+  it('propone el área por el título y, si no, por el ámbito (también desde un subámbito)', () => {
+    const cases: [string, string, string][] = [
+      ['Terminar SSS y Excelsior', 'proposito', 'vocacion'], ['Primeros usuarios de Excelsior', 'proposito', 'impacto'], ['Marca personal', 'proposito', 'impacto'],
+      ['PAU 11,5-12', 'inteligencia', 'conocimiento'], ['Primero yo: razonar sin IA', 'inteligencia', 'conocimiento'], ['Sueño 22:00-7:00', 'salud', 'salud'],
+      ['Volumen limpio', 'salud', 'fisico'], ['Cumplir la rutina', 'fisica', 'fisico'], ['Arrancar sin ganas', 'mente', 'foco'], ['La versión real', 'mente', 'coraje'],
+      ['Presencia', 'mente', 'presencia'], ['Un amigo de verdad', 'relaciones', 'amigos'], ['20 libros en 2027', 'hobbies', 'conocimiento'], ['Hobbies en vez del móvil', 'hobbies', 'foco'],
+      ['Pausar', 'hobbies', 'aventura'],
+    ];
+    for (const [t, scope, area] of cases) expect([t, guessArea(t, scope)]).toEqual([t, area]);
+    expect(from([goal('a', { areaId: 'sub' })], [], [{ id: 'fisica', parentId: null }, { id: 'sub', parentId: 'fisica' }])[0].scope).toBe('fisica');
+    expect(AREAS).toHaveLength(20);
   });
 });

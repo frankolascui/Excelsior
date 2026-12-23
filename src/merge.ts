@@ -36,7 +36,9 @@ function canon(x: J): string {
 /** Campos que se cambian enteros (un temporizador a medias de cada lado no se mezcla). */
 const ATOMIC = new Set(['activeTimer']);
 /** Campos que solo crecen: si cambian en los dos lados, gana el mayor. */
-const MONOTONIC = new Set(['version', 'balance', 'newsSeen', 'newsLatest']);
+const MONOTONIC = new Set(['version', 'balance', 'newsSeen', 'newsLatest',
+  // pasos por superar de un subreino: cada dispositivo lo vuelve a leer de Project Zero, no es un conflicto
+  'kingdoms[].sss.left']);
 
 const verNum = (v: J) => (typeof v === 'number' ? [v] : String(v ?? '').split('.').map((n) => Number(n) || 0));
 function bigger(a: J, b: J): J {

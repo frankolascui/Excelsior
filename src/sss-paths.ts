@@ -5,7 +5,8 @@
 // Completar la submisión guarda la práctica en sss_today; superar el paso en Project Zero cierra la
 // submisión y Hiperión ofrece el siguiente.
 import { useEffect, useRef, useSyncExternalStore } from 'react';
-import type { GameState, Quest } from './types';
+import type { GameState, Kingdom, Quest } from './types';
+import { areaKingdomId, blockKingdomId, BLOCKS, BUILT_PREFIX, guessArea, isArea, type AreaId } from './areas';
 import { cloudClient, getUserId, useCloud } from './cloud';
 import { completeQuest, dayKey, shiftDay, uid, undoQuest } from './game';
 import { putSssDone, pull, setSssDone, sssSourceId, useSssRows, type SssPractice } from './sss-today';
@@ -17,7 +18,7 @@ const ACTIVE_DAYS = 14;
 const PUSH_DAYS = 2;
 const EVERY_DAY = [0, 1, 2, 3, 4, 5, 6];
 
-export interface PzGoal { id: string; title: string; path?: boolean; pinned?: boolean; status?: string; createdAt?: number }
+export interface PzGoal { id: string; title: string; path?: boolean; pinned?: boolean; status?: string; createdAt?: number; areaId?: string | null }
 export interface PzStep { id: string; goalId: string; title: string; order: number; done: boolean; drill?: string; xp?: number; doneAt?: number }
 export interface ActivePath { goalId: string; title: string; step: { id: string; title: string; drill: string; xp: number } }
 
@@ -232,53 +233,93 @@ export function pathStepToday(s: GameState, parentId: string, now: number): Ques
   return s.quests.find((q) => q.parentId === parentId && isStepQuest(q) && !q.completedAt && (!q.startsOn || q.startsOn <= today));
 }
 
-// ---------- Reinos que crecen con los caminos (Nicolas, 2026-12-20) ----------
+// ---------- Reinos que crecen con los caminos (Nicolas, 2026-12-20; por áreas desde el 2026-12-23) ----------
 
-export interface PathRealm { goalId: string; title: string; finished: boolean; built: { id: string; title: string; doneAt: number }[] }
+/** Un camino visto desde los reinos: sus pasos superados y los que faltan. `scope` = ámbito de Project Zero. */
+export interface PathRealm { goalId: string; title: string; scope?: string; built: { id: string; title: string; doneAt: number }[]; undone: string[]; open: boolean }
 
-/** Caminos que tienen reino: los de «Ahora» y los que ya tienen algún paso superado. */
-export function pathRealmsFrom(goals: PzGoal[], steps: PzStep[], active: ActivePath[], now: number): PathRealm[] {
-  const inNow = new Set(active.map((a) => a.goalId));
-  const out: PathRealm[] = [];
-  for (const g of goals) {
-    if (!g?.path || (g.status !== 'activa' && g.status !== 'cumplida')) continue;
+interface PzArea { id: string; parentId?: string | null }
+
+/** Todos los caminos. De los descartados cuentan los pasos ya superados, no los que faltaban. */
+export function pathRealmsFrom(goals: PzGoal[], steps: PzStep[], areas: PzArea[], now: number): PathRealm[] {
+  const up = new Map(areas.map((a) => [a.id, a.parentId ?? null]));
+  const rootOf = (id: string | null | undefined) => {
+    let at = id ?? undefined;
+    for (let i = 0; at && up.get(at) && i < 20; i++) at = up.get(at)!;
+    return at;
+  };
+  return goals.filter((g) => g?.path).map((g) => {
     const own = steps.filter((x) => x.goalId === g.id).sort((a, b) => a.order - b.order);
-    const built = own.filter((x) => x.done).map((x) => ({ id: x.id, title: x.title, doneAt: x.doneAt ?? now }));
-    if (!built.length && !inNow.has(g.id)) continue;
-    out.push({ goalId: g.id, title: g.title, finished: g.status === 'cumplida' || (own.length > 0 && built.length === own.length), built });
-  }
-  return out;
+    return {
+      goalId: g.id, title: g.title, scope: rootOf(g.areaId), open: g.status !== 'descartada',
+      built: own.filter((x) => x.done).map((x) => ({ id: x.id, title: x.title, doneAt: x.doneAt ?? now })),
+      undone: own.filter((x) => !x.done).map((x) => x.id),
+    };
+  });
+}
+
+/** Área de un camino: la que elegiste o la propuesta. */
+export function areaOfPath(s: Pick<GameState, 'pathAreas'>, p: Pick<PathRealm, 'goalId' | 'title' | 'scope'>): AreaId {
+  const picked = s.pathAreas?.[p.goalId];
+  return isArea(picked) ? picked : guessArea(p.title, p.scope);
 }
 
 /**
- * Cada camino es un reino y cada paso superado, una construcción ya levantada (sin XP: el XP lo dan las prácticas).
- * Deshacer un paso en Project Zero quita su construcción; camino terminado = monumento. Pura.
- * Solo toca reinos y construcciones de caminos (ids `pz:`): los tuyos no cambian.
+ * Los 6 reinos de la vida con sus 20 subreinos: cada paso superado es una construcción ya levantada en el área de su
+ * camino (sin XP: el XP lo dan las prácticas). Deshacer un paso quita su construcción; si el camino se borró en
+ * Project Zero, lo construido se queda. Los reinos por camino de antes se convierten sin perder construcciones.
+ * Sin caminos no crea nada. Pura: solo toca reinos y construcciones de Project Zero, los tuyos no cambian.
  */
-export function syncPathRealms(s: GameState, realms: PathRealm[], now: number): GameState {
-  let kingdoms = s.kingdoms;
-  let quests = s.quests;
-  for (const r of realms) {
-    const kid = `pz:${r.goalId}`;
-    const k = kingdoms.find((x) => x.id === kid);
-    const closedAt = r.finished ? (k?.closedAt ?? now) : undefined;
-    if (!k) {
-      kingdoms = [...kingdoms, { id: kid, name: r.title, createdAt: now, sss: { goalId: r.goalId }, ...(closedAt ? { closedAt } : {}) }];
-    } else if (k.name !== r.title || k.closedAt !== closedAt) {
-      const { closedAt: _old, ...rest } = k;
-      kingdoms = kingdoms.map((x) => (x.id === kid ? { ...rest, name: r.title, ...(closedAt ? { closedAt } : {}) } : x));
-    }
-    const ids = new Set(r.built.map((b) => `pz:built:${b.id}`));
-    const gone = quests.filter((q) => q.kingdomId === kid && q.id.startsWith('pz:built:') && !ids.has(q.id));
-    if (gone.length) quests = quests.filter((q) => !gone.includes(q));
-    for (const b of r.built) {
-      const id = `pz:built:${b.id}`;
-      const q = quests.find((x) => x.id === id);
-      if (!q) quests = [...quests, { id, title: b.title, type: 'daily', impact: 'medio', kingdomId: kid, createdAt: b.doneAt, completedAt: b.doneAt }];
-      else if (q.title !== b.title) quests = quests.map((x) => (x.id === id ? { ...x, title: b.title } : x));
+export function syncPathRealms(s: GameState, paths: PathRealm[], now: number): GameState {
+  if (!paths.length) return s;
+  const areaOf = new Map(paths.map((p) => [p.goalId, areaOfPath(s, p)]));
+
+  // 1. Lo construido, cada cosa en su subreino.
+  const steps = new Map(paths.flatMap((p) => p.built.map((b) => [BUILT_PREFIX + b.id, { ...b, home: areaKingdomId(areaOf.get(p.goalId)!) }] as const)));
+  const undone = new Set(paths.flatMap((p) => p.undone.map((id) => BUILT_PREFIX + id)));
+  // reinos por camino (formato de antes): adónde va lo que tuvieran
+  const moved = new Map(s.kingdoms.filter((k) => k.sss?.goalId)
+    .map((k) => [k.id, areaKingdomId(areaOf.get(k.sss!.goalId!) ?? guessArea(k.name))]));
+  let changed = false;
+  const quests: Quest[] = [];
+  const have = new Set<string>();
+  for (const q of s.quests) {
+    if (undone.has(q.id)) { changed = true; continue; }
+    const step = steps.get(q.id);
+    if (step) have.add(q.id);
+    const home = step?.home ?? (q.kingdomId ? moved.get(q.kingdomId) : undefined) ?? q.kingdomId;
+    const title = step?.title ?? q.title;
+    if (home === q.kingdomId && title === q.title) { quests.push(q); continue; }
+    changed = true;
+    quests.push({ ...q, title, kingdomId: home });
+  }
+  for (const [id, b] of steps) {
+    if (have.has(id)) continue;
+    changed = true;
+    quests.push({ id, title: b.title, type: 'daily', impact: 'medio', kingdomId: b.home, createdAt: b.doneAt, completedAt: b.doneAt });
+  }
+
+  // 2. Los reinos y sus subreinos, siempre los mismos y en el mismo orden.
+  let kingdoms = moved.size ? s.kingdoms.filter((k) => !moved.has(k.id)) : s.kingdoms;
+  const put = (id: string, name: string, sss: NonNullable<Kingdom['sss']>, parentId?: string) => {
+    const k = kingdoms.find((x) => x.id === id);
+    if (k && k.name === name && k.parentId === parentId && k.sss?.left === sss.left) return;
+    const next: Kingdom = { id, name, createdAt: k?.createdAt ?? now, sss, ...(parentId ? { parentId } : {}) };
+    kingdoms = k ? kingdoms.map((x) => (x.id === id ? next : x)) : [...kingdoms, next];
+  };
+  for (const b of BLOCKS) {
+    put(blockKingdomId(b.id), b.name, { block: b.id });
+    for (const [area, name] of b.areas) {
+      const left = paths.reduce((n, p) => n + (p.open && areaOf.get(p.goalId) === area ? p.undone.length : 0), 0);
+      put(areaKingdomId(area), name, { area, left }, blockKingdomId(b.id));
     }
   }
-  return kingdoms === s.kingdoms && quests === s.quests ? s : { ...s, kingdoms, quests };
+  return kingdoms === s.kingdoms && !changed ? s : { ...s, kingdoms, quests: changed ? quests : s.quests };
+}
+
+/** Lleva un camino a otra área, con lo que ya construyó. */
+export function movePath(s: GameState, goalId: string, area: AreaId, paths: PathRealm[], now: number): GameState {
+  return syncPathRealms({ ...s, pathAreas: { ...s.pathAreas, [goalId]: area } }, paths, now);
 }
 
 // ---------- Lectura de Project Zero y sincronía ----------
@@ -287,6 +328,8 @@ interface PlanBits { goals: PzGoal[]; steps: PzStep[] }
 
 // Caminos de «Ahora» leídos de Project Zero (para las ofertas de Hiperión).
 let activeCache: ActivePath[] = [];
+// Todos los caminos, para repartirlos en los reinos.
+let realmCache: PathRealm[] = [];
 let cacheVersion = 0;
 const cacheListeners = new Set<() => void>();
 function bump() { cacheVersion++; cacheListeners.forEach((f) => f()); }
@@ -296,13 +339,20 @@ export function useActivePaths(): ActivePath[] {
   useSyncExternalStore(subscribeCache, () => cacheVersion);
   return activeCache;
 }
+/** Todos los caminos (vacío sin cuenta, sin Project Zero o hasta leerlo). */
+export function usePathRealms(): PathRealm[] {
+  useSyncExternalStore(subscribeCache, () => cacheVersion);
+  return realmCache;
+}
 let missing = false;
 const AGAIN_MS = 5 * 60_000;
 
 async function readPaths(userId: string, now: number): Promise<{ paths: ActivePath[]; realms: PathRealm[] } | null> {
-  const [plan, act] = await Promise.all([
+  const [plan, act, tree] = await Promise.all([
     cloudClient().from('sss_plan').select('goals:plan->goals, steps:plan->steps').eq('user_id', userId).maybeSingle(),
     cloudClient().from('sss_today').select('goal_id, day').eq('user_id', userId).gte('day', dayKey(shiftDay(now, -ACTIVE_DAYS))),
+    // subámbitos: solo ayudan a proponer el área; si fallan, se sigue sin ellos
+    cloudClient().from('sss_tree').select('areas').eq('user_id', userId).maybeSingle(),
   ]);
   if (plan.error || act.error) {
     const m = plan.error?.message ?? act.error?.message ?? '';
@@ -313,8 +363,8 @@ async function readPaths(userId: string, now: number): Promise<{ paths: ActivePa
   const bits = (plan.data ?? {}) as unknown as Partial<PlanBits>;
   const practiced = ((act.data ?? []) as { goal_id: string; day: string }[]).map((r) => ({ goalId: r.goal_id, day: r.day }));
   const goals = Array.isArray(bits.goals) ? bits.goals : [], steps = Array.isArray(bits.steps) ? bits.steps : [];
-  const paths = activePathsFrom(goals, steps, practiced, dayKey(now));
-  return { paths, realms: pathRealmsFrom(goals, steps, paths, now) };
+  const areas = Array.isArray(tree.data?.areas) ? (tree.data.areas as PzArea[]) : [];
+  return { paths: activePathsFrom(goals, steps, practiced, dayKey(now)), realms: pathRealmsFrom(goals, steps, areas, now) };
 }
 
 interface SyncGame {
@@ -348,6 +398,7 @@ export function usePathSync(game: SyncGame) {
         if (!alive || !read) return;
         const { paths, realms } = read;
         activeCache = paths;
+        realmCache = realms;
         bump();
         const g = ref.current;
         const both = (st: GameState) => syncPathRealms(syncPathQuests(st, paths, Date.now()), realms, Date.now());

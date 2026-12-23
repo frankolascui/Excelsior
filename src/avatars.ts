@@ -5,6 +5,7 @@ import type { IconName } from './icon-data';
 import { dayKey, habitStreakDays, totalXp, uid, xpForLevel } from './game';
 import { defeatedBosses } from './bosses';
 import { kingdomProgress } from './kingdoms';
+import { isPathBuilding } from './areas';
 
 /** Número con hasta un decimal: 22,5. */
 export function formatNum(n: number): string {
@@ -87,7 +88,7 @@ export function requirementStatus(s: GameState, req: AvatarRequirement, now: num
     case 'deepWorkMinutes':
       return check(s.sessions.reduce((n, x) => n + x.minutes, 0), req.min, req.min % 60 ? `${req.min} min de Deep Work` : `${req.min / 60} h de Deep Work`);
     case 'questsCompleted': {
-      const done = s.quests.filter((q) => q.completedAt && (!req.type || q.type === req.type)).length;
+      const done = s.quests.filter((q) => q.completedAt && !isPathBuilding(q) && (!req.type || q.type === req.type)).length;
       return check(done, req.min, `${req.min} misiones completadas`);
     }
     case 'habitStreak': {

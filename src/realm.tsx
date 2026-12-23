@@ -57,7 +57,7 @@ export function RealmMap({ state, onSelect, realmId }: { state: GameState; onSel
     ...realms(state).map((k) => {
       // El reino suma su capital y sus ciudades. Uno cerrado queda como monumento: anillo completo y laurel.
       const p = realmTotals(state, k.id);
-      return { k: { id: k.id, name: k.name }, p: k.closedAt ? monument(p) : p, cities: p.cities };
+      return { k: { id: k.id, name: k.name }, p: k.closedAt ? monument(p) : p, cities: k.sss ? 0 : p.cities };
     }),
   ];
   const nodes = entries.map((e, i) => {
