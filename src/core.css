@@ -580,3 +580,20 @@ button.tg-session { font-family: inherit; justify-content: flex-start; align-ite
 .on-time-row .academy-today-txt { display: block; }
 .on-time-row .academy-today-txt > svg { vertical-align: -3px; margin-right: 6px; }
 @media (max-width: 480px) { .adjust-actions button.small { padding-inline: 10px; } }
+
+/* Modo descanso */
+.now-top-actions { display: inline-flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 14px; }
+.now-top:has(.rest-start-box) { flex-wrap: wrap; }
+.now-top-actions:has(.rest-start-box) { flex-basis: 100%; }
+.rest-start { display: inline-flex; align-items: center; gap: 5px; }
+.rest-start-box { flex-basis: 100%; display: grid; gap: 8px; margin-bottom: 8px; }
+.rest-start-box p { margin: 0; }
+.rest-form { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px 12px; }
+.rest-form label { display: grid; gap: 4px; font-size: 13px; color: var(--muted); }
+.rest-screen { width: 100%; max-width: 640px; margin-inline: auto; }
+.rest-card { display: grid; justify-items: center; gap: 8px; text-align: center; padding-block: 36px; }
+.rest-card h2, .rest-card p { margin: 0; }
+.rest-card .rest-ico { width: 44px; height: 44px; margin-inline: auto; color: var(--muted); }
+.rest-actions { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 8px 16px; margin-top: 8px; }
+.rest-habits summary { display: flex; align-items: center; gap: 8px; cursor: pointer; }
+.rest-habits[open] summary { margin-bottom: 8px; }

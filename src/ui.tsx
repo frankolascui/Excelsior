@@ -469,7 +469,7 @@ export function HabitItem({
     ? <button type="button" className="habit-open" aria-expanded={open} onClick={() => setOpen(!open)} title="Ver historial"><span className="item-title">{habit.name}</span><Icon name="chevron-down" /></button>
     : <span className="item-title">{habit.name}</span>;
   const pipsEl = perDay > 1 && <DayPips name={habit.name} count={todayCount} max={perDay} onSet={onSetCount} />;
-  const pausedEl = !done && habitPausedOn(state, habit.id, today) && <span className="freq-tag paused-tag" title="Las tarjetas están en pausa: hoy no cuenta como fallado"><Icon name="pause" /> En pausa</span>;
+  const pausedEl = !done && habitPausedOn(state, habit.id, today) && <span className="freq-tag paused-tag" title="Hoy está en pausa: no cuenta como fallado"><Icon name="pause" /> En pausa</span>;
   const freqEl = weekly && <span className={weekDone ? 'freq-tag done' : 'freq-tag'}>{weekCount}/{habit.perWeek} esta semana</span>;
   const weekEl = (
     <span className="week" aria-label="Últimos 7 días">

@@ -22,7 +22,7 @@ import { confetti } from './confetti';
 import { XpChart } from './charts';
 import {
   addHabit, addQuest, sameName, IMPACT_TYPE, cancelTimer, CUSTOM_LIMITS, maxPerWeek, updateHabit, updateQuest, completeQuest, createProfile, dayKey, deepWorkMinutesOnDay,
-  deleteHabit, deleteQuest, focusPercent, habitStreakDays, levelInfo, pendingQuests, scheduledQuests, setQuestDeadline, setQuestRepeat, setPhase, timerTotals,
+  currentRest, deleteHabit, deleteQuest, focusPercent, habitStreakDays, levelInfo, pendingQuests, scheduledQuests, setQuestDeadline, setQuestRepeat, setPhase, timerTotals,
   pomodoroStatus, pomodoroStep, startTimer, stopTimer, suggest, questXp, setFocusHabit, FOCUS_HABIT_ID, PRIORITY_BONUS, impactOf, toggleHabit, setHabitDayCount, habitCleared, habitsInOrder, reorderHabits, totalXp, undoQuest, XP_RULES,
   isHabitDone,
 } from './game';
@@ -41,6 +41,7 @@ import { Inventory } from './inventory';
 import { Icon } from './icons';
 import { MinimalTimer } from './minimal-timer';
 import { AcademyPanel, TodayStrip } from './today';
+import { RestCard, RestStart } from './rest-ui';
 import { OnTimePanel } from './on-time-ui';
 import { AdjustToday } from './adjust-today';
 import { SssPanel } from './sss-today-ui';
@@ -176,6 +177,31 @@ export function Dashboard({
     game.toast('Pasada a mañana', 'info');
   };
 
+  const rest = currentRest(state, now);
+  if (rest) {
+    // Modo descanso: Hoy tranquilo. Sin XP, misiones ni avisos; solo tu agenda y los hábitos plegados.
+    return (
+      <div className="screen rest-screen">
+        <RestCard game={game} rest={rest} now={now} />
+        {state.activeTimer && <button className="secondary" onClick={() => go('deepwork')}>Volver al temporizador</button>}
+        <UpcomingEvents state={state} now={now} />
+        {(remCount > 0 || laterReminders(state, now).length > 0) && <RemindersPanel game={game} now={now} />}
+        {state.habits.length > 0 && (
+          <details className="panel rest-habits">
+            <summary><Icon name="nav-habitos" /> Hábitos, solo si te apetece</summary>
+            <ul className="list side-list" ref={habitList}>
+              {steadyHabits.map((h) => (
+                <HabitItem key={h.id} state={state} habit={h} now={now} compact onToggle={() => act((st) => toggleHabit(st, h.id, Date.now()), CAP_HABIT, { sound: 'habit' })}
+                  onSetCount={(n) => act((st) => setHabitDayCount(st, h.id, n, Date.now()), CAP_HABIT, { sound: 'habit' })}
+                  onToggleDay={(d) => act((st) => toggleHabit(st, h.id, Date.now(), d), CAP_HABIT, { sound: 'habit' })} onShield={(d) => spendHabitShield(game, h.id, d)} />
+              ))}
+            </ul>
+          </details>
+        )}
+      </div>
+    );
+  }
+
   return (
     <div className="screen">
       {!fresh && <TodayStrip state={state} now={now} />}
@@ -187,7 +213,10 @@ export function Dashboard({
           <p className="eyebrow" id="now-h">
             {picking ? <><Icon name="flag" /> Elige las 3 de hoy</> : heroIsPrio ? <><Icon name="flag" /> Las 3 de hoy · {prioDone}/{prioQs.length}</> : '¿Qué hago ahora?'}
           </p>
-          {prioQs.length > 0 && !picking && <button className="link" onClick={() => setPicking(true)}>Cambiar</button>}
+          <span className="now-top-actions">
+            {prioQs.length > 0 && !picking && <button className="link" onClick={() => setPicking(true)}>Cambiar</button>}
+            {!fresh && !picking && <RestStart game={game} now={now} />}
+          </span>
         </div>
         {picking ? (
           <PriorityPicker game={game} day={today} onDone={() => setPicking(false)} compact />

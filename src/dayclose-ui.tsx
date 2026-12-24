@@ -1,7 +1,7 @@
 // Panel de cierre del día: se abre solo en la franja que elijas (por defecto 20–23) y cierra todo de una pasada.
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { Game } from './screens';
-import { completeQuest, dayKey, isHabitDone, shiftDay, stopTimer, toggleHabit } from './game';
+import { restingOn, completeQuest, dayKey, isHabitDone, shiftDay, stopTimer, toggleHabit } from './game';
 import { sfx } from './sfx';
 import { Icon } from './icons';
 import { addBlockFor } from './life';
@@ -243,7 +243,7 @@ export function DayCloseGate({ game, blocked }: { game: Game; blocked: boolean }
   }, [closing, now, timer]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (closing || blocked) return;
-    const check = () => { if (shouldAutoOpen(game.state, Date.now(), loadWindow(), loadDismissed(), healthSettings())) { setAuto(true); setClosing(true); } };
+    const check = () => { if (!restingOn(game.state, dayKey(Date.now())) && shouldAutoOpen(game.state, Date.now(), loadWindow(), loadDismissed(), healthSettings())) { setAuto(true); setClosing(true); } };
     check();
     const id = setInterval(check, 60_000);
     return () => clearInterval(id);

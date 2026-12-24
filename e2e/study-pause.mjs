@@ -14,6 +14,7 @@ const EMAIL = 'nico@test.com';
 const USER = { id: ME, email: EMAIL, aud: 'authenticated', role: 'authenticated', app_metadata: {}, user_metadata: {}, created_at: new Date().toISOString() };
 const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*', 'access-control-expose-headers': '*' };
 const DAY = 86_400_000;
+const OUT = process.argv[2] ?? 'e2e';
 const now = Date.now();
 const iso = (t) => new Date(t).toISOString();
 const version = readFileSync('src/version.ts', 'utf8').match(/APP_VERSION = '([^']+)'/)[1];
@@ -68,6 +69,8 @@ async function fake(ctx) {
     if (u.pathname === '/auth/v1/otp') return json(200, {});
     if (u.pathname === '/auth/v1/verify') return json(200, { access_token: 'at', token_type: 'bearer', expires_in: 3600, expires_at: Math.floor(Date.now() / 1000) + 3600, refresh_token: 'rt', user: USER });
     const table = u.pathname.replace('/rest/v1/', '');
+    // sin la función del servidor (supabase/13-pausa.sql) la app mueve las fechas ella misma: es lo que se prueba aquí
+    if (table === 'rpc/study_shift_pause') return json(404, { code: 'PGRST202', message: 'function study_shift_pause does not exist' });
     if (table === 'saves') {
       if (r.method() === 'GET') return out(db.saves ? [db.saves] : []);
       const b = r.postDataJSON();
@@ -131,21 +134,21 @@ const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('excelsi
 check(saved?.studyPauses?.[0]?.shifted === 5, 'la pausa queda marcada como movida');
 check((await page.locator('.study-streak').innerText()).includes('3'), 'la racha de antes de la pausa sigue (3 días)');
 check(await page.waitForSelector('.today-num:has-text("1 tarjetas"), .today-num:has-text("1 tarjeta")', { timeout: 8000 }).then(() => true, () => false), 'Hoy solo enseña la nueva: los repasos ya no están atrasados');
-await page.screenshot({ path: '/tmp/claude-0/-home-user/7080170e-e934-5104-b204-04713e3a6b17/scratchpad/pausa-0-vuelta.png' });
+await page.screenshot({ path: OUT + '/pausa-0-vuelta.png' });
 // Programar una pausa nueva desde hoy hasta dentro de una semana.
 await page.click('.study-pause .link:has-text("Pausar las tarjetas")');
 await page.click('.study-pause-fields label:has-text("Hasta") .pick-btn');
 await page.click('.pop-chip:has-text("En una semana")');
-await page.screenshot({ path: '/tmp/claude-0/-home-user/7080170e-e934-5104-b204-04713e3a6b17/scratchpad/pausa-1-form.png' });
+await page.screenshot({ path: OUT + '/pausa-1-form.png' });
 await page.click('.study-pause-actions .primary');
 await page.waitForTimeout(400);
 check(await page.isVisible('.study-pause-on'), 'la pausa en curso se ve en la franja');
 check(await page.isVisible('[data-testid="today-paused"]'), 'Hoy dice que las tarjetas están en pausa');
-await page.screenshot({ path: '/tmp/claude-0/-home-user/7080170e-e934-5104-b204-04713e3a6b17/scratchpad/pausa-2-activa.png' });
+await page.screenshot({ path: OUT + '/pausa-2-activa.png' });
 // En Hoy, el hábito sale en pausa.
 await page.evaluate(() => { location.hash = '#hoy'; });
 await page.waitForTimeout(800);
-await page.screenshot({ path: '/tmp/claude-0/-home-user/7080170e-e934-5104-b204-04713e3a6b17/scratchpad/pausa-3-hoy.png', fullPage: false });
+await page.screenshot({ path: OUT + '/pausa-3-hoy.png', fullPage: false });
 const tag = await page.locator('[data-habit="sys-academy"] .paused-tag').count();
 check(tag > 0, 'el hábito «Repasar las tarjetas» sale como «En pausa» en Hoy');
 // Móvil
@@ -154,7 +157,7 @@ await m.setViewportSize({ width: 390, height: 844 });
 await m.goto(page.url().split('#')[0] + '#deepwork');
 await m.click('[data-testid="tab-academy"]').catch(() => {});
 await m.waitForTimeout(1500);
-await m.screenshot({ path: '/tmp/claude-0/-home-user/7080170e-e934-5104-b204-04713e3a6b17/scratchpad/pausa-4-movil.png' });
+await m.screenshot({ path: OUT + '/pausa-4-movil.png' });
 // Reanudar
 await page.evaluate(() => { location.hash = '#deepwork'; });
 await page.click('[data-testid="tab-academy"]');

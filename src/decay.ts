@@ -2,7 +2,7 @@
 // cada día pierdes un 5 % del progreso de tu nivel actual. Nunca bajas de nivel.
 // Se guarda aparte del historial de XP (GameState.decay) para que no cuente como «día con progreso».
 import type { GameState } from './types';
-import { dayKey, levelInfo, shiftDay, totalXp } from './game';
+import { dayKey, levelInfo, restingOn, shiftDay, totalXp } from './game';
 
 export const DECAY_RULES = {
   pct: 0.05, // del progreso dentro del nivel actual, por día
@@ -40,7 +40,7 @@ export function applyInactivity(s: GameState, now: number): GameState {
   let idle = 0;
   for (let t = noon(start); dayKey(t) <= yesterday; t = shiftDay(t, 1)) {
     const day = dayKey(t);
-    if (active.has(day)) { idle = 0; continue; }
+    if (active.has(day) || restingOn(s, day)) { idle = 0; continue; }
     idle++;
     if (idle <= DECAY_RULES.graceDays) continue;
     const before = prev.get(day);
@@ -70,7 +70,7 @@ export function decayWarning(s: GameState, now: number): { lose: number } | null
   const today = dayKey(now);
   const yesterday = dayKey(shiftDay(now, -1));
   const active = activeDays(s);
-  if (active.has(today) || active.has(yesterday) || today < DECAY_RULES.since) return null;
+  if (restingOn(s, today) || restingOn(s, yesterday) || active.has(today) || active.has(yesterday) || today < DECAY_RULES.since) return null;
   if (dayKey(s.profile.createdAt) > yesterday) return null;
   return { lose: Math.floor(levelInfo(totalXp(s)).current * DECAY_RULES.pct) };
 }

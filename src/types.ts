@@ -298,6 +298,7 @@ export interface Boss {
 /**
  * Una pausa de las tarjetas (vacaciones). Cubre del día `from` al `until` (incluidos; null = hasta reanudarla).
  * `endedOn`: día en que la reanudaste antes de tiempo (ese día ya no está en pausa).
+ * `all`: «Modo descanso»: además de las tarjetas, no cuentan el resto de hábitos, la racha de días ni el desgaste.
  * `shifted`: días que se movieron las fechas de repaso al terminar (sin campo = aún sin mover).
  */
 export interface StudyPause {
@@ -306,6 +307,7 @@ export interface StudyPause {
   until: string | null;
   endedOn?: string;
   shifted?: number;
+  all?: boolean;
 }
 
 export interface GameState {
