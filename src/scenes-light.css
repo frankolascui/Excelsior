@@ -1,0 +1,169 @@
+/* Dibujos en modo claro (Camino del héroe, mapa de reinos y ciudades): «amanecer».
+   Misma receta que la noche del modo oscuro: pocos tonos, todos teñidos con el tema, y profundidad por capas.
+   Cielo lila que baja a melocotón, sierras que se aclaran con la distancia, tierra de marfil y tinta ciruela. */
+:root[data-mode='light'] {
+  --ink: color-mix(in srgb, var(--c3) 30%, #2a1c3f);
+  --dawn-1: color-mix(in srgb, var(--c3) 36%, #c4bdf0);
+  --dawn-2: color-mix(in srgb, var(--c2) 24%, #ecd9f3);
+  --dawn-3: color-mix(in srgb, var(--c1) 12%, #ffe3c8);
+  --dawn-m: color-mix(in srgb, var(--dawn-3) 55%, var(--dawn-2));
+  --leaf: color-mix(in srgb, var(--c3) 14%, #6fa08c);
+  --leaf-deep: color-mix(in srgb, var(--c3) 22%, #3f7468);
+}
+
+/* ---------- Cielo compartido ---------- */
+:root[data-mode='light'] .fx-cloud-body ellipse { fill: #fff; }
+:root[data-mode='light'] .fx-cloud-body { opacity: 0.72 !important; }
+:root[data-mode='light'] .fx-cloud-shadow { opacity: 0.05; }
+:root[data-mode='light'] .fx-mist-band { opacity: 0.62 !important; }
+:root[data-mode='light'] .fx-shooting, :root[data-mode='light'] .crater { display: none; }
+:root[data-mode='light'] .fx-bird { stroke: var(--ink); }
+:root[data-mode='light'] :is(.path-scroll, .realm-map, .city-scene, .realm-iso) {
+  border-radius: 14px; border-color: transparent;
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--c3) 26%, #fff), 0 10px 26px color-mix(in srgb, var(--c3) 18%, transparent);
+}
+
+/* ---------- Camino del héroe ---------- */
+:root[data-mode='light'] .ps-1 { stop-color: var(--dawn-1); }
+:root[data-mode='light'] .ps-m { stop-color: var(--dawn-m); }
+:root[data-mode='light'] .ps-2 { stop-color: var(--dawn-3); }
+:root[data-mode='light'] .pf-1 { stop-color: color-mix(in srgb, var(--c3) 26%, #cfc2ee); }
+:root[data-mode='light'] .pf-2 { stop-color: color-mix(in srgb, var(--c1) 10%, #f3dfea); }
+:root[data-mode='light'] .pg-1 { stop-color: color-mix(in srgb, var(--c3) 38%, #b9a6e0); }
+:root[data-mode='light'] .pg-2 { stop-color: color-mix(in srgb, var(--c2) 16%, #e6d3ec); }
+:root[data-mode='light'] .pn-1 { stop-color: color-mix(in srgb, var(--c3) 46%, #9c86cc); }
+:root[data-mode='light'] .pn-2 { stop-color: color-mix(in srgb, var(--c3) 24%, #cdb8e4); }
+:root[data-mode='light'] :is(.pm-mid, .pm-shade) { display: inline; }
+:root[data-mode='light'] .pm-shade { fill: var(--ink); opacity: 0.09; }
+:root[data-mode='light'] .pm-shade.near { opacity: 0.12; }
+:root[data-mode='light'] .pm-snow { fill: rgba(255, 255, 255, 0.92); }
+:root[data-mode='light'] .pm-star { opacity: 0.5; }
+:root[data-mode='light'] .mh-1 { stop-color: #fff3cf; stop-opacity: 0.95; }
+:root[data-mode='light'] .pm-moon-halo { r: 130px; }
+:root[data-mode='light'] .pm-moon { r: 27px; fill: #fffaf0; mask: none; filter: drop-shadow(0 0 14px #ffe2a0); }
+:root[data-mode='light'] .pm-rays path { fill: url(#pm-ray); opacity: 0.7; }
+:root[data-mode='light'] .pm-trail { stroke: #fff; opacity: 0.95; }
+:root[data-mode='light'] .pm-walked { filter: drop-shadow(0 1px 5px color-mix(in srgb, var(--c1) 70%, transparent)); }
+/* Medallones por ganar: plata clara en vez de negro */
+:root[data-mode='light'] .path-node.locked .portrait { filter: grayscale(1) invert(0.9) brightness(1.06) drop-shadow(0 5px 7px rgba(60, 30, 110, 0.5)); }
+:root[data-mode='light'] .path-node .node-lock { color: var(--ink); opacity: 0.7; }
+:root[data-mode='light'] .path-node .node-name,
+:root[data-mode='light'] .path-node:is(.current, .sel, .past) .node-name { fill: var(--ink); stroke: rgba(255, 255, 255, 0.72); stroke-width: 3.5px; }
+
+/* ---------- Mapa de reinos: carta de marfil sobre mar lila ---------- */
+:root[data-mode='light'] .realm-sea { fill: color-mix(in srgb, var(--c3) 30%, #c3cdf3); }
+:root[data-mode='light'] .realm-waves { stroke: #fff; opacity: 0.7; }
+:root[data-mode='light'] .realm-shallows { stroke: #fff; opacity: 0.32; }
+:root[data-mode='light'] .rb-1 { stop-color: #fff8ea !important; }
+:root[data-mode='light'] .rb-2 { stop-color: color-mix(in srgb, var(--c2) 10%, #efdcd0); }
+:root[data-mode='light'] .realm-land { stroke: #c39a5c; stroke-width: 1.8; stroke-opacity: 0.9; }
+:root[data-mode='light'] .realm-contour { stroke: #9a6b3c; stroke-opacity: 0.16; }
+:root[data-mode='light'] .realm-farm { fill: #e8c987; stroke: #b98c45; opacity: 0.8; }
+:root[data-mode='light'] .realm-map .river { stroke: color-mix(in srgb, var(--c3) 34%, #b9c8f2); }
+:root[data-mode='light'] .river-glint { stroke: #fff; opacity: 0.8; }
+:root[data-mode='light'] .rv-end { stop-color: color-mix(in srgb, var(--c3) 60%, #3a2468); stop-opacity: 0.2; }
+:root[data-mode='light'] .road-bed { stroke: #fffaf0; opacity: 0.9; }
+:root[data-mode='light'] .road { stroke: #a9845a; }
+:root[data-mode='light'] .mountain path { fill: color-mix(in srgb, var(--c3) 30%, #b3a3d6); }
+:root[data-mode='light'] .mountain .m-dark { fill: var(--ink); opacity: 0.26; }
+:root[data-mode='light'] .mountain .m-shadow { fill: #7a5530; opacity: 0.2; }
+:root[data-mode='light'] .mountain .snow { fill: #fff; opacity: 0.95; }
+:root[data-mode='light'] .realm-map .pine-l { fill: var(--leaf); }
+:root[data-mode='light'] .realm-map .pine-d { fill: var(--leaf-deep); }
+:root[data-mode='light'] :is(.compass, .compass-n) { color: var(--ink); fill: var(--ink); }
+:root[data-mode='light'] .node-base { fill: #7a5530; opacity: 0.24; }
+:root[data-mode='light'] .node-bg { fill: #fff; stroke: color-mix(in srgb, var(--c3) 26%, #fff); filter: drop-shadow(0 3px 6px rgba(80, 45, 110, 0.28)); }
+:root[data-mode='light'] .capital .node-bg { fill: #fff; stroke: color-mix(in srgb, var(--c1) 45%, #fff); }
+:root[data-mode='light'] .node-track { stroke: color-mix(in srgb, var(--c3) 16%, #f1ecf8); }
+:root[data-mode='light'] .realm-map .node-name { fill: var(--ink); stroke: #fff6e8; }
+:root[data-mode='light'] .realm-map .node-pct { fill: color-mix(in srgb, var(--ink) 78%, #fff); stroke: #fff6e8; }
+
+/* ---------- Ciudad de frente ---------- */
+:root[data-mode='light'] .city-scene { background: var(--dawn-2); }
+:root[data-mode='light'] .sk-1 { stop-color: var(--dawn-1) !important; }
+:root[data-mode='light'] .sk-2 { stop-color: var(--dawn-m) !important; }
+:root[data-mode='light'] .sk-3 { stop-color: var(--dawn-3) !important; }
+:root[data-mode='light'] .star { opacity: 0.45; }
+:root[data-mode='light'] .moon { r: 21px; fill: #fffaf0; filter: drop-shadow(0 0 14px #ffe2a0) drop-shadow(0 0 34px #ffd9a0); }
+:root[data-mode='light'] .mountains { fill: color-mix(in srgb, var(--c3) 30%, #c6b6e6); }
+:root[data-mode='light'] .mountain-rim { stroke: #fff; opacity: 0.75; }
+:root[data-mode='light'] .hills { fill: color-mix(in srgb, var(--c3) 24%, #b3c4c4); }
+:root[data-mode='light'] .pines { fill: color-mix(in srgb, var(--c3) 24%, #7fa39b); }
+:root[data-mode='light'] .fog { opacity: 0.35; }
+:root[data-mode='light'] .ea-1 { stop-color: #d9bf9c; }
+:root[data-mode='light'] .ea-2 { stop-color: #a98a6a; }
+:root[data-mode='light'] .ground-rim { stroke: var(--leaf); }
+:root[data-mode='light'] .city-road { fill: #f0dfc0; }
+:root[data-mode='light'] .grass { stroke: var(--leaf-deep); }
+:root[data-mode='light'] .city-stage { fill: var(--ink); stroke: rgba(255, 255, 255, 0.75); }
+:root[data-mode='light'] .city-stage-ico { color: var(--ink); }
+:root[data-mode='light'] .city-empty-text { fill: var(--ink); stroke: rgba(255, 255, 255, 0.75); }
+/* Piedra clara, sombras malva en vez de negras; ventanas ámbar para que se vean de día */
+:root[data-mode='light'] :is(.bld.built .window, .castle .c-win, .iso-win, .wall .slit) { fill: #f09a34; }
+:root[data-mode='light'] .ao-end { stop-color: #3d2560; stop-opacity: 0.26; }
+:root[data-mode='light'] .extrude * { fill: color-mix(in srgb, var(--c3) 16%, #6b607f) !important; }
+:root[data-mode='light'] .castle .c-stone { fill: #cbc4d6; }
+:root[data-mode='light'] .castle .c-ledge:not(.gold) { fill: #aaa1ba; }
+:root[data-mode='light'] .castle .c-corbel { stroke: #857b98; }
+:root[data-mode='light'] .castle .c-mound { fill: #c3a582; stroke: var(--leaf); }
+:root[data-mode='light'] .castle .c-moat { fill: color-mix(in srgb, var(--c3) 32%, #a9c0ee); }
+:root[data-mode='light'] .castle .c-glint { stroke: #fff; }
+:root[data-mode='light'] .bld .stone { fill: #c4bccf; }
+:root[data-mode='light'] .bld .wood { fill: #b98d62; }
+:root[data-mode='light'] .bld .ledge { fill: #a49bb3; }
+:root[data-mode='light'] .bld .chimney { fill: #a099ad; }
+:root[data-mode='light'] .bld .marble { fill: #f3eee4; }
+:root[data-mode='light'] .bld .marble-dark { fill: #cfc7ba; }
+:root[data-mode='light'] .bld .roof, :root[data-mode='light'] .castle .c-roof:not(.gold) { fill: color-mix(in srgb, var(--c3) 58%, #b0607a); }
+:root[data-mode='light'] .bld .shadow { fill: rgba(70, 40, 100, 0.28); }
+:root[data-mode='light'] .wall rect { fill: #b9b0c6; stroke: #8d839e; }
+:root[data-mode='light'] .wall .gate { fill: #4a3550; }
+:root[data-mode='light'] .palisade path { fill: #a87c52; stroke: #75502f; }
+:root[data-mode='light'] .palisade path.alt { fill: #966c45; }
+:root[data-mode='light'] .smoke circle, :root[data-mode='light'] .smoke.soft circle { fill: #fff; opacity: 0.6; }
+
+/* ---------- Vista desde arriba: maqueta sobre bruma lila ---------- */
+:root[data-mode='light'] .fl-1 { stop-color: color-mix(in srgb, var(--c3) 10%, #f4effb) !important; }
+:root[data-mode='light'] .fl-2 { stop-color: color-mix(in srgb, var(--c3) 26%, #dccff0) !important; }
+:root[data-mode='light'] .gr-1 { stop-color: color-mix(in srgb, var(--c3) 6%, #d5e3c4) !important; }
+:root[data-mode='light'] .gr-2 { stop-color: color-mix(in srgb, var(--c3) 8%, #b4d0ae) !important; }
+:root[data-mode='light'] .vig-end { stop-color: color-mix(in srgb, var(--c3) 60%, #3a2468); stop-opacity: 0.16; }
+:root[data-mode='light'] .plot-side.l { fill: #c9a980; }
+:root[data-mode='light'] .plot-side.r { fill: #a98863; }
+:root[data-mode='light'] .plot-edge { stroke: #fff; opacity: 0.8; }
+:root[data-mode='light'] .plot-checker { opacity: 0.1; }
+:root[data-mode='light'] :is(.iso-roads polygon, .district-path, .iso-court .court-path, .iso-plaza) { fill: #ecd9b8; }
+:root[data-mode='light'] :is(.iso-roads.paved polygon, .district-path.paved, .iso-court .court-path.paved, .iso-plaza.paved) { fill: #ded6e6; }
+:root[data-mode='light'] .iso-court polygon:not(.court-path) { fill: color-mix(in srgb, var(--c3) 6%, #c3d9b6); }
+:root[data-mode='light'] .iso-plaza-ring { stroke: rgba(70, 40, 100, 0.18); }
+:root[data-mode='light'] .road-cobbles { stroke: rgba(110, 75, 40, 0.28); }
+:root[data-mode='light'] .realm-iso .district-ground { fill: rgba(255, 255, 255, 0.2); stroke: rgba(90, 70, 40, 0.14); }
+:root[data-mode='light'] .found-plot { fill: rgba(255, 255, 255, 0.4); }
+:root[data-mode='light'] .iso-pine .pine-a, :root[data-mode='light'] .iso-tree .crown { fill: var(--leaf); }
+:root[data-mode='light'] .iso-pine .pine-b { fill: var(--leaf-deep); }
+:root[data-mode='light'] .iso-tree .crown-hi { fill: color-mix(in srgb, var(--leaf) 65%, #e3f0d2); }
+:root[data-mode='light'] .iso-tree .trunk { fill: #8a6242; }
+:root[data-mode='light'] .iso-rocks .bush { fill: var(--leaf); }
+:root[data-mode='light'] .iso-rocks .rock { fill: #b5acc2; }
+:root[data-mode='light'] .iso-field .soil { fill: #d2b083; }
+:root[data-mode='light'] .iso-field .crops { stroke: #6f9a58; }
+:root[data-mode='light'] .tufts { stroke: var(--leaf); }
+:root[data-mode='light'] .flowers { stroke: var(--c1); opacity: 0.6; }
+:root[data-mode='light'] .tree-shadow { fill: rgba(70, 40, 100, 0.2); }
+:root[data-mode='light'] .castle .c-mound-iso { fill: rgba(190, 150, 100, 0.45); }
+:root[data-mode='light'] .m-stone.t, :root[data-mode='light'] .m-stone2.t, :root[data-mode='light'] .m-wall.t { fill: #e9e4f0; }
+:root[data-mode='light'] .m-stone.l, :root[data-mode='light'] .m-stone2.l, :root[data-mode='light'] .m-wall.l { fill: #cbc3d8; }
+:root[data-mode='light'] .m-stone.r, :root[data-mode='light'] .m-stone2.r, :root[data-mode='light'] .m-wall.r { fill: #a197b4; }
+:root[data-mode='light'] .m-wood.t { fill: #d9b085; } :root[data-mode='light'] .m-wood.l { fill: #bd9166; } :root[data-mode='light'] .m-wood.r { fill: #96704c; }
+:root[data-mode='light'] .m-found.t { fill: #ddd5c6; } :root[data-mode='light'] .m-found.l { fill: #c2b9a9; } :root[data-mode='light'] .m-found.r { fill: #a0968a; }
+:root[data-mode='light'] :is(.m-roof.t, .m-roof.l, .cone, .iso-well .well-roof) { fill: color-mix(in srgb, var(--c3) 58%, #b0607a); }
+:root[data-mode='light'] .m-roof.r { fill: color-mix(in srgb, var(--c3) 56%, #6b3350); }
+:root[data-mode='light'] .rim { stroke: rgba(255, 255, 255, 0.6); }
+:root[data-mode='light'] .realm-iso-empty { color: var(--ink); text-shadow: 0 1px 4px #fff; }
+
+/* Rótulos sobre los dibujos: cristal claro */
+:root[data-mode='light'] :is(.district-label, .castle-cap, .city-scene .city-view) {
+  background: rgba(255, 255, 255, 0.86); color: var(--ink);
+  border-color: color-mix(in srgb, var(--c3) 26%, #fff); box-shadow: 0 2px 8px rgba(60, 30, 110, 0.16);
+}
+:root[data-mode='light'] .castle-cap.max { color: var(--c-gold); border-color: color-mix(in srgb, #c8963a 60%, #fff); }

@@ -417,12 +417,8 @@ body {
 .level-badge { box-shadow: 0 0 24px color-mix(in srgb, var(--c1) 45%, transparent); }
 .xpbar, .attr-bar { background: #1a1a24; border-color: #262633; }
 .xpbar-fill, .attr-bar > div {
-  background: var(--grad);
-  background-size: 200% 100%;
-  animation: shimmer 3s linear infinite;
-  box-shadow: 0 0 12px color-mix(in srgb, var(--c1) 55%, transparent);
+  background: var(--grad); /* el acabado de todas las barras vive en bars.css */
 }
-@keyframes shimmer { to { background-position: -200% 0; } }
 .now {
   background:
     radial-gradient(120% 140% at 100% 0%, color-mix(in srgb, var(--c3) 20%, transparent), transparent 60%) padding-box,
@@ -980,10 +976,12 @@ i.q-side { background: var(--side); }
 .pm-star { fill: #fff; opacity: 0.7; animation: pm-twinkle 3s ease-in-out infinite; }
 @keyframes pm-twinkle { 50% { opacity: 0.15; } }
 .pm-summit { animation: ring-pulse 4s ease-in-out infinite; transform-origin: 938px 58px; }
+.pm-snow { fill: rgba(255, 255, 255, 0.3); }
+.pm-shade, .pm-mid { display: none; } /* solo de día (scenes-light.css) */
 .pm-star.big { filter: drop-shadow(0 0 3px #fff); }
 .pm-moon { fill: color-mix(in srgb, var(--c1) 8%, #fff8e6); filter: drop-shadow(0 0 6px rgba(255, 248, 230, 0.6)); }
 .pm-rays { transform: translate(938px, 58px); }
-.pm-rays path { fill: #fff6c8; opacity: 0.05; }
+.pm-rays path { fill: url(#pm-ray); opacity: 0.16; }
 .pm-rays { animation: pm-rays 60s linear infinite; }
 @keyframes pm-rays { from { transform: translate(938px, 58px) rotate(0deg); } to { transform: translate(938px, 58px) rotate(360deg); } }
 .pm-motes circle { fill: color-mix(in srgb, var(--c1) 60%, #fff); filter: drop-shadow(0 0 4px var(--c1)); opacity: 0; animation: pm-mote ease-out infinite; }

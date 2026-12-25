@@ -81,7 +81,8 @@ export function LevelBar({ state, compact = false }: { state: GameState; compact
           <div className="xpbar-fill" style={{ width: `${Math.min(100, info.progress * 100)}%` }} />
         </div>
         <div className="levelbar-foot mono">
-          Nivel global · {info.current} / {info.needed} XP · faltan {info.needed - info.current} para nivel {info.level + 1}
+          <span><b>{info.current} / {info.needed}</b> XP</span>
+          <span>Faltan {info.needed - info.current} para el nivel {info.level + 1}</span>
         </div>
       </div>
     </div>

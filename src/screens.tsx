@@ -382,7 +382,7 @@ function HeroLine({ state, now, onOpen }: { state: GameState; now: number; onOpe
         <span className="hero-line-txt">
           <span className="hero-line-name"><b>{a.current.name}</b> · Nv {info.level}</span>
           <span className="xpbar" aria-hidden="true"><span className="xpbar-fill" style={{ width: `${Math.min(100, info.progress * 100)}%` }} /></span>
-          <span className="levelbar-foot mono">{info.current} / {info.needed} XP</span>
+          <span className="levelbar-foot mono"><span><b>{info.current} / {info.needed}</b> XP</span></span>
         </span>
         <Icon name="arrow-right" />
       </button>

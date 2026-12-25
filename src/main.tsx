@@ -12,6 +12,8 @@ import { installOffline } from './offline';
 import './styles.css';
 import './motion.css';
 import './mode.css';
+import './bars.css';
+import './scenes-light.css';
 
 stashHealthHandoff(); // antes de que App lea la pestaña del enlace
 applyTheme(loadTheme());

@@ -33,6 +33,27 @@ function smooth(points: [number, number][]): string {
   return d;
 }
 
+// Sierras del fondo: valles y picos alternos. Cada pico lleva su cara en sombra y su nieve pegada a las laderas.
+type Pt = [number, number];
+const FAR: Pt[] = [[0, 300], [120, 210], [210, 260], [330, 150], [450, 230], [560, 120], [680, 190], [795, 84], [838, 122], [908, 40], [1000, 110]];
+const MID: Pt[] = [[0, 385], [70, 312], [165, 345], [262, 262], [368, 326], [470, 246], [585, 292], [690, 204], [775, 232], [862, 142], [1000, 205]];
+const NEAR: Pt[] = [[0, 420], [90, 340], [200, 380], [320, 300], [430, 340], [540, 260], [660, 300], [760, 210], [880, 170], [1000, 140]];
+const ridge = (p: Pt[]) => `M${p.map((q) => q.join(' ')).join(' L')} L${W} ${H} L0 ${H} Z`;
+const along = (a: Pt, b: Pt, t: number): Pt => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
+const peaks = (p: Pt[]) => p.flatMap((q, i) => (i > 0 && i < p.length - 1 && q[1] < p[i - 1][1] && q[1] < p[i + 1][1] ? [{ l: p[i - 1], top: q, r: p[i + 1] }] : []));
+/** Cara en sombra: de la cumbre al valle de la derecha, con el filo quebrado hacia dentro. */
+const shade = (p: Pt[]) => peaks(p).map(({ top, r }) => {
+  const h = r[1] - top[1];
+  return `M${top} L${r} L${top[0] + 14} ${r[1] + h * 0.35} L${top[0] - 9} ${top[1] + h * 0.72} L${top[0] + 7} ${top[1] + h * 0.38} Z`;
+}).join(' ');
+const snow = (p: Pt[], t = 0.3) => peaks(p).map(({ l, top, r }) => {
+  const d = Math.min(l[1], r[1]) - top[1]; // misma altura de nieve en las dos laderas
+  const a = along(top, l, (d * t) / (l[1] - top[1]));
+  const b = along(top, r, (d * t) / (r[1] - top[1]));
+  const at = (u: number, dy: number) => `${a[0] + (b[0] - a[0]) * u} ${a[1] + dy * d}`;
+  return `M${top} L${b} L${at(0.74, -0.07)} L${at(0.56, 0.08)} L${at(0.4, -0.05)} L${at(0.22, 0.06)} L${a} Z`;
+}).join(' ');
+
 type NodeState = 'past' | 'current' | 'next' | 'locked';
 
 export function HeroPath({ state, now }: { state: GameState; now: number }) {
@@ -78,11 +99,17 @@ export function HeroPath({ state, now }: { state: GameState; now: number }) {
         <svg className="path-map" viewBox={`0 0 ${W} ${H}`} role="group" aria-label="Camino del héroe: 10 avatares hasta la cima">
           <defs>
             <linearGradient id="pm-sky" x1="0" y1="0" x2="0" y2="1">
-              <stop className="ps-1" offset="0%" stopColor="color-mix(in srgb, var(--c3) 22%, #07070c)" /><stop className="ps-2" offset="100%" stopColor="#07070c" />
+              <stop className="ps-1" offset="0%" stopColor="color-mix(in srgb, var(--c3) 22%, #07070c)" /><stop className="ps-m" offset="50%" stopColor="color-mix(in srgb, var(--c3) 11%, #07070c)" /><stop className="ps-2" offset="100%" stopColor="#07070c" />
             </linearGradient>
             <linearGradient id="pm-far" x1="0" y1="0" x2="0" y2="1">
               <stop className="pf-1" offset="0%" stopColor="color-mix(in srgb, var(--c3) 30%, #14141f)" /><stop className="pf-2" offset="100%" stopColor="#0d0d16" />
             </linearGradient>
+            <linearGradient id="pm-midg" x1="0" y1="0" x2="0" y2="1">
+              <stop className="pg-1" offset="0%" stopColor="#14141f" /><stop className="pg-2" offset="75%" stopColor="#0d0d16" />
+            </linearGradient>
+            <radialGradient id="pm-ray" gradientUnits="userSpaceOnUse" cx="0" cy="0" r="190">
+              <stop offset="15%" stopColor="#fff" stopOpacity="0.55" /><stop offset="100%" stopColor="#fff" stopOpacity="0" />
+            </radialGradient>
             <linearGradient id="pm-near" x1="0" y1="0" x2="0" y2="1">
               <stop className="pn-1" offset="0%" stopColor="color-mix(in srgb, var(--c2) 18%, #191924)" /><stop className="pn-2" offset="100%" stopColor="#0a0a10" />
             </linearGradient>
@@ -93,7 +120,7 @@ export function HeroPath({ state, now }: { state: GameState; now: number }) {
               <stop offset="0%" stopColor="#fff6c8" stopOpacity="0.9" /><stop offset="100%" stopColor="var(--c1)" stopOpacity="0" />
             </radialGradient>
             <radialGradient id="pm-moon-halo">
-              <stop offset="0%" stopColor="#fff8e6" stopOpacity="0.28" /><stop offset="100%" stopColor="#fff8e6" stopOpacity="0" />
+              <stop className="mh-1" offset="0%" stopColor="#fff8e6" stopOpacity="0.28" /><stop offset="100%" stopColor="#fff8e6" stopOpacity="0" />
             </radialGradient>
             <mask id="pm-moon-cut">
               <circle cx={120} cy={74} r={20} fill="#fff" />
@@ -114,13 +141,18 @@ export function HeroPath({ state, now }: { state: GameState; now: number }) {
           </g>
           <circle cx={938} cy={58} r={120} fill="url(#pm-summit)" className="pm-summit" />
           <Clouds W={W} rows={[{ y: 128, s: 1.5, dur: 110, o: 0.07 }, { y: 178, s: 1, dur: 80, o: 0.06 }, { y: 96, s: 0.8, dur: 140, o: 0.05 }]} />
-          <path d="M0 300 L120 210 L210 260 L330 150 L450 230 L560 120 L680 190 L800 80 L900 40 L1000 90 L1000 470 L0 470 Z" fill="url(#pm-far)" />
-          <path d="M800 80 L835 112 L818 108 L800 122 L782 104 L768 110 Z M560 120 L590 150 L572 146 L560 156 L546 142 Z" fill="rgba(255,255,255,0.35)" />
+          <path d={ridge(FAR)} fill="url(#pm-far)" />
+          <path className="pm-shade" d={shade(FAR)} />
+          <path className="pm-snow" d={snow(FAR)} />
           <Birds W={W} y={150} n={3} dur={40} delay={3} />
           <Birds W={W} y={235} n={2} dur={52} delay={24} s={0.8} />
           <Clouds W={W} rows={[{ y: 236, s: 2.2, dur: 150, o: 0.06 }, { y: 200, s: 1.2, dur: 95, o: 0.05 }]} />
           <Mist gid="pm-mist-far" W={W} bands={[{ y: 285, h: 26, o: 0.09 }]} />
-          <path d="M0 420 L90 340 L200 380 L320 300 L430 340 L540 260 L660 300 L760 210 L880 170 L1000 140 L1000 470 L0 470 Z" fill="url(#pm-near)" />
+          <path className="pm-mid" d={ridge(MID)} fill="url(#pm-midg)" />
+          <path className="pm-shade mid" d={shade(MID)} />
+          <Mist gid="pm-mist-mid" W={W} bands={[{ y: 352, h: 34, o: 0.05 }]} />
+          <path d={ridge(NEAR)} fill="url(#pm-near)" />
+          <path className="pm-shade near" d={shade(NEAR)} />
           <Mist gid="pm-mist" W={W} bands={[{ y: 430, h: 46, o: 0.12 }, { y: 360, h: 30, o: 0.07 }]} />
           <g className="pm-motes" aria-hidden="true">
             {Array.from({ length: 9 }, (_, i) => (
