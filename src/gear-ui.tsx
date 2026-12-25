@@ -1,80 +1,51 @@
-// Equipo de la Arena: mascota, título y reliquia. Es lo que te da fuerza en el próximo duelo.
+// Equipo de la Arena: Daimon, título y reliquia. Es lo que te da fuerza en el próximo duelo.
 import { useState } from 'react';
 import type { Game } from './screens';
-import { ownedRelics, RELICS, STAT, type Relic } from './duel';
-import { adoptPet, namePet, PETS, petInfo, petLock, STAGES, type PetId } from './pets';
+import { MOVE, ownedRelics, RELICS, type Relic } from './duel';
+import { daimonInfo, EYE_DAYS, HOUR, nameDaimon, NATURE, whisper } from './daimon';
 import { equippedTitle, nextTitle, RARITY, titleRows, wearTitle, type Rarity, type TitleDef, type TitleRow } from './titles';
 import { BOSS_TEMPLATES } from './bosses';
 import { PixelBoss } from './boss-art';
-import { PetArt } from './pet-art';
+import { DaimonArt, daimonTitle } from './daimon-art';
 import { TitleTag } from './duel-ui';
 import { Icon } from './icons';
 import { Fold } from './fold';
 import { InfoTip } from './infotip';
-import { confetti } from './confetti';
 import { sfx } from './sfx';
 
-const statName = (k: TitleDef['stat']) => (k === 'todo' ? 'todo' : STAT[k].name);
+const statName = (k: TitleDef['stat']) => (k === 'todo' ? 'todo' : MOVE[k].plural);
 export const bonusText = (t: Pick<TitleDef, 'bonus' | 'stat'>) => `+${t.bonus} % en ${statName(t.stat)}`;
 
-function PetPanel({ game, now }: { game: Game; now: number }) {
+function DaimonPanel({ game, now }: { game: Game; now: number }) {
   const { state, act } = game;
-  const pets = state.pets ?? [];
-  const cur = petInfo(state, state.loadout?.pet, now);
+  const d = daimonInfo(state, now);
+  const l = d.look;
   const [naming, setNaming] = useState<string | null>(null);
-  const adopt = (id: PetId) => { act((s) => adoptPet(s, id, Date.now())); sfx.achievement(); confetti({ count: 70 }); };
-  if (!pets.length) return (
-    <section className="panel gear-panel" aria-labelledby="pet-h" data-tour="pet">
-      <header className="panel-head"><h3 id="pet-h">Elige tu primer huevo</h3></header>
-      <p className="muted">Se abre con 2 días activos y crece contigo. Los otros dos los ganas luego.</p>
-      <ul className="egg-pick">
-        {PETS.slice(0, 3).map((p) => (
-          <li key={p.id}>
-            <PetArt id={p.id} stage={0} size={108} />
-            <b>{p.name}</b><small className="muted">Fuerza en {statName(p.stat)}</small>
-            <button type="button" className="secondary" onClick={() => adopt(p.id)} aria-label={`Elegir ${p.name}`}>Elegir</button>
-          </li>
-        ))}
-      </ul>
-    </section>
-  );
+  const open = l.cracks - l.gold;
   return (
-    <section className="panel gear-panel" aria-labelledby="pet-h" data-tour="pet">
-      <header className="panel-head"><h3 id="pet-h">Mascota</h3>
-        <InfoTip label="Cómo crecen las mascotas"><p>Cada día en que haces algo, tu mascota crece: cría a los {STAGES[1].days} días, adulta a los {STAGES[2].days} y mítica a los {STAGES[3].days}.</p><p>Si pasas 2 días sin hacer nada, tiene hambre y no ayuda hasta que vuelvas. Nunca la pierdes y los descansos no cuentan.</p></InfoTip>
+    <section className="panel gear-panel daimon-panel" aria-labelledby="dm-h" data-tour="pet">
+      <header className="panel-head"><h3 id="dm-h">Daimon</h3>
+        <InfoTip label="Qué es tu Daimon"><p>Para los griegos, el espíritu que acompaña a una sola persona. El tuyo no se elige: toma forma con lo que haces. No hay dos iguales.</p><p>En el duelo repite uno de tus golpes cada día. Cada ojo abierto te da un 1 % de fuerza. Si pasas 2 días sin hacer nada, se apaga hasta que vuelvas.</p></InfoTip>
       </header>
-      {cur && (
-        <div className="pet-card">
-          <PetArt id={cur.def.id} stage={cur.stage} hungry={cur.hungry} crack={cur.progress} size={150} title={`${cur.name}, ${STAGES[cur.stage].name}`} />
-          <div className="pet-info">
-            {naming !== null ? (
-              <form onSubmit={(e) => { e.preventDefault(); act((s) => namePet(s, cur.def.id, naming)); setNaming(null); }}>
-                <input value={naming} onChange={(e) => setNaming(e.target.value)} maxLength={20} aria-label="Nombre de tu mascota" autoFocus /> <button className="secondary small">Guardar</button>
-              </form>
-            ) : <h4>{cur.name} <button type="button" className="ghost small icon-only" onClick={() => setNaming(cur.name)} aria-label="Cambiar el nombre"><Icon name="pencil" /></button></h4>}
-            <p className="muted small-text">{cur.def.name} · {STAGES[cur.stage].name}</p>
-            <p className="pet-lore">«{cur.def.lore}»</p>
-            <p className={cur.hungry ? 'pet-state hungry' : 'pet-state'}>{cur.hungry ? <><Icon name="alert" /> Tiene hambre. Haz algo hoy y vuelve a ayudarte.</> : cur.bonus ? <><Icon name="lightning-helix" /> +{cur.def.stat === 'todo' ? cur.bonus / 2 : cur.bonus} % en {statName(cur.def.stat)}</> : <>Aún es un huevo. Dale 2 días activos.</>}</p>
-            {cur.next && <p className="pet-grow"><span className="path-req-bar" aria-hidden="true"><span style={{ width: `${cur.progress * 100}%` }} /></span><span className="small-text muted">{cur.next.name}: {cur.days}/{cur.next.days} días</span></p>}
-          </div>
+      <div className="dm-card">
+        <DaimonArt look={l} faded={d.faded} size={190} title={daimonTitle(d.name, l)} />
+        <div className="dm-info">
+          {naming !== null ? (
+            <form onSubmit={(e) => { e.preventDefault(); act((s) => nameDaimon(s, naming, Date.now())); setNaming(null); }}>
+              <input value={naming} onChange={(e) => setNaming(e.target.value)} maxLength={20} aria-label="Nombre de tu Daimon" autoFocus /> <button className="secondary small">Guardar</button>
+            </form>
+          ) : <h4>{d.name} <button type="button" className="ghost small icon-only" onClick={() => setNaming(d.name === 'Tu Daimon' ? '' : d.name)} aria-label="Cambiar el nombre"><Icon name="pencil" /></button></h4>}
+          <p className="muted small-text">{d.kind}</p>
+          <p className="dm-whisper">«{d.faded ? 'Llevas 2 días sin mí. Haz una sola cosa y vuelvo.' : whisper(state, now)}»</p>
         </div>
-      )}
-      <ul className="pet-row">
-        {PETS.map((p) => {
-          const info = petInfo(state, p.id, now);
-          const lock = info ? null : petLock(state, p.id);
-          const on = state.loadout?.pet === p.id;
-          return (
-            <li key={p.id}>
-              <button type="button" className={`pet-slot${on ? ' on' : ''}${lock ? ' locked' : ''}`} aria-pressed={on} disabled={!!lock} title={lock ?? p.name}
-                onClick={() => (info ? act((s) => ({ ...s, loadout: { ...s.loadout, pet: p.id } })) : adopt(p.id))}>
-                <PetArt id={p.id} stage={info ? info.stage : 0} size={52} silhouette={!!lock} hungry={info?.hungry} crack={info?.progress} />
-                <small>{info ? info.name : lock ?? 'Adoptar'}</small>
-              </button>
-            </li>
-          );
-        })}
-      </ul>
+      </div>
+      <dl className="dm-traits">
+        <div><dt>Cuerpo</dt><dd>{NATURE[l.nature].text}</dd></div>
+        <div><dt>Luz</dt><dd>{HOUR[l.hour].text}</dd></div>
+        <div><dt>Ojos</dt><dd><span className="dm-eyes" aria-hidden="true">{l.eyes.map((o, i) => <i key={i} className={o ? 'on' : ''} />)}</span> {d.open} de tus últimas 7 semanas, con {EYE_DAYS} días activos o más.</dd></div>
+        <div><dt>Grietas</dt><dd>{l.cracks === 0 ? 'Ninguna. Cada derrota le hará una.' : open > 0 ? `${open} sin cerrar. Gana un duelo y se llena${open > 1 ? 'n' : ''} de oro.` : `${l.gold} de oro: caíste y volviste.`}</dd></div>
+        <div><dt>Rasgos</dt><dd>{l.marks.length ? `${l.marks.length} de los bosses que has vencido.` : 'Cada boss que venzas le deja uno.'}</dd></div>
+      </dl>
     </section>
   );
 }
@@ -150,7 +121,7 @@ export function GearView({ game, now, onBosses }: { game: Game; now: number; onB
   return (
     <div className="gear-view">
       <p className="muted small-text gear-note">Tu equipo cuenta desde el próximo duelo.</p>
-      <div className="gear-top"><PetPanel game={game} now={now} /><TitlePanel game={game} /></div>
+      <div className="gear-top"><DaimonPanel game={game} now={now} /><TitlePanel game={game} /></div>
       <RelicPanel game={game} now={now} onBosses={onBosses} />
     </div>
   );

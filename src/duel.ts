@@ -1,16 +1,17 @@
-// Duelos de la Arena (2026-12-25, idea de Nicolas): en el Camino del héroe te espera tu Reflejo, que eres tú en tu
-// mejor versión. Se pelea por asaltos de 2 días con lo que haces de verdad: Foco, Hábitos y Misiones.
-// Ganas el asalto si le superas en 2 de las 3; si además cumples tu apuesta, el golpe es crítico y quita 2 vidas.
-// Con las mismas reglas, un «fantasma» es un amigo a su ritmo: un solo asalto y nadie tiene que estar conectado.
-// Todo se deriva de la partida; solo se guarda lo que fija el duelo (metas, reliquia, apuestas) y su resultado.
-import type { Duel, DuelResult, DuelStat, GameState } from './types';
+// Duelos de la Arena: en el Camino del héroe te espera tu Reflejo, que eres tú en tu mejor versión.
+// Dura 3 días y cada día repite, a la misma hora, uno de tus mejores días del último mes.
+// Tus golpes son lo que haces de verdad: Foco = Lanza, Hábitos = Escudo, Misiones = Tajo. Tú eliges cuándo lanzarlos.
+// Con las mismas reglas, un «fantasma» es un amigo a su ritmo: 2 días y nadie tiene que estar conectado.
+// El combate entero se deriva de la partida; solo se guarda el guion del rival, lo que has lanzado y el resultado.
+import type { Duel, DuelResult, DuelStat, DuelStrike, GameState } from './types';
 import type { IconName } from './icon-data';
-import { dailyCap, dayKey, restingOn, shiftDay, uid } from './game';
+import { dayKey, restingOn, shiftDay, uid } from './game';
 import { AVATARS, avatarInfo, formsFor } from './avatars';
 import { timesDefeated } from './bosses';
 import { kingdomProgress } from './kingdoms';
 import { cups } from './cups';
-import { petBoost, petInfo } from './pets';
+import { daimonBoost, daimonLook, type DaimonLook } from './daimon';
+import { deedsSince, FOCUS_DAY_CAP, groupByDay, HABIT_VALUE, type Deed } from './deeds';
 import { equippedTitle, titleBoost } from './titles';
 import { weekKey, addWeeks, weekStart, type WeekStats } from './ranking';
 
@@ -21,17 +22,22 @@ export const STAT: Record<DuelStat, { name: string; icon: IconName; hint: string
   misiones: { name: 'Misiones', icon: 'nav-misiones', hint: 'XP de misiones' },
 };
 
-export const ROUND_DAYS = 2;
-export const MY_LIVES = 3;
-export const RIVAL_LIVES = 4;
-/** Cuentan 4 h de foco al día como mucho: el Reflejo no se gana quitándote horas de sueño. */
-export const FOCUS_DAY_CAP = 240;
-const FOCUS_TARGET_CAP = 420;
-/** La estadística en la que se cubre el rival en cada asalto cuesta un 15 % más. */
-export const GUARD = 0.15;
+/** El nombre de cada golpe dentro del duelo. */
+export const MOVE: Record<DuelStat, { name: string; plural: string; icon: IconName; text: string; get: string; tab: string }> = {
+  foco: { name: 'Lanza', plural: 'Lanzas', icon: 'spear', text: 'Mucho daño, pero su escudo la para', get: 'Haz Foco', tab: 'deepwork' },
+  habitos: { name: 'Escudo', plural: 'Escudos', icon: 'shield', text: 'Para lo que te lanza', get: 'Cumple un hábito', tab: 'habitos' },
+  misiones: { name: 'Tajo', plural: 'Tajos', icon: 'slash', text: 'Atraviesa su escudo', get: 'Haz una misión', tab: 'misiones' },
+};
+/** Días que dura cada duelo. */
+export const DAYS = { reflejo: 3, fantasma: 2 } as const;
+/** Tres golpes distintos seguidos: el tercero hace un 50 % más. */
+export const COMBO = 1.5;
+/** El eco del Daimon repite tu último golpe a la mitad, una vez al día. */
+export const ECHO = 0.5;
+const PACE_DAYS = 2;
 const LOOKBACK = 30;
 const MERCY = 0.08;
-const FLOOR: Record<DuelStat, number> = { foco: 30, habitos: 2, misiones: 20 };
+const MIN_HP = 60;
 
 const noon = (day: string) => new Date(`${day}T12:00:00`).getTime();
 const addDays = (day: string, n: number) => dayKey(shiftDay(noon(day), n));
@@ -50,15 +56,11 @@ type Totals = Record<DuelStat, number>;
 /** Lo hecho cada día: se recorre la partida una vez y luego se suman los días que hagan falta. */
 export function byDay(s: GameState): Map<string, Totals> {
   const out = new Map<string, Totals>();
-  const at = (day: string) => {
-    let t = out.get(day);
-    if (!t) out.set(day, (t = { foco: 0, habitos: 0, misiones: 0 }));
-    return t;
-  };
-  for (const x of s.sessions) at(dayKey(x.endedAt)).foco += x.minutes;
-  for (const c of s.habitCompletions) at(c.day).habitos += 1;
-  for (const t of s.xp) if (t.source === 'quest') at(dayKey(t.at)).misiones += t.amount;
-  for (const t of out.values()) t.foco = Math.min(FOCUS_DAY_CAP, Math.round(t.foco));
+  for (const d of deedsSince(s, '')) {
+    const t = out.get(d.day) ?? { foco: 0, habitos: 0, misiones: 0 };
+    t[d.kind] += d.kind === 'habitos' ? 1 : d.value;
+    out.set(d.day, t);
+  }
   return out;
 }
 
@@ -66,19 +68,6 @@ const sumDays = (map: Map<string, Totals>, days: string[]): Totals => days.reduc
   const t = map.get(d);
   return t ? { foco: n.foco + t.foco, habitos: n.habitos + t.habitos, misiones: n.misiones + t.misiones } : n;
 }, { foco: 0, habitos: 0, misiones: 0 });
-
-/** Tu mejor marca de 2 días seguidos en los últimos 30 días (sin contar hoy), por separado en cada estadística. */
-export function bestMarks(s: GameState, now: number): Totals {
-  const map = byDay(s);
-  const today = dayKey(now);
-  const best: Totals = { foco: 0, habitos: 0, misiones: 0 };
-  for (let i = LOOKBACK; i >= 1; i--) {
-    const d = addDays(today, -i);
-    const t = sumDays(map, i > 1 ? [d, addDays(d, 1)] : [d]);
-    for (const k of STATS) best[k] = Math.max(best[k], t[k]);
-  }
-  return best;
-}
 
 /** Tu ritmo: lo que haces de media cada 2 días, en los últimos 14 días que no eran de descanso. */
 export function pace(s: GameState, now: number): Totals {
@@ -91,21 +80,15 @@ export function pace(s: GameState, now: number): Totals {
     if (!restingOn(s, d)) days.push(d);
   }
   const t = sumDays(map, days);
-  const n = Math.max(ROUND_DAYS, days.length) / ROUND_DAYS;
+  const n = Math.max(PACE_DAYS, days.length) / PACE_DAYS;
   const avg = (v: number) => Math.round((v / n) * 10) / 10;
   return { foco: avg(t.foco), habitos: avg(t.habitos), misiones: avg(t.misiones) };
-}
-
-/** Lo máximo que se puede pedir en un asalto: ni más hábitos de los que tienes ni más XP que el tope diario. */
-function caps(s: GameState, now: number): Totals {
-  const habits = s.habits.reduce((n, h) => n + (h.frequency === 'weekly' ? 1 : (h.perDay ?? 1) * ROUND_DAYS), 0);
-  return { foco: FOCUS_TARGET_CAP, habitos: Math.max(1, habits), misiones: dailyCap(s, 'quest', now) * ROUND_DAYS };
 }
 
 // ---------- Fuerza de los reinos y poder de combate ----------
 
 export const ARMY = { perKingdom: 1, max: 5, minBuildings: 3 };
-/** Toda la fuerza junta (reinos, mascota, título y reliquia) no pasa del 30 %: el Reflejo se vence haciendo más. */
+/** Toda la fuerza junta (reinos, Daimon, título y reliquia) no pasa del 30 %: el Reflejo se vence haciendo más. */
 export const FORCE_MAX = 30;
 
 /** Cada reino o ciudad que ya es Villa te da un 1 % de fuerza en los duelos (máx. 5 %). */
@@ -114,7 +97,7 @@ export function army(s: GameState): number {
   return Math.min(ARMY.max, villas * ARMY.perKingdom);
 }
 
-export const powerOf = (t: Totals, armyPct = 0): number => Math.round((t.foco + t.habitos * 10 + t.misiones) * (1 + armyPct / 100));
+export const powerOf = (t: Totals, armyPct = 0): number => Math.round((t.foco + t.habitos * HABIT_VALUE + t.misiones) * (1 + armyPct / 100));
 
 /** Poder de combate: tu ritmo de los últimos 14 días en un solo número. Sube y baja contigo. */
 export function power(s: GameState, now: number): { value: number; trend: number } {
@@ -132,31 +115,33 @@ export interface Relic {
   icon: IconName;
   /** Fuerza extra (%) en una estadística o en todas. */
   boost?: Partial<Totals>;
+  /** Vida extra (%) para ti y para el rival. */
   life?: number;
   rivalLife?: number;
+  /** Sus escudos valen la mitad. */
   noGuard?: boolean;
-  /** El primer asalto perdido no quita vida. */
+  /** La primera noche no te hace daño. */
   shield?: boolean;
-  crit?: number;
+  combo?: number;
   coins?: number;
 }
 const all = (n: number): Totals => ({ foco: n, habitos: n, misiones: n });
 
 export const RELICS: Relic[] = [
-  { boss: 'hidra', name: 'Cabeza de la Hidra', icon: 'hydra', text: 'Empiezas con 1 vida más.', life: 1 },
-  { boss: 'medusa', name: 'Égida de Medusa', icon: 'medusa', text: '+12 % de fuerza en Foco.', boost: { foco: 12 } },
-  { boss: 'minotauro', name: 'Hilo de Ariadna', icon: 'minotaur', text: '+20 % de fuerza en Hábitos.', boost: { habitos: 20 } },
-  { boss: 'cerbero', name: 'Collar de Cerbero', icon: 'wolf', text: 'Tu rival no puede cubrirse.', noGuard: true },
+  { boss: 'hidra', name: 'Cabeza de la Hidra', icon: 'hydra', text: 'Empiezas con un 15 % más de vida.', life: 15 },
+  { boss: 'medusa', name: 'Égida de Medusa', icon: 'medusa', text: 'Tus Lanzas hacen un 12 % más.', boost: { foco: 12 } },
+  { boss: 'minotauro', name: 'Hilo de Ariadna', icon: 'minotaur', text: 'Tus Escudos paran un 20 % más.', boost: { habitos: 20 } },
+  { boss: 'cerbero', name: 'Collar de Cerbero', icon: 'wolf', text: 'Sus escudos paran la mitad.', noGuard: true },
   { boss: 'caronte', name: 'Óbolo de Caronte', icon: 'boat', text: '+30 % de monedas si ganas.', coins: 30 },
-  { boss: 'hades', name: 'Yelmo de Hades', icon: 'skull', text: 'El primer asalto que pierdas no te quita vida.', shield: true },
-  { boss: 'esfinge', name: 'Enigma resuelto', icon: 'sphinx', text: '+12 % de fuerza en Misiones.', boost: { misiones: 12 } },
-  { boss: 'quimera', name: 'Llama de la Quimera', icon: 'fire-breath', text: 'Tus críticos quitan 3 vidas.', crit: 3 },
-  { boss: 'talos', name: 'Clavo de bronce', icon: 'golem', text: '+16 % de fuerza en Foco.', boost: { foco: 16 } },
+  { boss: 'hades', name: 'Yelmo de Hades', icon: 'skull', text: 'La primera noche no te hace daño.', shield: true },
+  { boss: 'esfinge', name: 'Enigma resuelto', icon: 'sphinx', text: 'Tus Tajos hacen un 12 % más.', boost: { misiones: 12 } },
+  { boss: 'quimera', name: 'Llama de la Quimera', icon: 'fire-breath', text: 'Tu tríada pega el doble.', combo: 2 },
+  { boss: 'talos', name: 'Clavo de bronce', icon: 'golem', text: 'Tus Lanzas hacen un 16 % más.', boost: { foco: 16 } },
   { boss: 'polifemo', name: 'Ojo del cíclope', icon: 'cyclops', text: '+5 % de fuerza en todo.', boost: all(5) },
-  { boss: 'sirenas', name: 'Cera de Ulises', icon: 'mermaid', text: '+16 % de fuerza en Misiones.', boost: { misiones: 16 } },
-  { boss: 'escila', name: 'Timón del estrecho', icon: 'whirlpool', text: '+25 % de fuerza en Hábitos.', boost: { habitos: 25 } },
+  { boss: 'sirenas', name: 'Cera de Ulises', icon: 'mermaid', text: 'Tus Tajos hacen un 16 % más.', boost: { misiones: 16 } },
+  { boss: 'escila', name: 'Timón del estrecho', icon: 'whirlpool', text: 'Tus Escudos paran un 25 % más.', boost: { habitos: 25 } },
   { boss: 'caos', name: 'Chispa primordial', icon: 'vortex', text: '+8 % de fuerza en todo.', boost: all(8) },
-  { boss: 'cronos', name: 'Hoz de Cronos', icon: 'hourglass', text: 'Tu Reflejo empieza con 1 vida menos.', rivalLife: -1 },
+  { boss: 'cronos', name: 'Hoz de Cronos', icon: 'hourglass', text: 'Tu rival empieza con un 15 % menos de vida.', rivalLife: -15 },
   { boss: 'tifon', name: 'Rayo de Zeus', icon: 'lightning-helix', text: '+12 % de fuerza en todo.', boost: all(12) },
 ];
 export const relicOf = (boss: string | undefined) => RELICS.find((r) => r.boss === boss);
@@ -167,16 +152,16 @@ export function ownedRelics(s: GameState, now: number): Relic[] {
   return RELICS.filter((r) => seen.has(r.boss) || timesDefeated(s, r.boss, now) > 0);
 }
 
-/** Apunta las reliquias recién ganadas (las usan los títulos y las mascotas). */
+/** Apunta las reliquias recién ganadas (las usan los títulos y el Daimon). */
 export function recordRelics(s: GameState, now: number): GameState {
   const seen = new Set((s.relicsSeen ?? []).map((r) => r.id));
   const fresh = RELICS.filter((r) => !seen.has(r.boss) && timesDefeated(s, r.boss, now) > 0);
   return fresh.length ? { ...s, relicsSeen: [...(s.relicsSeen ?? []), ...fresh.map((r) => ({ id: r.boss }))] } : s;
 }
 
-/** Fuerza de la mascota y el título que llevas puestos. */
+/** Fuerza del Daimon y del título que llevas puesto. */
 export function gearBoost(s: GameState, now: number): Totals {
-  const p = petBoost(petInfo(s, s.loadout?.pet, now));
+  const p = daimonBoost(s, now);
   const t = titleBoost(equippedTitle(s));
   return { foco: p.foco + t.foco, habitos: p.habitos + t.habitos, misiones: p.misiones + t.misiones };
 }
@@ -186,7 +171,7 @@ export function gearBoost(s: GameState, now: number): Totals {
 export const FORM_NAME = ['', 'Eco', 'Reflejo', 'Mejor versión', 'Más allá'];
 
 export const activeDuel = (s: GameState, kind?: Duel['kind']): Duel | null =>
-  (s.duels ?? []).find((d) => !d.result && (!kind || d.kind === kind)) ?? null;
+  (s.duels ?? []).find((d) => !d.result && !!d.script && (!kind || d.kind === kind)) ?? null;
 
 export const winsAgainst = (s: GameState, avatarId: string) =>
   (s.duels ?? []).filter((d) => d.kind === 'reflejo' && d.avatarId === avatarId && d.result?.won).length;
@@ -218,21 +203,34 @@ export function lossStreak(s: GameState): number {
   return n;
 }
 
-/** Las metas del Reflejo: tu mejor marca × su forma, y un punto más. */
-export function reflectionTargets(s: GameState, now: number): Totals {
-  const { pct } = reflection(s, now);
-  const best = bestMarks(s, now);
-  const max = caps(s, now);
-  const ease = 1 - Math.min(3, lossStreak(s)) * MERCY;
-  const one = (k: DuelStat) => Math.min(max[k], Math.max(FLOOR[k], best[k] > 0 ? Math.floor(best[k] * pct * ease) + 1 : 0));
-  return { foco: one('foco'), habitos: one('habitos'), misiones: one('misiones') };
+const deedPower = (list: Deed[]) => list.reduce((n, d) => n + d.value, 0);
+/** Si aún no tienes días que copiar: un día suave para empezar. */
+const FIRST_DAY: Omit<DuelStrike, 'id' | 'day'>[] = [
+  { min: 540, kind: 'habitos', value: 10, label: 'Un hábito' }, { min: 720, kind: 'misiones', value: 20, label: 'Una misión' }, { min: 1020, kind: 'foco', value: 30, label: '30 min de foco' },
+];
+
+/** El guion del Reflejo: tus 3 mejores días del último mes, del más suave al mejor, con sus horas. */
+export function reflectionScript(s: GameState, now: number): { script: DuelStrike[]; mirror: (string | null)[] } {
+  const today = dayKey(now);
+  const ease = reflection(s, now).pct * (1 - Math.min(3, lossStreak(s)) * MERCY);
+  const days = [...groupByDay(deedsSince(s, addDays(today, -LOOKBACK)))].filter(([d]) => d < today)
+    .sort((a, b) => deedPower(b[1]) - deedPower(a[1])).slice(0, DAYS.reflejo).reverse();
+  const mirror: (string | null)[] = days.map(([d]) => d);
+  while (mirror.length < DAYS.reflejo) mirror.unshift(null);
+  const script = mirror.flatMap((d, day) => (d ? days.find((x) => x[0] === d)![1] : FIRST_DAY).map((x, i): DuelStrike => (
+    { id: `${day}-${i}`, day, min: x.min, kind: x.kind, value: Math.max(1, Math.round(x.value * ease)), label: x.label })));
+  return { script, mirror };
 }
+
+/** Vida de los dos: lo que pega el rival en todo el duelo. Si no haces nada, caes el último día. */
+const hpOf = (script: DuelStrike[]) => Math.max(MIN_HP, script.reduce((n, x) => n + (x.kind === 'habitos' ? 0 : x.value), 0));
 
 export function startReflection(s: GameState, now: number, relic: string | undefined = s.loadout?.relic): GameState {
   if (activeDuel(s)) return s;
   const r = reflection(s, now);
+  const { script, mirror } = reflectionScript(s, now);
   const duel: Duel = {
-    id: uid(), kind: 'reflejo', createdAt: now, startDay: dayKey(now), targets: reflectionTargets(s, now), caps: caps(s, now),
+    id: uid(), kind: 'reflejo', createdAt: now, startDay: dayKey(now), script, mirror, hp: hpOf(script),
     army: army(s), boost: gearBoost(s, now), avatarId: r.avatar.id, form: r.beyond ? 4 : r.done + 1, formName: r.name,
     ...(relic && ownedRelics(s, now).some((x) => x.boss === relic) ? { relic } : {}),
   };
@@ -245,7 +243,7 @@ export function startReflection(s: GameState, now: number, relic: string | undef
 export interface ArenaCard extends Totals {
   power: number;
   cups: number;
-  pet?: { id: string; stage: number };
+  daimon?: DaimonLook;
   /** Tus últimos retos: a quién (v), si ganaste (w) y el día que acabó (d). */
   last?: { v: string; w: boolean; d: string }[];
 }
@@ -254,8 +252,7 @@ export function arenaCard(s: GameState, now: number): ArenaCard {
   const p = pace(s, now);
   const last = (s.duels ?? []).filter((d) => d.kind === 'fantasma' && d.result && d.friend)
     .slice(-4).map((d) => ({ v: d.friend!.id, w: d.result!.won, d: d.result!.day }));
-  const pet = petInfo(s, s.loadout?.pet, now);
-  return { ...p, power: powerOf(p, army(s)), cups: cups(s), ...(pet ? { pet: { id: pet.def.id, stage: pet.stage } } : {}), last };
+  return { ...p, power: powerOf(p, army(s)), cups: cups(s), daimon: daimonLook(s, now), last };
 }
 
 /** Ritmo de un amigo. Si su app aún no publica la Arena, se estima con su semana del ranking; null si no hay datos. */
@@ -265,127 +262,162 @@ export function ghostPace(stats: { arena?: ArenaCard; week?: WeekStats; prev?: W
   const last = weekKey(addWeeks(weekStart(now), -1));
   const w = [stats?.prev, stats?.week].find((x) => x?.key === last);
   if (!w || (!w.xp && !w.deep && !w.habits)) return null;
-  const per = 7 / ROUND_DAYS;
+  const per = 7 / PACE_DAYS;
   return { foco: Math.round(w.deep / per), habitos: Math.round(w.habits / per), misiones: Math.round(Math.max(0, w.xp - w.deep - w.habits * 10) / per) };
+}
+
+/** El ritmo de un amigo repartido en sus 2 días, a horas normales. */
+export function ghostScript(rhythm: Totals): DuelStrike[] {
+  const out: DuelStrike[] = [];
+  const add = (day: number, min: number, kind: DuelStat, value: number, label: string) => { if (value >= 1) out.push({ id: `${day}-${out.length}`, day, min, kind, value: Math.round(value), label }); };
+  for (let day = 0; day < DAYS.fantasma; day++) {
+    const habits = Math.floor(rhythm.habitos / 2) + (day < Math.round(rhythm.habitos) % 2 ? 1 : 0);
+    for (let i = 0; i < habits; i++) add(day, Math.min(1320, 480 + i * 90), 'habitos', HABIT_VALUE, 'Un hábito');
+    const focus = Math.min(FOCUS_DAY_CAP, rhythm.foco / 2);
+    add(day, 660, 'foco', focus / 2, 'Foco de la mañana');
+    add(day, 1050, 'foco', focus / 2, 'Foco de la tarde');
+    add(day, 750, 'misiones', rhythm.misiones / 4, 'Una misión');
+    add(day, 1140, 'misiones', rhythm.misiones / 4, 'Una misión');
+  }
+  return out.sort((a, b) => a.day - b.day || a.min - b.min);
 }
 
 export function startGhost(s: GameState, friend: { id: string; name: string; tier: number; cups: number }, rhythm: Totals, now: number): GameState {
   if (activeDuel(s)) return s;
-  const max = caps(s, now);
-  const one = (k: DuelStat) => Math.min(max[k], Math.max(FLOOR[k], Math.floor(rhythm[k]) + 1));
+  const script = ghostScript(rhythm);
   const duel: Duel = {
-    id: uid(), kind: 'fantasma', createdAt: now, startDay: dayKey(now), caps: max, army: army(s), boost: gearBoost(s, now), friend, myCups: cups(s),
-    targets: { foco: one('foco'), habitos: one('habitos'), misiones: one('misiones') },
+    id: uid(), kind: 'fantasma', createdAt: now, startDay: dayKey(now), script, hp: hpOf(script), army: army(s), boost: gearBoost(s, now), friend, myCups: cups(s),
   };
   return { ...s, duels: [...(s.duels ?? []), duel] };
 }
 
 // ---------- El combate ----------
 
-export interface Clash {
-  stat: DuelStat;
-  have: number;
-  need: number;
-  won: boolean;
-  guard: boolean;
-  bet: boolean;
-}
-export interface Round {
-  n: number;
-  days: string[];
-  clashes: Clash[];
-  won: boolean;
-  crit: boolean;
-  /** Ya no se puede cambiar: ha pasado su segundo día. */
-  closed: boolean;
-  /** Vidas que quita al rival y vidas que te cuesta. */
-  dealt: number;
-  taken: number;
-  blocked?: boolean;
-}
-
-/** En qué se cubre el rival en ese asalto: rota por el id, así no se repite dos veces seguidas. */
-export function guardOf(d: Pick<Duel, 'id' | 'kind' | 'relic'>, round: number): DuelStat | null {
-  if (d.kind === 'fantasma' || relicOf(d.relic)?.noGuard) return null;
-  const seed = [...d.id].reduce((n, c) => (n * 31 + c.charCodeAt(0)) % 9973, 7);
-  return STATS[(seed + round) % STATS.length];
-}
-
 /** Fuerza total en una estadística (%). */
 export const forceOf = (d: Pick<Duel, 'army' | 'boost' | 'relic'>, stat: DuelStat): number =>
   Math.min(FORCE_MAX, d.army + (d.boost?.[stat] ?? 0) + (relicOf(d.relic)?.boost?.[stat] ?? 0));
 
-/** Lo que tienes que hacer en ese asalto, ya con la guardia del rival, tu reliquia y la fuerza de tus reinos. */
-export function needOf(d: Duel, stat: DuelStat, round: number): number {
-  const guard = guardOf(d, round) === stat ? 1 + GUARD : 1;
-  const boost = 1 + forceOf(d, stat) / 100;
-  return Math.max(1, Math.min(d.caps[stat], Math.ceil((d.targets[stat] * guard) / boost)));
-}
+/** Un golpe tuyo, ya con tu fuerza. */
+export interface Card { id: string; kind: DuelStat; value: number; label: string }
 
-/** Días que cuentan desde que empezó (los de descanso no), en grupos de 2. */
-function roundDays(s: GameState, d: Duel, today: string, max: number): string[][] {
-  const days: string[] = [];
-  for (let day = d.startDay, i = 0; day <= today && days.length < max * ROUND_DAYS && i < 400; day = addDays(day, 1), i++) {
-    if (!restingOn(s, day)) days.push(day);
-  }
-  const out: string[][] = [];
-  for (let i = 0; i < days.length; i += ROUND_DAYS) out.push(days.slice(i, i + ROUND_DAYS));
+/** Lo que ha pasado en el duelo, en orden. */
+export type LogEntry =
+  | { t: 'foe'; key: string; day: number; min: number; kind: DuelStat; value: number; label: string }
+  | { t: 'me'; key: string; day: number; min: number; kind: DuelStat; value: number; label: string; dealt: number; combo: boolean; echo: boolean; auto: boolean }
+  | { t: 'night'; key: string; day: number; min: number; value: number; blocked: number };
+
+/** Días que cuentan desde que empezó: los de descanso no. */
+function duelDays(s: GameState, d: Duel, today: string): string[] {
+  const out: string[] = [];
+  for (let day = d.startDay, i = 0; day <= today && out.length < DAYS[d.kind] && i < 400; day = addDays(day, 1), i++) if (!restingOn(s, day)) out.push(day);
   return out;
 }
 
+export const echoId = (day: number) => `eco:${day}`;
+
+/** El combate entero, calculado de lo que has hecho y de lo que has lanzado. Da lo mismo en todos los dispositivos. */
 export function duelStatus(s: GameState, d: Duel, now: number) {
   const relic = relicOf(d.relic);
-  const ghost = d.kind === 'fantasma';
-  const myMax = ghost ? 1 : MY_LIVES + (relic?.life ?? 0);
-  const rivalMax = ghost ? 1 : RIVAL_LIVES + (relic?.rivalLife ?? 0);
-  let mine = myMax;
-  let rival = rivalMax;
-  let shield = !!relic?.shield;
+  const hp = d.hp ?? MIN_HP;
+  const myMax = Math.round(hp * (1 + (relic?.life ?? 0) / 100));
+  const foeMax = Math.round(hp * (1 + (relic?.rivalLife ?? 0) / 100));
   const today = dayKey(now);
-  const map = byDay(s);
-  const rounds: Round[] = [];
+  const days = duelDays(s, d, today);
+  const nowMin = new Date(now).getHours() * 60 + new Date(now).getMinutes();
+  const deeds = groupByDay(deedsSince(s, d.startDay));
+  const plays = [...(d.plays ?? [])].sort((a, b) => a.at - b.at);
+  const log: LogEntry[] = [];
+  let mine = myMax, foe = foeMax, myShield = 0, foeShield = 0, incoming = 0;
+  let chain: DuelStat[] = [];
+  let last: Card | null = null;
+  let hand: Card[] = [];
+  let echoed = false;
   let end: { won: boolean; day: string } | null = null;
-  for (const [n, days] of roundDays(s, d, today, ghost ? 1 : 40).entries()) {
-    const total = sumDays(map, days);
-    const bet = d.bets?.find((b) => b.round === n)?.stat;
-    const guard = guardOf(d, n);
-    const clashes = STATS.map((stat): Clash => {
-      const need = needOf(d, stat, n);
-      return { stat, have: total[stat], need, won: total[stat] >= need, guard: guard === stat, bet: bet === stat };
-    });
-    const won = clashes.filter((c) => c.won).length >= 2;
-    const crit = won && !ghost && clashes.some((c) => c.bet && c.won);
-    const closed = days.length === ROUND_DAYS && days[ROUND_DAYS - 1] < today;
-    const dealt = won ? (crit ? relic?.crit ?? 2 : 1) : 0;
-    let taken = !won && closed ? 1 : 0;
-    let blocked = false;
-    if (taken && shield) { shield = false; taken = 0; blocked = true; }
-    rival = Math.max(0, rival - dealt);
-    mine = Math.max(0, mine - taken);
-    rounds.push({ n, days, clashes, won, crit, closed, dealt, taken, ...(blocked ? { blocked } : {}) });
-    if (rival === 0 || mine === 0) { end = { won: rival === 0, day: days[days.length - 1] }; break; }
+
+  const hit = (c: Card, day: number, min: number, o: { echo?: boolean; auto?: boolean }) => {
+    let value = c.value;
+    let combo = false;
+    if (o.echo) value = Math.max(1, Math.round(value * ECHO));
+    else if (!o.auto) {
+      chain = chain.includes(c.kind) ? [c.kind] : [...chain, c.kind];
+      if (chain.length === 3) { combo = true; value = Math.round(value * (relic?.combo ?? COMBO)); chain = []; }
+      last = c;
+    }
+    let dealt = 0;
+    if (c.kind === 'habitos') myShield += value;
+    else {
+      const stopped = c.kind === 'foco' ? Math.min(foeShield, value) : 0;
+      foeShield -= stopped;
+      dealt = Math.min(foe, value - stopped);
+      foe -= dealt;
+    }
+    log.push({ t: 'me', key: o.echo ? echoId(day) : c.id, day, min, kind: c.kind, value, label: c.label, dealt, combo, echo: !!o.echo, auto: !!o.auto });
+  };
+
+  for (const [i, day] of days.entries()) {
+    const cards = new Map((deeds.get(day) ?? []).map((x): [string, Card] => [x.id, { id: x.id, kind: x.kind, label: x.label, value: Math.max(1, Math.round(x.value * (1 + forceOf(d, x.kind) / 100))) }]));
+    chain = []; last = null; echoed = false;
+    const foes = d.script!.filter((x) => x.day === i && (day < today || x.min <= nowMin));
+    const moves = [
+      ...foes.map((x) => ({ min: x.min, foe: x, play: null })),
+      ...plays.filter((p) => dayKey(p.at) === day).map((p) => ({ min: new Date(p.at).getHours() * 60 + new Date(p.at).getMinutes(), foe: null, play: p })),
+    ].sort((a, b) => a.min - b.min);
+    for (const m of moves) {
+      if (m.foe) {
+        const x = m.foe;
+        if (x.kind === 'habitos') foeShield += Math.round(x.value * (relic?.noGuard ? 0.5 : 1)); else incoming += x.value;
+        log.push({ t: 'foe', key: x.id, day: i, min: x.min, kind: x.kind, value: x.value, label: x.label });
+      } else if (m.play) {
+        if (m.play.id === echoId(i)) { if (last && !echoed) { echoed = true; hit(last, i, m.min, { echo: true }); } }
+        else { const c = cards.get(m.play.id); if (c) { cards.delete(c.id); hit(c, i, m.min, {}); } }
+      }
+      if (foe <= 0) break;
+    }
+    if (foe > 0 && day < today) {
+      // Se acaba el día: lo que no lanzaste sale solo (sin tríada) y cae todo lo que él tenía en el aire.
+      for (const c of cards.values()) if (foe > 0) hit(c, i, 1440, { auto: true });
+      cards.clear();
+      if (foe > 0) {
+        const blocked = Math.min(myShield, incoming);
+        const value = relic?.shield && i === 0 ? 0 : Math.min(mine, incoming - blocked);
+        myShield -= blocked; incoming = 0; mine -= value;
+        log.push({ t: 'night', key: `n${i}`, day: i, min: 1440, value, blocked });
+      }
+    }
+    hand = [...cards.values()].sort((a, b) => b.value - a.value);
+    if (foe <= 0) end = { won: true, day };
+    else if (mine <= 0) end = { won: false, day };
+    // Último día: gana quien conserva más parte de su vida. El empate es tuyo.
+    else if (i === DAYS[d.kind] - 1 && day < today) end = { won: mine / myMax >= foe / foeMax, day };
+    if (end) break;
   }
-  const last = rounds.at(-1);
-  // Entre asaltos (o en descanso) no hay asalto abierto.
-  const current = !end && last && !last.closed ? last : null;
-  return { rounds, current, mine, myMax, rival, rivalMax, end };
+  const open = !end && days.length > 0 && days[days.length - 1] === today;
+  const day = Math.max(0, days.length - 1);
+  return {
+    days, day, total: DAYS[d.kind], open, log, mine, myMax, foe, foeMax, myShield, foeShield, incoming,
+    /** Lo que te entra a medianoche si no haces nada más. */
+    threat: relic?.shield && day === 0 ? 0 : Math.max(0, incoming - myShield),
+    chain: open ? chain : [], last: open ? last as Card | null : null, echoed, hand: open ? hand : [],
+    /** Su siguiente golpe de hoy. */
+    next: open ? d.script!.find((x) => x.day === day && x.min > nowMin) ?? null : null,
+    end,
+  };
 }
+export type DuelState = ReturnType<typeof duelStatus>;
 
-/** Cuándo acaba el asalto abierto. */
-export function roundEnds(r: Round, now: number): string {
-  if (r.days.length < ROUND_DAYS) return 'termina mañana';
-  return r.days[1] === dayKey(now) ? 'termina hoy' : 'termina mañana';
-}
-
-/** Apuestas por una estadística: si ganas el asalto con ella, golpe crítico. No vale apostar por lo que ya has superado. */
-export function placeBet(s: GameState, duelId: string, stat: DuelStat, now: number): GameState {
+/** Lanza un golpe de tu mano (o el eco del Daimon). */
+export function playCard(s: GameState, duelId: string, card: string, now: number): GameState {
   const d = (s.duels ?? []).find((x) => x.id === duelId);
-  if (!d || d.result || d.kind === 'fantasma') return s;
-  const cur = duelStatus(s, d, now).current;
-  if (!cur || cur.clashes.some((c) => c.bet) || cur.clashes.find((c) => c.stat === stat)!.won) return s;
-  const bets = [...(d.bets ?? []), { id: `r${cur.n}`, round: cur.n, stat }];
-  return { ...s, duels: s.duels!.map((x) => (x.id === d.id ? { ...x, bets } : x)) };
+  if (!d?.script || d.result || (d.plays ?? []).some((p) => p.id === card)) return s;
+  const st = duelStatus(s, d, now);
+  if (card === echoId(st.day) ? !st.last || st.echoed : !st.hand.some((c) => c.id === card)) return s;
+  // Dos golpes en el mismo instante conservan su orden.
+  const at = Math.max(now, ...(d.plays ?? []).map((p) => p.at + 1));
+  return { ...s, duels: s.duels!.map((x) => (x.id === d.id ? { ...x, plays: [...(d.plays ?? []), { id: card, at }] } : x)) };
 }
+
+/** «17:30» */
+export const clock = (min: number) => `${Math.floor(min / 60)}:${String(min % 60).padStart(2, '0')}`;
 
 // ---------- Resultado, copas y botín ----------
 
@@ -412,8 +444,9 @@ const finish = (s: GameState, id: string, won: boolean, day: string): GameState 
 
 /** Cierra los duelos que ya tienen ganador. El resultado sale solo de los datos: es igual en todos los dispositivos. */
 export function settleDuels(s: GameState, now: number): GameState {
-  let next = s;
-  for (const d of s.duels ?? []) {
+  // Un duelo a medias con las reglas antiguas se retira sin ganar ni perder nada.
+  let next = (s.duels ?? []).some((d) => !d.result && !d.script) ? { ...s, duels: s.duels!.filter((d) => d.result || d.script) } : s;
+  for (const d of next.duels ?? []) {
     if (d.result) continue;
     const { end } = duelStatus(s, d, now);
     if (end) next = finish(next, d.id, end.won, end.day);
@@ -425,10 +458,3 @@ export function settleDuels(s: GameState, now: number): GameState {
 export const surrender = (s: GameState, id: string, now: number): GameState => finish(s, id, false, dayKey(now));
 
 export const duelsWon = (s: GameState): number => (s.duels ?? []).filter((d) => d.result?.won).length;
-
-/** Lo que falta en el asalto abierto, lo más cercano primero (para Hoy y el Tablón). Vacío si ya está ganado. */
-export function missing(r: Round): { stat: DuelStat; left: number }[] {
-  if (r.won) return [];
-  return r.clashes.filter((c) => !c.won).sort((a, b) => b.have / b.need - a.have / a.need)
-    .slice(0, 2 - r.clashes.filter((c) => c.won).length).map((c) => ({ stat: c.stat, left: Math.ceil(c.need - c.have) }));
-}

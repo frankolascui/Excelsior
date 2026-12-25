@@ -2,16 +2,16 @@ import { describe, expect, it } from 'vitest';
 import { createProfile, dayKey, emptyState, xpForLevel } from './game';
 import { AVATARS, avatarInfo, avatarRequirements, ensureAscended, requirementStatus } from './avatars';
 import {
-  arenaCard, bestMarks, duelStatus, FORCE_MAX, forceOf, ghostPace, guardOf, missing, needOf, placeBet, reflection, reflectionTargets, RELICS,
+  arenaCard, duelStatus, echoId, FORCE_MAX, forceOf, ghostPace, ghostScript, playCard, reflection, reflectionScript, RELICS,
   settleDuels, startGhost, startReflection, surrender,
 } from './duel';
 import { BOSS_TEMPLATES } from './bosses';
 import { coinBalance } from './economy';
 import { cups, league } from './cups';
-import { adoptPet, petInfo, petLock } from './pets';
+import { bestEyes, daimonBoost, daimonInfo, daimonLook, nameDaimon, safeLook, whisper, whispers } from './daimon';
 import { equippedTitle, TITLES, titleRows, wearTitle } from './titles';
 import { mergeStates } from './merge';
-import type { DuelStat, GameState } from './types';
+import type { GameState } from './types';
 
 const DAY = 86_400_000;
 const NOW = new Date(2026, 11, 1, 10).getTime();
@@ -30,86 +30,121 @@ function base(): GameState {
   }
   return s;
 }
-/** Cumple esas estadísticas de sobra en el asalto abierto. */
-function win(s: GameState, at: number, stats: DuelStat[]): GameState {
-  if (stats.includes('foco')) s = focus(s, at, 240);
-  if (stats.includes('habitos')) for (let i = 0; i < 4; i++) s = habit(s, at, i % 2);
-  if (stats.includes('misiones')) s = quest(s, at, 400);
-  return s;
+const HOUR = 3_600_000;
+/** Lanza el golpe más fuerte de ese tipo. */
+function play(s: GameState, kind: 'foco' | 'habitos' | 'misiones', at: number): GameState {
+  const d = s.duels!.at(-1)!;
+  const c = duelStatus(s, d, at).hand.find((x) => x.kind === kind);
+  if (!c) throw new Error(`sin ${kind}`);
+  return playCard(s, d.id, c.id, at);
+}
+const st = (s: GameState, at: number) => duelStatus(s, s.duels!.at(-1)!, at);
+/** Un día como los de base(): 60 de foco, 2 hábitos y 50 XP. */
+const sameDay = (s: GameState, at: number) => quest(habit(habit(focus(s, at, 60), at, 0), at, 1), at, 50);
+
+/** Empieza sin fuerza de equipo, para que los números salgan redondos. */
+function begin(): GameState {
+  const s = startReflection(base(), NOW);
+  return { ...s, duels: s.duels!.map((d) => ({ ...d, boost: undefined })) };
 }
 
 describe('tu Reflejo', () => {
-  it('lleva el título siguiente y pide tu mejor marca de 2 días y un punto más', () => {
-    const s = base();
-    expect(bestMarks(s, NOW)).toEqual({ foco: 120, habitos: 4, misiones: 100 });
+  it('repite tus tres mejores días, del más suave al mejor, a la misma hora', () => {
+    let s = base();
+    s = focus(s, NOW - 3 * DAY + 5 * HOUR, 90);
+    const { script, mirror } = reflectionScript(s, NOW);
     expect(reflection(s, NOW)).toMatchObject({ avatar: { id: 'disciplinado' }, forms: 1, pct: 1, beyond: false });
-    // Hábitos: con 2 hábitos no se puede pedir más de 4.
-    expect(reflectionTargets(s, NOW)).toEqual({ foco: 121, habitos: 4, misiones: 101 });
+    expect(mirror).toHaveLength(3);
+    expect(mirror[2]).toBe(dayKey(NOW - 3 * DAY));
+    expect(script.filter((x) => x.day === 2).at(-1)).toMatchObject({ kind: 'foco', value: 90, min: 15 * 60 });
+    expect(script.filter((x) => x.day === 0).reduce((n, x) => n + x.value, 0)).toBe(130);
   });
-
   it('una partida sin actividad tiene un Reflejo pequeño, no imposible', () => {
-    const s = createProfile(emptyState(), 'Nico', ['Leer'], NOW);
-    expect(reflectionTargets(s, NOW)).toEqual({ foco: 30, habitos: 2, misiones: 20 });
+    const { script, mirror } = reflectionScript(createProfile(emptyState(), 'Nico', ['Leer'], NOW), NOW);
+    expect(mirror).toEqual([null, null, null]);
+    expect(script.filter((x) => x.day === 0).map((x) => x.value)).toEqual([10, 20, 30]);
   });
 
-  it('se gana el asalto con 2 de 3 y la apuesta cumplida hace crítico', () => {
-    let s = startReflection(base(), NOW);
-    const d = () => s.duels![0];
-    expect(duelStatus(s, d(), NOW).current).toMatchObject({ n: 0, won: false });
-    s = placeBet(s, d().id, 'foco', NOW);
-    s = win(s, NOW + 1000, ['habitos', 'misiones']);
-    expect(duelStatus(s, d(), NOW + 2000)).toMatchObject({ rival: 3, mine: 3 });
-    s = win(s, NOW + 3000, ['foco']);
-    expect(duelStatus(s, d(), NOW + 4000)).toMatchObject({ rival: 2, mine: 3 });
+  it('lo que haces es tu mano; la Lanza choca con su escudo y el Tajo lo atraviesa', () => {
+    let s = begin(); // su día es a las 10:00: ya ha salido entero
+    expect(st(s, NOW)).toMatchObject({ foeMax: 330, foe: 330, foeShield: 20, incoming: 110, threat: 110, hand: [] });
+    s = sameDay(s, NOW + 1000);
+    expect(st(s, NOW + 2000).hand).toHaveLength(4);
+    expect(st(play(s, 'foco', NOW + 2000), NOW + 3000)).toMatchObject({ foe: 290, foeShield: 0 });
+    expect(st(play(s, 'misiones', NOW + 2000), NOW + 3000)).toMatchObject({ foe: 280, foeShield: 20 });
+    expect(st(play(s, 'habitos', NOW + 2000), NOW + 3000)).toMatchObject({ foe: 330, threat: 100 });
   });
 
-  it('no deja apostar por lo ya superado ni cambiar la apuesta', () => {
-    let s = win(startReflection(base(), NOW), NOW, ['foco']);
+  it('tres distintos seguidos hacen tríada; el eco repite a la mitad una vez al día', () => {
+    let s = sameDay(begin(), NOW + 1000);
     const id = s.duels![0].id;
-    expect(placeBet(s, id, 'foco', NOW)).toBe(s);
-    s = placeBet(s, id, 'habitos', NOW);
-    expect(placeBet(s, id, 'misiones', NOW)).toBe(s);
+    expect(playCard(s, id, echoId(0), NOW + 2000)).toBe(s);
+    s = play(play(s, 'misiones', NOW + 2000), 'habitos', NOW + 2000);
+    expect(st(s, NOW + 3000).chain).toEqual(['misiones', 'habitos']);
+    s = play(s, 'foco', NOW + 2000); // 90 − 20 de escudo
+    expect(st(s, NOW + 3000)).toMatchObject({ foe: 330 - 50 - 70, chain: [] });
+    s = playCard(s, id, echoId(0), NOW + 3000);
+    expect(st(s, NOW + 4000)).toMatchObject({ foe: 210 - 30, echoed: true });
+    expect(playCard(s, id, echoId(0), NOW + 4000)).toBe(s);
+    s = play(s, 'habitos', NOW + 4000);
+    s = { ...s, habitCompletions: s.habitCompletions.slice(0, -2) }; // se desmarcan los hábitos: sus golpes ya no valen
+    expect(st(s, NOW + 5000).threat).toBe(110);
   });
 
-  it('dos días sin superarle cuestan una vida; a las tres, derrota, y el siguiente es más blando', () => {
-    let s = startReflection(base(), NOW);
-    expect(duelStatus(s, s.duels![0], NOW + DAY).mine).toBe(3);
-    expect(duelStatus(s, s.duels![0], NOW + 2 * DAY).mine).toBe(2);
-    expect(settleDuels(s, NOW + 5 * DAY)).toBe(s);
-    s = settleDuels(s, NOW + 6 * DAY);
-    expect(s.duels![0].result).toMatchObject({ won: false, coins: 0, cups: -10, day: dayKey(NOW + 5 * DAY) });
+  it('repetir el mismo golpe rompe la cadena', () => {
+    let s = quest(quest(begin(), NOW, 20), NOW, 30);
+    s = play(play(s, 'misiones', NOW), 'misiones', NOW);
+    expect(st(s, NOW).chain).toEqual(['misiones']);
+  });
+
+  it('a medianoche entra lo que no has parado y lo que no lanzaste sale solo, sin tríada', () => {
+    const s = sameDay(begin(), NOW + 1000);
+    const next = st(s, NOW + DAY - 2 * HOUR); // mañana a las 8:00
+    expect(next).toMatchObject({ day: 1, mine: 330 - 90, foe: 330 - 90, incoming: 0, hand: [] });
+    expect(next.log.filter((l) => l.t === 'me' && l.auto)).toHaveLength(4);
+  });
+
+  it('sin hacer nada caes al tercer día; el siguiente pega menos', () => {
+    let s = begin();
+    expect(st(s, NOW + 2 * DAY).mine).toBe(110);
+    expect(settleDuels(s, NOW + 2 * DAY)).toBe(s);
+    s = settleDuels(s, NOW + 3 * DAY);
+    expect(s.duels![0].result).toMatchObject({ won: false, coins: 0, cups: -10, day: dayKey(NOW + 2 * DAY) });
     expect(cups(s)).toBe(0);
-    expect(reflectionTargets(s, NOW + 6 * DAY).foco).toBeLessThan(121);
+    const total = (x: GameState, at: number) => reflectionScript(x, at).script.reduce((n, y) => n + y.value, 0);
+    expect(total(s, NOW + 3 * DAY)).toBeLessThan(total(base(), NOW));
+  });
+
+  it('igualar tus tres mejores días sin jugar es empate, y el empate es tuyo', () => {
+    let s = begin();
+    for (let d = 0; d < 3; d++) s = sameDay(s, NOW + d * DAY + 1000);
+    expect(st(s, NOW + 3 * DAY).end).toEqual({ won: true, day: dayKey(NOW + 2 * DAY) });
   });
 
   it('los días de descanso no cuentan', () => {
-    const s = { ...startReflection(base(), NOW), studyPauses: [{ id: 'p', from: dayKey(NOW + DAY), until: dayKey(NOW + 10 * DAY), all: true }] };
-    expect(duelStatus(s, s.duels![0], NOW + 10 * DAY)).toMatchObject({ mine: 3, end: null });
+    const s = { ...begin(), studyPauses: [{ id: 'p', from: dayKey(NOW + DAY), until: dayKey(NOW + 10 * DAY), all: true }] };
+    expect(st(s, NOW + 10 * DAY)).toMatchObject({ day: 0, open: false, end: null });
   });
 
   it('vencerle da monedas y copas, y cumple el requisito del Camino del héroe', () => {
-    let s = startReflection(base(), NOW);
+    let s = begin();
     const req = avatarRequirements(s, AVATARS[2]).find((r) => r.kind === 'reflection')!;
     expect(requirementStatus(s, req, NOW).met).toBe(false);
-    const before = coinBalance(s, NOW);
-    for (let r = 0; r < 4; r++) s = win(s, NOW + r * 2 * DAY, ['foco', 'habitos']);
-    const at = NOW + 6 * DAY + 1000;
-    const done = settleDuels(s, at);
+    s = play(quest(s, NOW, 400), 'misiones', NOW);
+    const done = settleDuels(s, NOW + 1000);
     expect(done.duels![0].result).toMatchObject({ won: true });
-    expect(coinBalance(done, at) - before).toBe(done.duels![0].result!.coins);
+    expect(coinBalance(done, NOW + 1000) - coinBalance(s, NOW + 1000)).toBe(done.duels![0].result!.coins);
     expect(cups(done)).toBe(25);
-    expect(requirementStatus(done, req, at).met).toBe(true);
-    expect(reflection(done, at).beyond).toBe(true);
-    expect(settleDuels(done, at)).toBe(done);
+    expect(requirementStatus(done, req, NOW + 1000).met).toBe(true);
+    expect(reflection(done, NOW + 1000).beyond).toBe(true);
+    expect(settleDuels(done, NOW + 1000)).toBe(done);
   });
 
-  it('el rival no se cubre dos asaltos seguidos en lo mismo y la guardia cuesta más', () => {
-    const s = startReflection(base(), NOW);
-    const d = s.duels![0];
-    expect(guardOf(d, 0)).not.toBe(guardOf(d, 1));
-    const round = [0, 1, 2].find((r) => guardOf(d, r) === 'foco')!;
-    expect(needOf(d, 'foco', round)).toBe(Math.ceil(121 * 1.15));
-    expect(needOf(d, 'foco', round + 1)).toBe(121);
+  it('un duelo a medias de las reglas antiguas se retira sin ganar ni perder', () => {
+    const old = { id: 'v', kind: 'reflejo' as const, createdAt: NOW, startDay: dayKey(NOW), army: 0 };
+    const s = { ...base(), duels: [old] };
+    expect(settleDuels(s, NOW).duels).toEqual([]);
+    expect(startReflection(s, NOW).duels).toHaveLength(2);
   });
 
   it('rendirse es una derrota', () => {
@@ -143,20 +178,24 @@ describe('reliquias', () => {
   it('solo se equipa la de un boss vencido', () => {
     expect(startReflection(base(), NOW, 'hidra').duels![0].relic).toBeUndefined();
   });
-  it('la Cabeza de la Hidra da una vida y la Égida ablanda el Foco', () => {
-    const s = startReflection(base(), NOW);
+  it('la Cabeza de la Hidra da vida, Medusa afila las Lanzas y Hades para la primera noche', () => {
+    const s = focus(begin(), NOW, 100);
     const d = s.duels![0];
-    expect(duelStatus(s, { ...d, relic: 'hidra' }, NOW).myMax).toBe(4);
-    expect(needOf({ ...d, relic: 'medusa' }, 'foco', [0, 1].find((r) => guardOf(d, r) !== 'foco')!)).toBe(Math.ceil(121 / 1.12));
+    expect(duelStatus(s, { ...d, relic: 'hidra' }, NOW).myMax).toBe(Math.round(330 * 1.15));
+    expect(duelStatus(s, { ...d, relic: 'cronos' }, NOW).foeMax).toBe(Math.round(330 * 0.85));
+    expect(duelStatus(s, { ...d, relic: 'medusa' }, NOW).hand[0].value).toBe(112);
+    expect(duelStatus(s, { ...d, relic: 'hades' }, NOW + DAY).mine).toBe(330);
   });
 });
 
 describe('fantasmas de amigos', () => {
   const ana = { id: 'ana', name: 'Ana', tier: 2, cups: 200 };
-  it('un solo asalto al ritmo del amigo; se publica el resultado', () => {
+  it('dos días al ritmo del amigo; se publica el resultado', () => {
+    const script = ghostScript({ foco: 90, habitos: 3, misiones: 40 });
+    expect(script.filter((x) => x.kind === 'habitos').map((x) => x.day)).toEqual([0, 0, 1]);
     let s = startGhost(base(), ana, { foco: 90, habitos: 3, misiones: 40 }, NOW);
-    expect(s.duels![0].targets).toEqual({ foco: 91, habitos: 4, misiones: 41 });
-    s = settleDuels(win(s, NOW, ['foco', 'misiones']), NOW);
+    expect(duelStatus(s, s.duels![0], NOW).total).toBe(2);
+    s = settleDuels(play(quest(s, NOW, 400), 'misiones', NOW), NOW);
     expect(s.duels![0].result).toMatchObject({ won: true, coins: 25, cups: 30 });
     expect(arenaCard(s, NOW)).toMatchObject({ cups: 30, last: [{ v: 'ana', w: true, d: dayKey(NOW) }] });
   });
@@ -166,29 +205,51 @@ describe('fantasmas de amigos', () => {
   });
 });
 
-it('ligas y lo que falta', () => {
+it('ligas', () => {
   expect(league(0).name).toBe('Bronce');
   expect(league(260)).toMatchObject({ name: 'Oro', next: { name: 'Platino' } });
-  const s = win(startReflection(base(), NOW), NOW, ['foco']);
-  expect(missing(duelStatus(s, s.duels![0], NOW).current!)).toHaveLength(1);
 });
 
-describe('mascotas y títulos', () => {
-  it('el huevo se abre con 2 días activos, crece y pasa hambre sin perderse', () => {
-    let s = adoptPet(base(), 'buho', NOW);
-    expect(s.loadout?.pet).toBe('buho');
-    expect(petInfo(s, 'buho', NOW)).toMatchObject({ stage: 0, bonus: 0 });
-    for (let d = 0; d < 14; d++) s = focus(s, NOW + d * DAY, 10);
-    expect(petInfo(s, 'buho', NOW + DAY)!.stage).toBe(2);
-    expect(petInfo(s, 'buho', NOW + 13 * DAY)).toMatchObject({ bonus: 4, hungry: false });
-    expect(petInfo(s, 'buho', NOW + 16 * DAY)).toMatchObject({ stage: 2, bonus: 0, hungry: true });
-    expect(startReflection(s, NOW + 13 * DAY).duels![0].boost).toMatchObject({ foco: 4, habitos: 0 });
+describe('Daimon', () => {
+  it('toma el cuerpo, la luz y los ojos de tus datos', () => {
+    let s = base(); // 7 días: 60 de foco, 20 de hábitos y 50 de misiones, a las 10:00
+    expect(daimonLook(s, NOW)).toMatchObject({ nature: 'foco', hour: 'alba', cracks: 0, gold: 0 });
+    for (let i = 1; i < 5; i++) s = quest(s, NOW - i * DAY + 12 * HOUR, 200);
+    expect(daimonLook(s, NOW)).toMatchObject({ nature: 'misiones', hour: 'noche' });
+    expect(daimonLook(s, NOW).eyes).toEqual([false, false, false, false, false, true, false]); // 1 dic 2026 es martes
+    expect(bestEyes(s, NOW)).toBe(1);
+    expect(daimonBoost(s, NOW)).toEqual({ foco: 0, habitos: 0, misiones: 1 });
   });
-  it('solo el primer huevo es gratis', () => {
-    const s = adoptPet(base(), 'buho', NOW);
-    expect(petLock(s, 'lobo')).toContain('Gana 2 duelos');
-    expect(adoptPet(s, 'lobo', NOW)).toBe(s);
+  it('se apaga a los 2 días sin nada y vuelve', () => {
+    const s = base();
+    expect(daimonInfo(s, NOW).faded).toBe(false);
+    expect(daimonInfo(s, NOW + 2 * DAY)).toMatchObject({ faded: true, bonus: 0 });
+    expect(daimonInfo(focus(s, NOW + 2 * DAY, 10), NOW + 2 * DAY).faded).toBe(false);
   });
+  it('cada derrota es una grieta y la victoria siguiente la llena de oro', () => {
+    let s = startReflection(base(), NOW);
+    s = surrender(s, s.duels![0].id, NOW);
+    expect(daimonLook(s, NOW)).toMatchObject({ cracks: 1, gold: 0 });
+    s = settleDuels(play(quest(startReflection(s, NOW), NOW, 400), 'misiones', NOW), NOW);
+    expect(daimonLook(s, NOW)).toMatchObject({ cracks: 1, gold: 1 });
+  });
+  it('solo susurra lo que los datos dicen de verdad', () => {
+    expect(whispers(base(), NOW)).toEqual([]);
+    expect(whisper(base(), NOW)).toContain('conociendo');
+    let s = base();
+    for (let i = 1; i <= 6; i++) { s = focus(s, NOW - i * DAY - 2 * HOUR, 100); s = focus(s, NOW - i * DAY + 8 * HOUR, 25); }
+    expect(whispers(s, NOW)).toContainEqual(expect.stringMatching(/^Tus sesiones por la mañana duran \d+ min más que por la tarde\.$/));
+  });
+  it('se le pone nombre sin tocar las mascotas antiguas y el de un amigo se sanea', () => {
+    const s = nameDaimon({ ...base(), pets: [{ id: 'buho', day: '2026-12-01' }] }, '  Sun ', NOW);
+    expect(s.pets).toHaveLength(2);
+    expect(daimonInfo(s, NOW).name).toBe('Sun');
+    expect(safeLook({ nature: 'x' })).toBeNull();
+    expect(safeLook({ nature: 'foco', hour: 'alba', eyes: 'mal', cracks: 99, gold: 200, marks: [1, 'hidra'] })).toMatchObject({ cracks: 6, gold: 6, marks: ['hidra'] });
+  });
+});
+
+describe('títulos', () => {
   it('los títulos se ganan con hazañas y no se puede llevar uno ajeno', () => {
     expect(new Set(TITLES.map((t) => t.name)).size).toBe(TITLES.length);
     let s = base();

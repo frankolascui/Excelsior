@@ -19,15 +19,15 @@ export const NEWS: NewsEntry[] = [
     version: '4.3', date: '2026-12-25', title: 'Tu Reflejo',
     groups: [
       { name: 'Arena', items: [
-        'Duelo contra tu Reflejo: tú en tu mejor marca. Guarda tu siguiente título en el Camino del héroe.',
-        'Asaltos de 2 días: supérale en 2 de las 3 (Foco, Hábitos y Misiones). Carga un golpe para quitarle 2 vidas.',
+        'Duelo contra tu Reflejo: repite tus 3 mejores días, a la misma hora. Guarda tu siguiente título.',
+        'Lo que haces son tus golpes y tú los lanzas: Foco es Lanza, Hábito es Escudo y Misión es Tajo.',
         'Entrada de cine, segunda fase del Reflejo y un escenario propio para cada saga de bosses.',
         'Copas y seis ligas, de Bronce a Olimpo.',
         'Los bosses atacan cada 2 días. Para el golpe y contraatacas.',
         'Cada boss suelta una reliquia que cambia tu próximo duelo.',
       ] },
       { name: 'Equipo', items: [
-        'Mascotas: eliges un huevo y crece con tus días activos.',
+        'Tu Daimon: una máscara que toma forma con tus datos y te dice cosas que no sabías de ti.',
         'Títulos con rareza y fuerza. Cada uno se gana con una hazaña.',
       ] },
       { name: 'Social', items: [
@@ -35,7 +35,7 @@ export const NEWS: NewsEntry[] = [
         'En el gremio ves tu parte de estos 2 días.',
       ] },
       { name: 'Hoy, Misiones y Reinos', items: [
-        'Órdenes de la Arena: lo que te falta para ganar el asalto.',
+        'Órdenes de la Arena: los golpes que tienes listos y lo que te viene encima.',
         'Cada reino o ciudad que llega a Villa te da fuerza en los duelos.',
       ] },
     ],

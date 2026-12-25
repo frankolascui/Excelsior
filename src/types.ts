@@ -310,19 +310,25 @@ export interface DuelResult {
   cups: number;
 }
 
-/** Duelo por asaltos de 2 días (duel.ts): contra tu Reflejo o contra el fantasma de un amigo. */
+/** Un golpe del rival: qué día del duelo, a qué hora y con qué. */
+export interface DuelStrike { id: string; day: number; min: number; kind: DuelStat; value: number; label: string }
+
+/** Duelo de la Arena (duel.ts): contra tu Reflejo o contra el fantasma de un amigo. */
 export interface Duel {
   id: string;
   kind: 'reflejo' | 'fantasma';
   createdAt: number;
   startDay: string;
-  /** Lo que hace el rival cada 2 días, fijado al empezar. */
-  targets: Record<DuelStat, number>;
-  /** Lo máximo que se puede pedir en un asalto. */
-  caps: Record<DuelStat, number>;
+  /** Lo que hará el rival, fijado al empezar. Sin guion = duelo de las reglas antiguas. */
+  script?: DuelStrike[];
+  /** Los días tuyos que repite el Reflejo (null = día suave de inicio). */
+  mirror?: (string | null)[];
+  hp?: number;
+  /** Los golpes que has lanzado y cuándo (deeds.ts da sus ids). */
+  plays?: { id: string; at: number }[];
   /** Fuerza de tus reinos al empezar (%). */
   army: number;
-  /** Fuerza de tu mascota y tu título al empezar (%). */
+  /** Fuerza de tu Daimon y tu título al empezar (%). */
   boost?: Record<DuelStat, number>;
   /** Boss cuya reliquia llevas equipada. */
   relic?: string;
@@ -333,7 +339,6 @@ export interface Duel {
   friend?: { id: string; name: string; tier: number; cups: number };
   /** Tus copas al empezar (solo contra amigos). */
   myCups?: number;
-  bets?: { id: string; round: number; stat: DuelStat }[];
   result?: DuelResult;
 }
 
@@ -378,7 +383,7 @@ export interface GameState {
   bosses: Boss[];
   /** Duelos de la Arena, en orden (2026-12-25). */
   duels?: Duel[];
-  /** Mascotas adoptadas y desde qué día (pets.ts). */
+  /** El Daimon (id 'daimon') y su nombre. Los demás ids son mascotas antiguas, que ya no se usan. */
   pets?: { id: string; day: string; name?: string }[];
   /** Lo que llevas equipado para el próximo duelo. El título va en `title`. */
   loadout?: { relic?: string; pet?: string };

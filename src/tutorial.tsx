@@ -119,7 +119,7 @@ export const TOURS: Record<string, Step[]> = {
       target: 'duel',
       title: 'La Arena',
       text: () =>
-        'Este eres tú en tu mejor versión. Guarda tu siguiente título y solo hay una forma de pasar: superarle. Cada asalto dura 2 días.',
+        'Este eres tú en tu mejor versión: repite tus mejores días, a la misma hora. Guarda tu siguiente título. Lo que haces hoy son tus golpes; tú decides cuándo lanzarlos.',
     },
     {
       tab: 'arena',
@@ -131,7 +131,7 @@ export const TOURS: Record<string, Step[]> = {
       tab: 'arena',
       target: 'gear',
       title: 'Tu equipo',
-      text: () => 'Aquí eliges tu mascota, tu título y tu reliquia. Te dan fuerza para el próximo duelo. Empieza por tu huevo.',
+      text: () => 'Aquí está tu Daimon: toma forma con lo que haces. Elige también tu título y tu reliquia. Te dan fuerza para el próximo duelo.',
     },
     {
       tab: 'arena',

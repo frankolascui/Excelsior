@@ -1,4 +1,4 @@
-/* Arena 2026-12-25: duelo contra tu Reflejo, equipo (mascota, título y reliquia) y duelos de amigos. */
+/* Arena 2026-12-25: duelo contra tu Reflejo, equipo (Daimon, título y reliquia) y duelos de amigos. */
 .arena .arena-tabs { margin: 0 0 14px; }
 
 /* ---------- Títulos y ligas ---------- */
@@ -26,11 +26,6 @@
 .hud-side.right { align-items: flex-end; text-align: right; }
 .hud-mid { text-align: center; display: flex; flex-direction: column; line-height: 1.25; }
 .hud-mid small { color: var(--muted); }
-.duel-hearts { display: inline-flex; gap: 3px; font-size: 19px; }
-.dh { color: color-mix(in srgb, var(--muted) 35%, transparent); }
-.dh.on { color: #ff4d6d; filter: drop-shadow(0 0 5px rgba(255, 77, 109, 0.45)); }
-.rival .dh.on { color: #6ea8ff; filter: drop-shadow(0 0 5px rgba(110, 168, 255, 0.5)); }
-:root[data-mode='light'] .rival .dh.on { color: #2f63e0; }
 
 /* ---------- Escena ---------- */
 .duel-scene { position: relative; overflow: hidden; border-radius: 16px; height: 390px; isolation: isolate; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--c1) 30%, transparent), 0 18px 50px rgba(0, 0, 0, 0.45); }
@@ -41,7 +36,6 @@
 .duel-fighter.rival { height: 322px; }
 .duel-fighter .warrior { height: 100%; width: auto; display: block; overflow: visible; }
 .duel-fighter.me { left: max(3%, calc(50% - 400px)); } .duel-fighter.rival { right: max(3%, calc(50% - 410px)); }
-.duel-pet { position: absolute; left: -46px; bottom: -2px; }
 .w-aura { opacity: 0.32; filter: blur(5px); } .w-aura .in { fill: #fff; opacity: 0.5; }
 .warrior.spectral { filter: drop-shadow(0 0 16px rgba(110, 168, 255, 0.8)); }
 .warrior.rage { filter: drop-shadow(0 0 20px rgba(255, 74, 40, 0.95)); }
@@ -50,12 +44,11 @@
 .w-cracks { filter: drop-shadow(0 0 4px #fff); } .w-trail { opacity: 0.75; }
 .duel-vs { position: absolute; left: 50%; top: 47%; transform: translate(-50%, -50%) rotate(-6deg); font-family: var(--display); font-weight: 800; font-size: 92px; line-height: 1; background: linear-gradient(180deg, #fff, #ffd98a 45%, #d9651f 78%); -webkit-background-clip: text; background-clip: text; color: transparent; filter: drop-shadow(0 5px 0 rgba(20, 4, 12, 0.85)) drop-shadow(0 0 22px #ff8a3d); padding: 0 12px; }
 .duel-panel .duel-quote { text-align: center; font-family: var(--display); font-size: 19px; line-height: 1.3; margin: 12px auto 0; max-width: 40ch; color: color-mix(in srgb, #7db2ff 62%, var(--fg)); text-wrap: balance; }
-.rage-tag { position: absolute; left: 50%; top: 14px; transform: translateX(-50%); font-family: var(--display); font-weight: 700; font-size: 17px; color: #fff; padding: 3px 18px; background: linear-gradient(90deg, transparent, #c01832 22% 78%, transparent); }
-.duel-hud.rage .rival .dh.on { color: #ff6a3d; filter: drop-shadow(0 0 8px rgba(255, 90, 40, 0.8)); }
+.rage-tag { position: absolute; right: 0; bottom: 0; font-family: var(--display); font-weight: 700; font-size: 17px; color: #fff; padding: 3px 18px; background: linear-gradient(90deg, transparent, #c01832 30%); }
 
 /* El golpe */
 .impact { position: absolute; top: 48%; width: 340px; height: 340px; margin: -170px; pointer-events: none; }
-.impact.rival { right: 30%; } .impact.me { left: 30%; transform: scaleX(-1); }
+.impact.rival { right: 26%; } .impact.me { left: 26%; transform: scaleX(-1); }
 .impact svg { width: 100%; height: 100%; overflow: visible; }
 .im-ring { fill: none; stroke: #fff; stroke-width: 5; } .im-ray { fill: #ffd98a; } .im-slash { fill: #fff; filter: drop-shadow(0 0 10px #ff8a3d); }
 .impact.crit .im-ray { fill: #fff; filter: drop-shadow(0 0 12px #a98bff); } .impact.crit { scale: 1.45; }
@@ -87,14 +80,11 @@
   .warrior .w-cape { transform-origin: 100px 90px; animation: cape 4s ease-in-out infinite; }
   .duel-result .me .pose-win { animation: strike-r 0.9s cubic-bezier(0.3, 0, 0.2, 1) 0.25s both; }
   .duel-result .rival .pose-win { animation: strike-l 0.9s cubic-bezier(0.3, 0, 0.2, 1) 0.25s both; }
-  .duel-result.k-won .rival .warrior, .duel-result.k-crit .rival .warrior { animation: recoil-r 0.7s ease 0.62s both; }
-  .duel-result.k-lost .me .warrior { animation: recoil-l 0.7s ease 0.62s both; }
   .warrior.rage { animation: rage-shake 0.5s linear infinite; }
   .w-aura { transform-origin: 120px 250px; animation: aura-burn 0.9s ease-in-out infinite alternate; } .w-aura .in { transform-origin: 120px 250px; animation: aura-burn 0.6s ease-in-out infinite alternate-reverse; }
   .w-cracks { animation: bb-pulse-o 1.8s ease-in-out infinite; }
   .duel-panel .duel-vs { animation: vs-beat 2.4s ease-in-out infinite; }
-  .duel-result:is(.k-won, .k-crit, .k-lost) .duel-scene { animation: scene-shake 0.55s linear 0.6s both; }
-  .duel-result.k-crit .duel-scene::after, .duel-result.k-victory .duel-scene::after { content: ''; position: absolute; inset: 0; background: #fff; animation: flash 0.6s ease-out 0.58s both; }
+  .duel-result.k-victory .duel-scene::after { content: ''; position: absolute; inset: 0; background: #fff; animation: flash 0.6s ease-out 0.58s both; }
   .im-ring { animation: im-ring 0.6s ease-out 0.62s both; } .im-ray { animation: im-ray 0.55s ease-out 0.62s both; } .im-slash { animation: im-slash 0.5s ease-out 0.55s both; }
   .soul i { animation: soul 1.5s cubic-bezier(0.5, 0, 0.3, 1) calc(0.9s + var(--i) * 0.045s) both; }
   .k-victory .me .w-aura { animation: soul-in 1.2s ease-out 2s forwards; }
@@ -106,7 +96,6 @@
   .di-flash { animation: flash 0.8s ease-out 1.95s both; }
   .di-quote { animation: fade-up 0.6s ease 2.7s both; }
   .duel-intro-cine { animation: overlay-in 0.2s both, scene-shake 0.6s linear 1.98s; }
-  .duel-dmg { animation: dmg-pop 1.2s ease 0.62s both; }
   .duel-title { animation: title-slam 0.45s cubic-bezier(0.2, 1.4, 0.4, 1) 0.75s both; }
   .pose-fallen { transition: none; animation: duel-fall 0.9s ease-in 0.6s both !important; }
 }
@@ -119,7 +108,6 @@
 @keyframes strike-l { 0%, 100% { transform: none; } 45% { transform: translateX(max(-120px, -26vw)) rotate(-5deg); } }
 @keyframes recoil-r { 20% { transform: translateX(24px) rotate(6deg); filter: brightness(2.4); } 60% { transform: translateX(8px); } }
 @keyframes recoil-l { 20% { transform: translateX(-24px) rotate(-6deg); filter: brightness(2.2); } 60% { transform: translateX(-8px); } }
-@keyframes dmg-pop { 0% { opacity: 0; transform: scale(0.3); } 25% { opacity: 1; transform: scale(1.35); } 100% { opacity: 1; transform: translateY(-16px); } }
 @keyframes title-slam { from { opacity: 0; transform: scale(1.9); } }
 
 /* ---------- Antes de luchar ---------- */
@@ -128,11 +116,6 @@
 .duel-intro p { margin: 0; }
 .form-pips i { font-style: normal; font-size: 15px; color: color-mix(in srgb, var(--muted) 45%, transparent); margin-left: 3px; }
 .form-pips i.on { color: var(--gold); }
-.duel-goals { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, 1fr); text-align: center; }
-.duel-goals li { display: grid; justify-items: center; gap: 1px; padding: 6px; font-size: 14px; color: var(--muted); }
-.duel-goals li + li { border-left: 1px solid var(--line); }
-.duel-goals .ico { font-size: 20px; color: var(--c1); }
-.duel-goals b { color: var(--fg); font-size: 19px; }
 .gear-row { width: 100%; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0; margin: 12px 0; padding: 0; border: 1px solid var(--line); border-radius: 12px; background: var(--surface-2); color: var(--fg); text-align: left; font: inherit; cursor: pointer; }
 .gear-row:hover { border-color: color-mix(in srgb, var(--c1) 50%, var(--line)); }
 .gear-slot { display: flex; align-items: center; gap: 10px; min-width: 0; padding: 9px 12px; font-size: 14px; font-weight: 600; }
@@ -146,26 +129,9 @@
 .duel-cta .primary { min-width: 200px; }
 
 /* ---------- En combate ---------- */
-.duel-call { text-align: center; font-size: 17px; margin: 12px 0 8px; }
-.duel-call.won { color: var(--ok); font-weight: 600; }
-.clashes { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; }
-.clash { display: grid; grid-template-columns: 1fr auto; gap: 5px 8px; align-items: center; font-size: 14px; }
-.clash-name { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
-.clash-name > .ico { color: var(--c1); }
-.clash-num { color: var(--muted); } .clash-num b { color: var(--fg); font-size: 16px; }
-.clash-bar { grid-column: 1 / -1; height: 10px; }
-.clash.won .clash-bar > span { background: var(--ok); }
-.clash-state { grid-column: 1 / -1; font-size: 13px; color: var(--muted); }
-.clash.won .clash-state { color: var(--ok); }
-.clash-chip { display: inline-flex; align-items: center; gap: 4px; font-size: 11.5px; color: #6ea8ff; }
-:root[data-mode='light'] .clash-chip { color: #2a55c4; }
-.clash-chip.star { color: var(--gold); }
+.duel-call { text-align: center; font-size: 16px; margin: 6px 0 0; }
 .duel-foot { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 12px; min-height: 34px; }
 .duel-foot > :last-child { margin-left: auto; }
-.duel-rounds { list-style: none; display: flex; flex-wrap: wrap; gap: 5px; margin: 0; padding: 0; }
-.duel-rounds li { width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; font: 600 12px var(--mono); border: 1px solid var(--line); color: var(--muted); }
-.duel-rounds .won { color: var(--ok); border-color: currentColor; } .duel-rounds .crit { color: var(--gold); border-color: currentColor; } .duel-rounds .lost { color: var(--danger); border-color: currentColor; }
-.duel-rounds .live { border-color: var(--c1); color: var(--fg); }
 .league-next { display: flex; align-items: center; gap: 10px; margin: 14px 0 0; }
 .league-next .path-req-bar { flex: 0 1 180px; }
 .duel-history { margin-top: 8px; }
@@ -174,31 +140,13 @@
 .duel-result .arena-overlay-card { width: min(640px, 100%); }
 .duel-result .duel-scene { width: 100%; }
 .duel-title { font-family: var(--display); font-size: 42px; line-height: 1.05; margin: 12px 0 2px; }
-.k-victory .duel-title, .k-crit .duel-title { color: var(--gold); }
-.k-lost .duel-title, .k-defeat .duel-title { color: #fda4af; }
-.duel-dmg { position: absolute; right: 24%; top: 12%; font-size: 52px; font-weight: 800; color: #fff; text-shadow: 0 0 16px #ff4d6d, 0 3px 0 #7c1230; }
-.duel-dmg.me { right: auto; left: 24%; }
+.k-victory .duel-title { color: var(--gold); }
+.k-defeat .duel-title { color: #fda4af; }
 
 /* ---------- Equipo ---------- */
 .gear-view { display: grid; gap: 14px; }
 .gear-note { margin: 0; }
 .gear-top { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; align-items: start; }
-.egg-pick { list-style: none; margin: 8px 0 0; padding: 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
-.egg-pick li { display: grid; justify-items: center; text-align: center; gap: 4px; align-content: start; grid-template-rows: auto 1fr auto auto; }
-.egg-pick b { line-height: 1.2; }
-.pet-card { display: flex; gap: 16px; align-items: center; }
-.pet-card > svg { flex: none; }
-.pet-info { min-width: 0; flex: 1; } .pet-info p { margin: 2px 0; }
-.pet-info h4 { margin: 0; font-family: var(--display); font-size: 22px; display: flex; align-items: center; gap: 4px; }
-.pet-info form { display: flex; gap: 6px; } .pet-info input { min-width: 0; flex: 1; }
-.pet-lore { font-style: italic; color: var(--muted); font-size: 14px; }
-.pet-state .ico { color: var(--gold); } .pet-state.hungry { color: var(--danger); }
-.pet-grow { display: grid; gap: 3px; }
-.pet-row { list-style: none; margin: 14px 0 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
-.pet-slot { width: 100%; height: 100%; display: grid; justify-items: center; align-content: start; gap: 4px; padding: 8px 4px; background: none; border: 1px solid transparent; border-radius: 12px; color: var(--fg); font: inherit; line-height: 1.2; }
-.pet-slot small { font-size: 12px; } .pet-slot.locked small { color: var(--muted); }
-.pet-slot:not(:disabled) { cursor: pointer; } .pet-slot:not(:disabled):hover { background: var(--surface-2); }
-.pet-slot.on { border-color: var(--c1); background: color-mix(in srgb, var(--c1) 9%, transparent); }
 .title-worn { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 12px; margin: 0 0 8px; }
 .title-grid { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 8px; }
 .title-card { width: 100%; height: 100%; display: flex; gap: 10px; align-items: center; padding: 9px 12px; text-align: left; border-radius: 10px; border: 1px solid var(--line); background: linear-gradient(90deg, color-mix(in srgb, var(--rar) 12%, transparent), transparent 70%); color: var(--fg); font: inherit; }
@@ -220,16 +168,12 @@
 .relic.on { border-color: var(--gold); background: color-mix(in srgb, var(--gold) 8%, transparent); }
 
 @media (max-width: 760px) {
-  .duel-pet { left: -24px; } .duel-pet svg { width: 50px; height: 50px; }
-  .duel-goals b { font-size: 16px; white-space: nowrap; }
-  .clashes { grid-template-columns: 1fr; gap: 12px; }
   .gear-row { grid-template-columns: 1fr; } .gear-slot + .gear-slot { border-left: 0; border-top: 1px solid var(--line); }
   .gear-top { grid-template-columns: minmax(0, 1fr); }
   .title-grid, .relic-grid { grid-template-columns: minmax(0, 1fr); }
   .arena .arena-tabs .segmented { display: flex; width: 100%; } .arena .arena-tabs .seg { flex: 1; padding-inline: 4px; justify-content: center; } .arena .arena-tabs .ico { display: none; }
   .duel-meta { margin-left: 0; width: 100%; justify-content: space-between; }
-  .duel-title { font-size: 32px; } .duel-dmg { font-size: 36px; }
-  .pet-card > svg { width: 110px; height: 110px; }
+  .duel-title { font-size: 32px; }
 }
 
 /* ---------- Órdenes de la Arena (Tablón y Hoy), Camino del héroe y Social ---------- */
@@ -259,7 +203,7 @@
 .fd-pos { color: var(--muted); text-align: right; }
 .fd-who { display: flex; align-items: center; gap: 12px; min-width: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; padding: 0; opacity: 1; }
 .fd-who:not(:disabled) { cursor: pointer; }
-.fd-face { position: relative; flex: none; } .fd-face .pet-art { position: absolute; right: -9px; bottom: -4px; }
+.fd-face { position: relative; flex: none; } .fd-face .daimon { position: absolute; right: -9px; bottom: -4px; }
 .fd-name { min-width: 0; line-height: 1.25; } .fd-name > * { display: block; overflow: hidden; text-overflow: ellipsis; } .fd-name .rtitle { font-size: 14px; }
 .fd-power { font-size: 14px; } .fd-power .ico { color: var(--gold); }
 .fd-power small { display: block; font-family: var(--body, inherit); font-size: 12px; color: var(--muted); }
@@ -318,7 +262,117 @@
   .arena .boss-fight .fight-scene { height: 270px; gap: 0; padding: 0 4px 8px; } .arena .fight-scene .fight-stage { height: 230px; } .arena .fight-scene .fight-hero .warrior { width: 118px; }
 }
 @media (prefers-reduced-motion: reduce) { .impact { display: none; } }
-.duel-hud.rage ~ .duel-quote { color: color-mix(in srgb, #ff5a36 74%, var(--fg)); }
 /* La ventana del golpe es siempre de noche: letras claras también en modo claro */
 :root[data-mode='light'] .duel-result { --c1: #ff9ae6; }
 .summon-intro .intro-eyebrow { color: #ffe2a6; text-shadow: 0 1px 6px #000, 0 0 2px #000; } :root[data-mode='light'] .summon-intro { --c1: #ff9ae6; }
+
+/* ---------- El combate: vida, escena, el día y tu mano ---------- */
+.duel-hud { grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); gap: 16px; }
+.life { min-width: 0; } .life.rival { text-align: right; }
+.life-top { display: flex; align-items: baseline; gap: 10px; margin-bottom: 4px; } .life.rival .life-top { flex-direction: row-reverse; }
+.life-top b { font-family: var(--display); font-size: 18px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.life-shield { font-size: 14px; font-weight: 700; color: #6ea8ff; white-space: nowrap; } :root[data-mode='light'] .life-shield { color: #2a55c4; }
+.life-bar { position: relative; display: block; height: 24px; border-radius: 6px; overflow: hidden; background: #1a1024; box-shadow: inset 0 0 0 2px rgba(0, 0, 0, 0.55), 0 0 0 1px color-mix(in srgb, var(--fg) 18%, transparent); }
+.life-bar i { position: absolute; inset: 2px auto 2px 2px; max-width: calc(100% - 4px); border-radius: 4px; } .life.rival .life-bar i { inset: 2px 2px 2px auto; }
+.life-trail { background: #ffe2a0; transition: width 0.7s ease 0.55s; } .life-fill { background: linear-gradient(#ff8fa5, #ff3f66 45%, #b3123f); transition: width 0.18s ease; }
+.life.rival .life-fill { background: linear-gradient(#a5ccff, #4d8bff 45%, #2246b8); }
+.life-bar > span { position: absolute; inset: 0; display: grid; place-content: center; grid-auto-flow: column; align-items: center; color: #fff; font-weight: 700; font-size: 14px; text-shadow: 0 1px 3px #000, 0 0 2px #000; } .life-bar small { font-weight: 400; opacity: 0.85; }
+.duel-daimon { position: absolute; left: max(1%, calc(50% - 480px)); top: 12px; }
+.duel-daimon + .duel-fighter.me { left: max(8%, calc(50% - 370px)); }
+.threat { position: absolute; left: 50%; top: 8px; transform: translateX(-50%); display: grid; justify-items: center; padding: 6px 34px 12px; border-radius: 12px; background: radial-gradient(closest-side, rgba(9, 5, 24, 0.86) 50%, rgba(9, 5, 24, 0)); color: #fff; text-shadow: 0 2px 6px #000; line-height: 1.1; }
+.threat b { font-size: 34px; color: #ffd0d6; } .threat small { font-size: 14px; }
+.threat-spears { display: flex; scale: -1 1; font-size: 34px; color: #8fc0ff; filter: drop-shadow(0 0 8px #3f7dff); } .threat-spears i { font-style: normal; margin: 0 -4px; }
+
+/* Golpes */
+.strike { position: absolute; inset: 0; pointer-events: none; }
+.bolt { position: absolute; top: 50%; width: 190px; margin-top: -36px; left: 32%; fill: #ffe9b8; filter: drop-shadow(0 0 12px #ff9a3d); opacity: 0; }
+.bolt.rival { left: auto; right: 32%; scale: -1 1; fill: #dcebff; filter: drop-shadow(0 0 12px #4d8bff); }
+.bolt svg { width: 100%; display: block; } .bolt .trail { opacity: 0.5; }
+.ward { position: absolute; bottom: 6%; width: 230px; opacity: 0; } .ward.me { left: max(8%, calc(50% - 380px)); } .ward.rival { right: max(3%, calc(50% - 400px)); }
+.ward path { fill: rgba(255, 214, 120, 0.28); stroke: #ffe2a0; stroke-width: 4; } .ward.rival path { fill: rgba(110, 168, 255, 0.28); stroke: #cfe3ff; } .ward svg { display: block; overflow: visible; filter: drop-shadow(0 0 14px #ffb84d); } .ward.rival svg { filter: drop-shadow(0 0 14px #4d8bff); }
+.strike-n { position: absolute; top: 14%; font-size: 58px; font-weight: 800; color: #fff; text-shadow: 0 0 18px #ff4d6d, 0 4px 0 #7c1230; }
+.strike-n.rival { right: 24%; } .strike-n.me { left: 24%; } .strike-n.air { left: 50%; translate: -50% 0; font-size: 44px; } .strike-n.guard, .strike-n.air { text-shadow: 0 0 18px #4d8bff, 0 3px 0 #173a8a; }
+.fx-combo .strike-n { font-size: 84px; }
+.strike-word { position: absolute; left: 50%; top: 40%; transform: translate(-50%, -50%); font-family: var(--display); font-size: 40px; white-space: nowrap; color: #fff; text-shadow: 0 3px 0 rgba(20, 4, 12, 0.85), 0 0 20px #ff8a3d; }
+.fx-combo .strike-word { font-size: 66px; color: #ffe08a; left: 33%; top: 22%; }
+
+/* El día */
+.dayline { position: relative; height: 62px; margin: 14px 10px 0; }
+.dl-track, .dl-past { position: absolute; left: 0; top: 31px; height: 4px; border-radius: 2px; } .dl-track { right: 0; background: var(--line); } .dl-past { background: color-mix(in srgb, #4d8bff 60%, transparent); }
+.dl-foe { position: absolute; top: 0; width: 26px; height: 26px; margin-left: -13px; display: grid; place-items: center; border-radius: 50%; font-size: 15px; font-style: normal; color: #4d8bff; background: var(--surface); box-shadow: inset 0 0 0 1.5px color-mix(in srgb, #4d8bff 55%, transparent); opacity: 0.65; }
+.dl-foe.out { background: #2f63e0; color: #fff; opacity: 1; box-shadow: none; }
+.dl-me { position: absolute; top: 28px; width: 10px; height: 10px; margin-left: -5px; border-radius: 50%; background: var(--gold); box-shadow: 0 0 0 2px var(--surface); }
+.dl-now { position: absolute; top: 24px; width: 3px; height: 18px; margin-left: -1.5px; border-radius: 2px; background: var(--fg); }
+.dl-hours { position: absolute; left: 0; right: 0; top: 43px; display: flex; justify-content: space-between; color: var(--muted); font-size: 12px; }
+
+/* Tu mano */
+.chain { display: flex; align-items: center; justify-content: center; gap: 7px; margin: 12px 0 13px; }
+.chain i { width: 34px; height: 34px; display: grid; place-items: center; border-radius: 9px; border: 1.5px dashed color-mix(in srgb, var(--muted) 55%, transparent); font: 700 10.5px var(--mono); color: var(--muted); }
+.chain i.on { border-style: solid; font-size: 20px; color: var(--mv); border-color: var(--mv); background: color-mix(in srgb, var(--mv) 16%, transparent); }
+.chain small { margin-left: 4px; }
+.k-foco { --mv: #ffab3d; } .k-habitos { --mv: #5c9dff; } .k-misiones { --mv: #ff5f86; }
+:root[data-mode='light'] .k-foco { --mv: #b86200; } :root[data-mode='light'] .k-habitos { --mv: #2459d6; } :root[data-mode='light'] .k-misiones { --mv: #c4204f; }
+.hand { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+.move { position: relative; display: grid; justify-items: center; align-content: center; gap: 2px; min-height: 124px; padding: 12px 8px; border-radius: 14px; border: 1.5px solid var(--mv, var(--c1)); background: linear-gradient(180deg, color-mix(in srgb, var(--mv, var(--c1)) 26%, var(--surface)), color-mix(in srgb, var(--mv, var(--c1)) 7%, var(--surface))); color: var(--fg); font: inherit; cursor: pointer; text-align: center; transition: transform 0.12s ease; }
+.move > .ico { font-size: 40px; color: var(--mv); }
+.move b { font-family: var(--display); font-size: 19px; line-height: 1.15; } .move b .mono { font-size: 18px; }
+.move small { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); font-size: 13px; }
+.move:not(:disabled):hover { transform: translateY(-3px); } .move:not(:disabled):active { transform: translateY(1px) scale(0.98); }
+.move:disabled { opacity: 1; cursor: default; } .move.echo:disabled { filter: saturate(0.4); } .move.echo:disabled > * { opacity: 0.6; }
+.move.empty { border: 1.5px dashed var(--line); background: none; } .move.empty > .ico { opacity: 0.5; } .move.empty small { color: var(--mv); }
+.move-n { position: absolute; top: 8px; right: 10px; font-weight: 700; font-size: 14px; }
+.move.triad { box-shadow: 0 0 0 2px var(--mv), 0 0 26px color-mix(in srgb, var(--mv) 55%, transparent); }
+.move-triad { position: absolute; top: -10px; left: 50%; transform: translateX(-50%); padding: 1px 10px; border-radius: 99px; background: var(--mv); color: #fff; font-weight: 700; font-size: 12.5px; } :root:not([data-mode='light']) .move-triad { color: #1a0a14; }
+.move.echo { --mv: var(--c1); } .move.echo svg { margin-bottom: 1px; }
+
+/* Antes de luchar: los días que va a repetir */
+.mirror-days { list-style: none; margin: 14px 0 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.mirror-days li { display: grid; justify-items: center; gap: 2px; padding: 4px 8px; text-align: center; } .mirror-days li + li { border-left: 1px solid var(--line); }
+.mirror-days small { color: var(--muted); } .mirror-days b { font-family: var(--display); font-size: 17px; line-height: 1.2; }
+.md-moves { display: flex; gap: 12px; font-size: 14px; } .md-moves .ico { color: #4d8bff; font-size: 16px; }
+
+/* Daimon en Equipo */
+.dm-card { display: flex; align-items: center; gap: 18px; } .dm-card > svg { flex: none; }
+.dm-info { min-width: 0; flex: 1; } .dm-info p { margin: 2px 0; } .dm-info h4 { margin: 0; font-family: var(--display); font-size: 24px; display: flex; align-items: center; gap: 4px; }
+.dm-info form { display: flex; gap: 6px; } .dm-info input { min-width: 0; flex: 1; }
+.dm-info .dm-whisper { margin-top: 10px; font-family: var(--display); font-size: 19px; line-height: 1.3; text-wrap: balance; }
+.dm-traits { margin: 8px 0 0; } .dm-traits > div { display: grid; grid-template-columns: 78px 1fr; gap: 10px; padding: 7px 0; border-top: 1px solid var(--line); font-size: 14.5px; } .dm-traits dt { font-weight: 700; } .dm-traits dd { margin: 0; color: var(--muted); }
+.dm-eyes { display: inline-flex; gap: 4px; margin-right: 6px; } .dm-eyes i { width: 11px; height: 11px; border-radius: 50%; border: 1.5px solid var(--muted); } .dm-eyes i.on { background: var(--gold); border-color: var(--gold); }
+
+@media (max-width: 760px) {
+  .duel-hud { gap: 10px; } .hud-mid b { font-size: 14px; } .hud-mid small { font-size: 12px; } .life-top b { font-size: 15px; } .life-bar > span { font-size: 12.5px; }
+  .duel-daimon { left: -4px; top: 4px; } .duel-daimon svg { width: 70px; height: 82px; } .duel-daimon + .duel-fighter.me { left: 14px; }
+  .threat { top: 4px; padding-top: 10px; } .threat b { font-size: 25px; } .threat-spears { font-size: 24px; } .threat small { font-size: 12.5px; }
+  .hand { gap: 6px; } .move { min-height: 112px; padding: 10px 3px; border-radius: 12px; } .move > .ico { font-size: 32px; } .move.echo svg { width: 36px; height: 42px; }
+  .move b { font-size: 14.5px; display: grid; justify-items: center; } .move b .mono { font-size: 17px; } .move small { font-size: 11.5px; line-height: 1.2; } .move.empty small, .move.echo small { white-space: normal; } .move.empty small .ico { display: none; }
+  .move-n { top: 4px; right: 6px; font-size: 12px; } .move-triad { font-size: 11px; }
+  .chain { margin: 10px 0 12px; } .chain small { font-size: 12.5px; }
+  .bolt { width: 110px; margin-top: -10px; } .ward { width: 140px; } .strike-n { font-size: 40px; } .fx-combo .strike-n { font-size: 56px; top: 27%; } .strike-word { font-size: 27px; } .fx-combo .strike-word { font-size: 40px; left: 36%; top: 16%; }
+  .mirror-days b { font-size: 14px; } .md-moves { gap: 7px; font-size: 12.5px; flex-wrap: wrap; justify-content: center; } .mirror-days li { padding-inline: 4px; }
+  .dm-card { flex-direction: column; text-align: center; gap: 4px; } .dm-info h4 { justify-content: center; }
+  .dl-foe { width: 22px; height: 22px; margin-left: -11px; font-size: 13px; top: 3px; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .fx-me:not(.fx-habitos) .duel-fighter.me .warrior { animation: strike-r 0.6s cubic-bezier(0.3, 0, 0.2, 1); }
+  .fx-foe:not(.fx-habitos) .duel-fighter.rival .warrior { animation: strike-l 0.6s cubic-bezier(0.3, 0, 0.2, 1); }
+  .fx-me:not(.fx-habitos) .duel-fighter.rival .warrior { animation: recoil-r 0.5s ease 0.34s; }
+  .fx-night .duel-fighter.me .warrior { animation: recoil-l 0.7s ease 0.3s; }
+  .fx-combo, .fx-night { animation: scene-shake 0.55s linear 0.34s; }
+  .fx-combo::after { content: ''; position: absolute; inset: 0; background: #fff; animation: flash 0.5s ease-out 0.32s both; }
+  .fx-echo .duel-daimon .dm-float { animation: dm-echo 0.7s ease; }
+  .bolt { animation: bolt 0.42s cubic-bezier(0.5, 0, 0.9, 0.6) both; } .bolt.rival { animation-name: bolt-l; } .fx-foe .bolt { animation-name: bolt-up; animation-duration: 0.7s; }
+  .strike .im-ring, .strike .im-ray { animation-delay: 0.36s; } .strike .im-slash { animation-delay: 0.32s; }
+  .ward { animation: ward 0.95s ease-out both; }
+  .strike-n { animation: strike-pop 0.7s ease 0.34s both; } .strike-word { animation: strike-word 0.7s cubic-bezier(0.2, 1.4, 0.4, 1) 0.2s both; }
+  .threat-spears i { animation: hang 1.8s ease-in-out calc(var(--i) * -0.4s) infinite; }
+  .move.triad { animation: triad 1.2s ease-in-out infinite; }
+}
+@media (prefers-reduced-motion: reduce) { .ward { opacity: 1; } }
+@keyframes bolt { 0% { opacity: 0; transform: translateX(-60px); } 20% { opacity: 1; } 95% { opacity: 1; transform: translateX(min(300px, 34vw)); } 100% { opacity: 0; transform: translateX(min(310px, 35vw)); } }
+@keyframes bolt-l { 0% { opacity: 0; transform: translateX(-60px); } 20% { opacity: 1; } 100% { opacity: 0; transform: translateX(300px); } }
+@keyframes bolt-up { 0% { opacity: 0; transform: translateX(-40px); } 25% { opacity: 1; } 100% { opacity: 0; transform: translate(120px, -130px) rotate(-60deg) scale(0.6); } }
+@keyframes ward { 0% { opacity: 0; transform: scale(0.4); } 30% { opacity: 1; transform: scale(1.06); } 75% { opacity: 1; transform: none; } 100% { opacity: 0; } }
+@keyframes strike-pop { 0% { opacity: 0; transform: scale(0.3); } 30% { opacity: 1; transform: scale(1.3); } 80% { opacity: 1; transform: translateY(-10px); } 100% { opacity: 0; transform: translateY(-26px); } }
+@keyframes strike-word { from { opacity: 0; transform: translate(-50%, -50%) scale(2.4); } }
+@keyframes hang { 0%, 100% { transform: none; } 50% { transform: translateY(-7px); } }
+@keyframes triad { 50% { box-shadow: 0 0 0 2px var(--mv), 0 0 44px color-mix(in srgb, var(--mv) 80%, transparent); } }

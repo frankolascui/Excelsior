@@ -1,18 +1,18 @@
-// Duelo de la Arena: tú contra tu Reflejo (o el fantasma de un amigo), con asaltos de 2 días.
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+// Duelo de la Arena: tú contra tu Reflejo (o el fantasma de un amigo). Lo que haces son tus golpes y tú los lanzas.
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import type { Game } from './screens';
 import type { Duel, DuelStat, GameState } from './types';
 import {
-  activeDuel, army, bestMarks, duelPrize, duelStatus, FORCE_MAX, forceOf, gearBoost, GUARD, lossStreak, missing, ownedRelics, placeBet, power,
-  recordRelics, reflection, reflectionTargets, relicOf, roundEnds, settleDuels, startReflection, STAT, statAmount, STATS, surrender, type Round,
+  activeDuel, clock, DAYS, duelPrize, duelStatus, echoId, FORCE_MAX, lossStreak, MOVE, ownedRelics, playCard, power,
+  recordRelics, reflection, reflectionScript, relicOf, settleDuels, startReflection, STATS, surrender, type Card, type DuelState,
 } from './duel';
 import { cups, league } from './cups';
 import { equippedTitle, RARITY, titleDef } from './titles';
-import { petInfo } from './pets';
+import { daimonInfo } from './daimon';
 import { avatarInfo } from './avatars';
 import { restingOn, dayKey } from './game';
 import { AVATARS } from './avatars';
-import { PetArt } from './pet-art';
+import { DaimonArt } from './daimon-art';
 import { Warrior, type Pose } from './warrior-art';
 import { BattleBackdrop } from './battle-backdrop';
 import { initialOf } from './portrait';
@@ -47,11 +47,16 @@ export function LeagueBadge({ n, compact = false }: { n: number; compact?: boole
   );
 }
 
-function Hearts({ left, max, side }: { left: number; max: number; side: 'me' | 'rival' }) {
+/** Barra de vida con el rastro del último golpe y el escudo que tiene en pie. */
+function Life({ name, hp, max, shield, side }: { name: string; hp: number; max: number; shield: number; side: 'me' | 'rival' }) {
   return (
-    <span className={`duel-hearts ${side}`} role="img" aria-label={`${left} de ${max} vidas`}>
-      {Array.from({ length: max }, (_, i) => <Icon key={i} name="hp" className={i < left ? 'dh on' : 'dh'} />)}
-    </span>
+    <div className={`life ${side}`}>
+      <span className="life-top"><b>{name}</b>{shield > 0 && <span className="life-shield mono" title="Escudo en pie"><Icon name="shield" /> {shield}</span>}</span>
+      <span className="life-bar" role="meter" aria-label={`Vida de ${name}`} aria-valuemin={0} aria-valuemax={max} aria-valuenow={hp}>
+        <i className="life-trail" style={{ width: `${(hp / max) * 100}%` }} /><i className="life-fill" style={{ width: `${(hp / max) * 100}%` }} />
+        <span className="mono">{hp}<small>/{max}</small></span>
+      </span>
+    </div>
   );
 }
 
@@ -67,82 +72,112 @@ function rivalSide(s: GameState, now: number, d: Duel | null): Side & { sub: str
 }
 
 /** Segunda fase: al Reflejo le queda media vida o menos y pelea en serio. */
-const raging = (d: Duel | null, rival: number, max: number) => !!d && d.kind === 'reflejo' && rival > 0 && rival * 2 <= max;
+const raging = (d: Duel | null, foe: number, max: number) => !!d && d.kind === 'reflejo' && foe > 0 && foe * 2 <= max;
 
-/** Lo que te dice tu Reflejo: siempre con tus propias marcas. */
+const dayText = (day: string) => new Date(`${day}T12:00:00`).toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long' }).replace(',', '');
+const dayShort = (day: string) => new Date(`${day}T12:00:00`).toLocaleDateString('es-ES', { weekday: 'short', day: 'numeric', month: 'short' }).replace(',', '');
+
+/** Lo que te dice tu Reflejo: siempre con algo que tú hiciste. */
 function taunt(s: GameState, now: number, d: Duel | null): string {
-  const t = d?.targets ?? reflectionTargets(s, now);
-  const mark = `${statAmount('foco', Math.max(1, t.foco - 1))} de foco y ${statAmount('habitos', Math.max(1, t.habitos - 1))}`;
-  if (!d) return lossStreak(s) > 0 ? 'Has vuelto. Eso es justo lo que yo haría.' : `Yo hice ${mark} en 2 días. ¿Y tú?`;
+  if (!d) {
+    const best = reflectionScript(s, now).mirror.at(-1);
+    if (!best) return 'Aún no tienes marcas. Empecemos por saber quién eres.';
+    return lossStreak(s) > 0 ? 'Has vuelto. Eso es justo lo que yo haría.' : `Soy tú el ${dayText(best)}. ¿Te acuerdas?`;
+  }
   const st = duelStatus(s, d, now);
-  const cur = st.current;
-  if (cur?.crit) return 'Ese golpe… no venía de mí.';
-  if (cur?.won) return st.rival === 1 ? 'Uno más y el título es tuyo. Atrévete.' : 'Bien. Ahora hazlo otra vez.';
-  if (st.mine === 1) return 'Un asalto más y este título se queda conmigo.';
-  if (raging(d, st.rival, st.rivalMax)) return 'Se acabó medirte. Ahora voy en serio.';
-  if (cur && missing(cur).length === 1) return 'Noto tu lanza cerca. ¿Vas a parar ahora?';
-  return [`Yo hice ${mark}. Tú aún no.`, 'No me ganas con ganas. Me ganas con horas.', 'Conozco todas tus excusas. Las inventé yo.'][st.rounds.length % 3];
+  const best = d.mirror?.[st.day];
+  if (raging(d, st.foe, st.foeMax)) return 'Se acabó medirte. Ahora voy en serio.';
+  if (st.mine * 3 <= st.myMax) return 'Un poco más y este título se queda conmigo.';
+  return best ? `Hoy repito tu ${dayText(best)}. Hora a hora.` : 'Hoy voy suave. Aún te estoy conociendo.';
 }
 
-/** La escena: los dos guerreros cara a cara y tu mascota al lado. */
-export function DuelScene({ state, now, duel, mine = 'idle', rival = 'idle', rage = false, children }: {
-  state: GameState; now: number; duel: Duel | null; mine?: Pose; rival?: Pose; rage?: boolean; children?: ReactNode;
+/** Un golpe en pantalla: quién lo da, con qué y cuánto quita. */
+interface Fx { id: number; by: 'me' | 'foe' | 'night'; kind: DuelStat; n: number; combo?: boolean; echo?: boolean; text?: string }
+
+/** La escena: los dos guerreros cara a cara y tu Daimon flotando a tu lado. */
+export function DuelScene({ state, now, duel, mine = 'idle', rival = 'idle', rage = false, fx, children }: {
+  state: GameState; now: number; duel: Duel | null; mine?: Pose; rival?: Pose; rage?: boolean; fx?: Fx | null; children?: ReactNode;
 }) {
   const me = meSide(state, now);
   const other = rivalSide(state, now, duel);
-  const pet = petInfo(state, state.loadout?.pet, now);
+  const dm = daimonInfo(state, now);
   return (
-    <div className={`duel-scene${rage ? ' rage' : ''}`}>
+    <div className={`duel-scene${rage ? ' rage' : ''}${fx ? ` fx fx-${fx.by} fx-${fx.kind}${fx.combo ? ' fx-combo' : ''}${fx.echo ? ' fx-echo' : ''}` : ''}`}>
       <BattleBackdrop />
       <span className="duel-light" aria-hidden="true" />
-      <span className="duel-fighter me"><Warrior tier={me.tier} photo={me.photo} label={me.label} pose={mine} aura />
-        {pet && <span className="duel-pet"><PetArt id={pet.def.id} stage={pet.stage} hungry={pet.hungry} size={84} crack={pet.progress} /></span>}
-      </span>
+      <span className="duel-daimon"><DaimonArt look={dm.look} faded={dm.faded} size={140} /></span>
+      <span className="duel-fighter me"><Warrior tier={me.tier} photo={me.photo} label={me.label} pose={mine} aura /></span>
       <span className="duel-fighter rival"><Warrior tier={other.tier} photo={other.photo} label={other.label} spectral rage={rage} flip pose={rival} aura /></span>
+      {fx && <Strike key={fx.id} fx={fx} />}
       {children}
     </div>
   );
 }
 
-const forceText = (n: number) => `+${String(Math.round(n * 10) / 10).replace('.', ',')} %`;
-
-/** Las tres estadísticas de un asalto: cuánto llevas y cuánto hace él. */
-function Clashes({ duel, round, canBet, onBet }: { duel: Duel; round: Round; canBet: boolean; onBet: (s: DuelStat) => void }) {
+/** El proyectil, el impacto y el número. */
+function Strike({ fx }: { fx: Fx }) {
+  const target = fx.by === 'me' ? 'rival' : 'me';
+  const guard = fx.kind === 'habitos';
   return (
-    <ul className="clashes">
-      {round.clashes.map((c) => {
-        const force = forceOf(duel, c.stat);
-        return (
-          <li key={c.stat} className={`clash${c.won ? ' won' : ''}${c.bet ? ' bet' : ''}`}>
-            <span className="clash-name"><Icon name={STAT[c.stat].icon} /> <b>{STAT[c.stat].name}</b>
-              {c.guard && <span className="clash-chip guard" title={`Se cubre aquí: te cuesta un ${GUARD * 100} % más`}><Icon name="shield" /> En guardia</span>}
-              {c.bet && <span className="clash-chip star"><Icon name="lightning-helix" /> Golpe cargado</span>}
-            </span>
-            <span className="clash-num mono" title={force ? `Tu fuerza aquí: ${forceText(force)}` : undefined}><b>{c.stat === 'foco' ? statAmount('foco', Math.floor(c.have)) : Math.floor(c.have)}</b> / {statAmount(c.stat, c.need)}</span>
-            <span className="path-req-bar clash-bar" role="progressbar" aria-label={STAT[c.stat].name} aria-valuenow={Math.min(100, Math.floor((c.have / c.need) * 100))}><span style={{ width: `${Math.min(100, (c.have / c.need) * 100)}%` }} /></span>
-            <span className="clash-state">
-              {c.won ? <><Icon name="check" /> Le superas</>
-                : canBet ? <button type="button" className="link" onClick={() => onBet(c.stat)}>Cargar golpe</button>
-                  : <>Faltan {statAmount(c.stat, Math.ceil(c.need - c.have))}</>}
-            </span>
-          </li>
-        );
-      })}
-    </ul>
+    <span className="strike" aria-hidden="true">
+      {guard ? <span className={`ward ${fx.by === 'me' ? 'me' : 'rival'}`}><svg viewBox="-60 -70 120 140"><path d="M0 -62 L50 -44 C52 6 34 42 0 62 C-34 42 -52 6 -50 -44Z" /></svg></span>
+        : fx.by !== 'night' && (
+          <span className={`bolt ${fx.by === 'me' ? 'me' : 'rival'} b-${fx.kind}`}>
+            <svg viewBox="0 0 160 60">{fx.kind === 'foco' ? <><path className="trail" d="M0 30 L120 22 L120 38Z" /><path d="M96 24 H122 L118 10 L160 30 L118 50 L122 36 H96Z" /></> : <path d="M40 2 C110 4 154 26 158 58 C130 34 92 22 40 2Z" />}</svg>
+          </span>
+        )}
+      {!guard && (fx.by !== 'foe') && <Impact side={target} crit={!!fx.combo || fx.by === 'night'} />}
+      <span className={`strike-n mono ${guard ? (fx.by === 'me' ? 'me guard' : 'rival guard') : fx.by === 'foe' ? 'air' : target}`}>{guard ? `+${fx.n}` : fx.by === 'foe' ? fx.n : `−${fx.n}`}</span>
+      {(fx.combo || fx.text) && <b className="strike-word">{fx.text ?? '¡Tríada!'}</b>}
+    </span>
   );
 }
 
-function Rounds({ rounds }: { rounds: Round[] }) {
-  if (!rounds.some((r) => r.closed || r.won)) return null;
+const forceText = (n: number) => `+${String(Math.round(n * 10) / 10).replace('.', ',')} %`;
+
+/** El día, hora a hora: arriba lo que lanza él y abajo lo que lanzas tú. */
+function DayLine({ duel, st, now }: { duel: Duel; st: DuelState; now: number }) {
+  const at = (min: number) => `${Math.max(0, Math.min(100, ((min - 360) / 1080) * 100))}%`; // de 6:00 a 24:00
+  const t = new Date(now);
+  const min = t.getHours() * 60 + t.getMinutes();
+  const foes = duel.script!.filter((x) => x.day === st.day);
   return (
-    <ol className="duel-rounds" aria-label="Asaltos">
-      {rounds.map((r) => (
-        <li key={r.n} className={r.won ? (r.crit ? 'crit' : 'won') : r.closed ? (r.blocked ? 'block' : 'lost') : 'live'}
-          title={`Asalto ${r.n + 1}: ${r.won ? (r.crit ? 'golpe crítico' : 'ganado') : r.closed ? (r.blocked ? 'perdido, sin daño' : 'perdido') : 'en juego'}`}>
-          {r.won ? <Icon name={r.crit ? 'lightning-helix' : 'check'} /> : r.closed ? <Icon name={r.blocked ? 'shield' : 'x'} /> : r.n + 1}
-        </li>
-      ))}
-    </ol>
+    <div className="dayline" role="img" aria-label={`Hoy lanza ${foes.length} golpes; ${foes.filter((x) => x.min <= min).length} ya han salido`}>
+      <span className="dl-track" />
+      <span className="dl-past" style={{ width: at(min) }} />
+      {foes.map((x) => <i key={x.id} className={`dl-foe k-${x.kind}${x.min <= min ? ' out' : ''}`} style={{ left: at(x.min) }} title={`${clock(x.min)} · ${MOVE[x.kind].name} ${x.value} · ${x.label}`}><Icon name={MOVE[x.kind].icon} /></i>)}
+      {st.log.filter((l) => l.t === 'me' && l.day === st.day).map((l) => <i key={l.key} className={`dl-me k-${(l as { kind: DuelStat }).kind}`} style={{ left: at(l.min) }} />)}
+      <span className="dl-now" style={{ left: at(min) }} />
+      <span className="dl-hours mono" aria-hidden="true"><small>6:00</small><small>12:00</small><small>18:00</small><small>24:00</small></span>
+    </div>
+  );
+}
+
+/** Tu mano: un botón por tipo de golpe. Lanza siempre el más fuerte que tengas. */
+function Hand({ st, busy, onPlay, onEcho, daimon }: { st: DuelState; busy: boolean; onPlay: (c: Card) => void; onEcho: () => void; daimon: ReactNode }) {
+  return (
+    <div className="hand">
+      {STATS.map((k) => {
+        const mine = st.hand.filter((c) => c.kind === k);
+        const top = mine[0];
+        const m = MOVE[k];
+        const triad = top && st.chain.length === 2 && !st.chain.includes(k);
+        return top ? (
+          <button key={k} type="button" className={`move k-${k}${triad ? ' triad' : ''}`} disabled={busy} onClick={() => onPlay(top)} title={m.text} aria-label={`${m.name} de ${top.value}: ${top.label}. Tienes ${mine.length}`}>
+            <Icon name={m.icon} /><b>{m.name} <span className="mono">{top.value}</span></b><small>{top.label}</small>
+            {mine.length > 1 && <span className="move-n mono">×{mine.length}</span>}
+            {triad && <span className="move-triad">Tríada</span>}
+          </button>
+        ) : (
+          <button key={k} type="button" className={`move empty k-${k}`} onClick={() => { location.hash = `#${m.tab}`; }}>
+            <Icon name={m.icon} /><b>{m.name}</b><small>{m.get} <Icon name="chevron-right" /></small>
+          </button>
+        );
+      })}
+      <button type="button" className="move echo" disabled={busy || !st.last || st.echoed} onClick={onEcho} title="Tu Daimon repite tu último golpe a la mitad. Una vez al día.">
+        {daimon}<b>Eco</b><small>{st.echoed ? 'Vuelve mañana' : st.last ? `Repite tu ${MOVE[st.last.kind].name}` : 'Tras tu primer golpe'}</small>
+      </button>
+    </div>
   );
 }
 
@@ -154,11 +189,11 @@ export function FormPips({ done, forms }: { done: number; forms: number }) {
 function Help() {
   return (
     <InfoTip label="Cómo funciona el duelo">
-      <p>Tu Reflejo eres tú en tu mejor marca de los últimos 30 días. Para llegar al siguiente título tienes que vencerle.</p>
-      <p>Cada asalto dura 2 días. Lo ganas si le superas en 2 de las 3: Foco, Hábitos y Misiones. Si ganas, pierde una vida; si no, la pierdes tú.</p>
-      <p>Una vez por asalto puedes <b>cargar el golpe</b> en una de ellas. Si la cumples y ganas, quita 2 vidas.</p>
-      <p>Tu mascota, tu título, tu reliquia y tus Villas te dan fuerza: bajan lo que te pide (hasta un {FORCE_MAX} %). Los días de descanso no cuentan y perder no te quita XP.</p>
-      <p className="muted small-text">Cuentan 4 h de foco al día como mucho.</p>
+      <p>Tu Reflejo eres tú. En 3 días repite tus 3 mejores días del último mes, a la misma hora en que los hiciste.</p>
+      <p>Lo que haces hoy son tus golpes. <b>Foco</b> es una Lanza: pega fuerte, pero su escudo la para. <b>Misión</b> es un Tajo: atraviesa el escudo. <b>Hábito</b> es un Escudo: para lo que te lanza.</p>
+      <p>Tres golpes distintos seguidos hacen <b>tríada</b>: el tercero vale un 50 % más. Tu Daimon repite uno a la mitad cada día.</p>
+      <p>A medianoche te entra lo que no hayas parado. Lo que no lances sale solo, sin tríada. Si nadie cae, gana quien conserve más vida; el empate es tuyo.</p>
+      <p className="muted small-text">Tu equipo da hasta un {FORCE_MAX} % de fuerza. Cuentan 4 h de foco al día. Los descansos no cuentan y perder no quita XP.</p>
     </InfoTip>
   );
 }
@@ -204,33 +239,33 @@ export function DuelPanel({ game, now, onGear }: { game: Game; now: number; onGe
 function Ready({ game, now, onGear }: { game: Game; now: number; onGear: () => void }) {
   const { state, act } = game;
   const r = reflection(state, now);
-  const targets = reflectionTargets(state, now);
-  const best = bestMarks(state, now);
+  const { script, mirror } = reflectionScript(state, now);
   const relic = relicOf(state.loadout?.relic);
   const own = ownedRelics(state, now).some((x) => x.boss === relic?.boss) ? relic : undefined;
-  const pet = petInfo(state, state.loadout?.pet, now);
+  const dm = daimonInfo(state, now);
   const title = equippedTitle(state);
-  const gear = gearBoost(state, now);
-  const preview = { army: army(state), boost: gear, relic: own?.boss };
-  const prize = duelPrize({ id: '', kind: 'reflejo', createdAt: 0, startDay: '', targets, caps: targets, army: 0, avatarId: r.avatar.id, form: r.beyond ? 4 : r.done + 1 });
-  const goal = (k: DuelStat) => { const n = Math.max(1, Math.ceil(targets[k] / (1 + forceOf(preview, k) / 100))); return k === 'habitos' ? n : statAmount(k, n); };
-  const fresh = !best.foco && !best.habitos && !best.misiones;
+  const prize = duelPrize({ id: '', kind: 'reflejo', createdAt: 0, startDay: '', army: 0, avatarId: r.avatar.id, form: r.beyond ? 4 : r.done + 1 });
   const streak = lossStreak(state);
   return (
     <>
       <DuelScene state={state} now={now} duel={null}><span className="duel-vs" aria-hidden="true">VS</span></DuelScene>
       <div className="duel-intro">
         <h4>{r.beyond ? 'Ya le has vencido. Vuelve a por más' : <>Te espera con el título de {r.avatar.name}</>} {!r.beyond && <FormPips done={r.done} forms={r.forms} />}</h4>
-        <p className="duel-quote">«{fresh ? 'Aún no tienes marcas. Empecemos por saber quién eres.' : taunt(state, now, null)}»</p>
-        <p className="muted small-text">{streak > 0 ? 'Se ha confiado tras ganarte: hoy te pide un poco menos.' : 'Supérale en 2 de las 3 en cada asalto de 2 días.'}</p>
+        <p className="duel-quote">«{taunt(state, now, null)}»</p>
+        <p className="muted small-text">{streak > 0 ? 'Se ha confiado tras ganarte: esta vez pega menos.' : 'Tres días. Cada uno repite uno de tus mejores, a la misma hora.'}</p>
       </div>
-      <ul className="duel-goals">
-        {STATS.map((k) => (
-          <li key={k}><Icon name={STAT[k].icon} /><span>{STAT[k].name}</span><b className="mono">{goal(k)}</b></li>
-        ))}
-      </ul>
+      <ol className="mirror-days">
+        {mirror.map((d, i) => {
+          const day = script.filter((x) => x.day === i);
+          return (
+            <li key={i}><small>Día {i + 1}</small><b>{d ? dayShort(d) : 'Un día suave'}</b>
+              <span className="md-moves">{STATS.map((k) => { const n = day.filter((x) => x.kind === k); return n.length > 0 && <span key={k} title={`${n.length} ${n.length === 1 ? MOVE[k].name : MOVE[k].plural}`}><Icon name={MOVE[k].icon} /> <span className="mono">{n.reduce((t, x) => t + x.value, 0)}</span></span>; })}</span>
+            </li>
+          );
+        })}
+      </ol>
       <button type="button" className="gear-row" onClick={onGear} aria-label="Cambiar equipo">
-        <span className={pet ? 'gear-slot' : 'gear-slot empty'}>{pet ? <PetArt id={pet.def.id} stage={pet.stage} hungry={pet.hungry} size={34} crack={pet.progress} /> : <Icon name="plus" />}<span>{pet ? pet.name : 'Mascota'}<small>{pet ? (pet.hungry ? 'Tiene hambre' : pet.bonus ? forceText(pet.bonus) : 'Aún es un huevo') : 'Elige un huevo'}</small></span></span>
+        <span className="gear-slot"><DaimonArt look={dm.look} faded={dm.faded} size={38} /><span>{dm.name}<small>{dm.faded ? 'Se ha apagado' : dm.bonus ? `${forceText(dm.bonus)} en ${MOVE[dm.look.nature].plural}` : 'Duerme'}</small></span></span>
         <span className={title ? 'gear-slot' : 'gear-slot empty'}><Icon name={title?.icon ?? 'plus'} /><span>{title ? <TitleTag name={title.name} /> : 'Título'}<small>{title ? forceText(title.bonus) : 'Sin equipar'}</small></span></span>
         <span className={own ? 'gear-slot' : 'gear-slot empty'}><Icon name={own?.icon ?? 'plus'} /><span>{own?.name ?? 'Reliquia'}<small>{own?.text ?? 'La sueltan los bosses'}</small></span></span>
       </button>
@@ -242,77 +277,108 @@ function Ready({ game, now, onGear }: { game: Game; now: number; onGear: () => v
   );
 }
 
+const FX_MS = 1050;
+
 function Fighting({ game, duel, now }: { game: Game; duel: Duel; now: number }) {
   const { state, act } = game;
   const st = duelStatus(state, duel, now);
-  const cur = st.current;
   const ghost = duel.kind === 'fantasma';
   const other = rivalSide(state, now, duel);
-  const left = cur ? missing(cur) : [];
-  const canBet = !ghost && !!cur && !cur.won && !cur.clashes.some((c) => c.bet);
+  const rage = raging(duel, st.foe, st.foeMax);
   const resting = restingOn(state, dayKey(now));
-  const rage = raging(duel, st.rival, st.rivalMax);
+  const [queue, setQueue] = useState<Fx[]>([]);
+  const fx = queue[0] ?? null;
+  const n = useRef(0);
+  const dm = daimonInfo(state, now);
+
+  // Lo que ha hecho él desde la última vez que miraste: se ve pasar, uno detrás de otro (como mucho tres).
+  const foeKeys = st.log.filter((l) => l.t !== 'me' && !(l.t === 'night' && !l.value)).map((l) => `${duel.id}:${l.key}`).join('|');
+  const shown = useRef('');
+  useEffect(() => {
+    if (shown.current === foeKeys || document.querySelector('.arena-overlay')) return;
+    shown.current = foeKeys;
+    const seen = new Set(readSeen());
+    const fresh = st.log.filter((l) => l.t !== 'me' && !(l.t === 'night' && !l.value) && !seen.has(`${duel.id}:${l.key}`));
+    if (!fresh.length) return;
+    markSeen(fresh.map((l) => `${duel.id}:${l.key}`));
+    setQueue((q) => [...q, ...fresh.slice(-3).map((l): Fx => (l.t === 'night'
+      ? { id: ++n.current, by: 'night', kind: 'foco', n: l.value, text: `Noche ${l.day + 1}` }
+      : { id: ++n.current, by: 'foe', kind: l.t === 'foe' ? l.kind : 'foco', n: l.value, text: `${clock(l.min)} · ${l.t === 'foe' ? MOVE[l.kind].name : ''}` }))]);
+  }, [foeKeys, duel.id, now]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (!fx) return;
+    const loud = fx.kind === 'habitos' ? sfx.place : fx.combo || fx.by === 'night' ? sfx.thunder : sfx.strike;
+    loud();
+    const t = setTimeout(() => setQueue((q) => q.slice(1)), FX_MS);
+    return () => clearTimeout(t);
+  }, [fx]);
+
+  function throwCard(id: string) {
+    const at = Date.now();
+    const next = playCard(state, duel.id, id, at);
+    if (next === state) return;
+    const hit = duelStatus(next, next.duels!.find((d) => d.id === duel.id)!, at).log.filter((l) => l.t === 'me').at(-1);
+    act((s) => playCard(s, duel.id, id, at));
+    if (hit?.t === 'me') {
+      const stopped = hit.kind !== 'habitos' && hit.dealt === 0;
+      setQueue((q) => [...q, { id: ++n.current, by: 'me', kind: hit.kind, n: hit.kind === 'habitos' ? hit.value : hit.dealt, combo: hit.combo, echo: hit.echo, ...(stopped ? { text: '¡Parada!' } : {}) }]);
+    }
+  }
+
+  const left = (() => { const e = new Date(now); e.setHours(24, 0, 0, 0); const m = Math.ceil((e.getTime() - now) / 60_000); return m >= 60 ? `${Math.floor(m / 60)} h` : `${m} min`; })();
   return (
     <>
-      <div className={rage ? 'duel-hud rage' : 'duel-hud'}>
-        <span className="hud-side"><b>{state.profile?.name ?? 'Tú'}</b><Hearts left={st.mine} max={st.myMax} side="me" /></span>
-        <span className="hud-mid"><b className="mono">{ghost ? 'Duelo único' : `Asalto ${(cur?.n ?? st.rounds.length) + 1}`}</b><small>{cur ? roundEnds(cur, now) : resting ? 'en descanso' : 'empieza hoy'}</small></span>
-        <span className="hud-side right"><b>{ghost ? other.name : other.sub}</b><Hearts left={st.rival} max={st.rivalMax} side="rival" /></span>
+      <div className="duel-hud">
+        <Life name={state.profile?.name ?? 'Tú'} hp={st.mine} max={st.myMax} shield={Math.max(0, st.myShield - st.incoming)} side="me" />
+        <span className="hud-mid"><b className="mono">Día {st.day + 1}/{st.total}</b><small>{st.open ? `quedan ${left}` : resting ? 'en descanso' : 'empieza hoy'}</small></span>
+        <Life name={ghost ? other.name : other.sub} hp={st.foe} max={st.foeMax} shield={st.foeShield} side="rival" />
       </div>
-      <DuelScene state={state} now={now} duel={duel} rage={rage}>{rage && <span className="rage-tag">Segunda fase</span>}</DuelScene>
-      {!ghost && <p className="duel-quote">«{taunt(state, now, duel)}»</p>}
-      {resting && !cur ? <p className="duel-call">Hoy descansas. El duelo te espera.</p> : cur && (
+      <DuelScene state={state} now={now} duel={duel} rage={rage} fx={fx}>
+        {rage && !fx && <span className="rage-tag">Segunda fase</span>}
+        {st.open && !fx && st.threat > 0 && <span className="threat"><span className="threat-spears">{Array.from({ length: Math.min(5, Math.ceil(st.threat / 40)) }, (_, i) => <i key={i} style={{ '--i': i } as CSSProperties}><Icon name="spear" /></i>)}</span><b className="mono">−{st.threat}</b><small>a medianoche</small></span>}
+      </DuelScene>
+      {resting && !st.open ? <p className="duel-call">Hoy descansas. El duelo te espera.</p> : (
         <>
-          <p className={cur.won ? 'duel-call won' : 'duel-call'}>
-            {cur.won ? <><Icon name="check" /> Asalto ganado{ghost ? '' : cur.crit ? ' con golpe crítico' : ''}. {ghost ? '' : 'El siguiente empieza al acabar este.'}</>
-              : <>Te {left.length === 1 && left[0].left === 1 ? 'falta' : 'faltan'} <b>{left.map((m) => statAmount(m.stat, m.left)).join(' y ')}</b> para ganar el asalto.</>}
+          <div className="chain" aria-label={`Tríada: ${st.chain.length} de 3`}>
+            {[0, 1, 2].map((i) => <i key={i} className={st.chain[i] ? `on k-${st.chain[i]}` : ''}>{st.chain[i] ? <Icon name={MOVE[st.chain[i]].icon} /> : i === 2 ? '+50 %' : ''}</i>)}
+            <small className="muted">{st.chain.length === 2 ? 'Remata con el que falta' : 'Tres golpes distintos seguidos'}</small>
+          </div>
+          <Hand st={st} busy={!!fx && fx.by === 'me'} onPlay={(c) => throwCard(c.id)} onEcho={() => throwCard(echoId(st.day))} daimon={<DaimonArt look={dm.look} faded={dm.faded} size={46} />} />
+          <p className="duel-quote">{ghost ? `${other.name} va a su ritmo de siempre.` : `«${taunt(state, now, duel)}»`}</p>
+          <DayLine duel={duel} st={st} now={now} />
+          <p className="duel-call" aria-live="polite">
+            {st.next ? <>A las <b>{clock(st.next.min)}</b> {st.next.kind === 'habitos' ? 'levanta un' : 'te lanza'} <b>{MOVE[st.next.kind].name} {st.next.value}</b>{!ghost && <span className="muted"> · {st.next.label}</span>}</>
+              : st.threat > 0 ? <>Hoy ya no lanza más. Para <b>{st.threat}</b> con hábitos.</> : 'Hoy ya no lanza más. Lo tienes todo parado.'}
           </p>
-          <Clashes duel={duel} round={cur} canBet={canBet} onBet={(k) => { act((s) => placeBet(s, duel.id, k, Date.now())); sfx.confirm(); game.toast(`{i:lightning-helix} Golpe cargado en ${STAT[k].name}: si cumples y ganas, quita 2 vidas`, 'info'); }} />
         </>
       )}
       <div className="duel-foot">
-        <Rounds rounds={st.rounds} />
         <ConfirmButton label="Rendirse" confirmLabel="Sí, −10 copas" onConfirm={() => act((s) => surrender(s, duel.id, Date.now()))} />
       </div>
     </>
   );
 }
 
-// ---------- Resultado de los asaltos: se ve al volver a la Arena ----------
+// ---------- La entrada y el final: se ven una vez en cada dispositivo ----------
 
 const SEEN = 'excelsior:duel-seen';
 const readSeen = (): string[] => { try { return JSON.parse(localStorage.getItem(SEEN) ?? '[]') as string[]; } catch { return []; } };
-const markSeen = (ids: string[]) => { try { localStorage.setItem(SEEN, JSON.stringify([...readSeen(), ...ids].slice(-80))); } catch { /* sin almacenamiento */ } };
+const markSeen = (ids: string[]) => { try { localStorage.setItem(SEEN, JSON.stringify([...readSeen(), ...ids].slice(-300))); } catch { /* sin almacenamiento */ } };
 
-interface Hit { key: string; duel: Duel; kind: 'intro' | 'won' | 'crit' | 'lost' | 'block' | 'victory' | 'defeat'; round?: Round }
+interface Hit { key: string; duel: Duel; kind: 'intro' | 'victory' | 'defeat' }
 
-/** Lo que ha pasado y aún no has visto: el último asalto resuelto, o el final del duelo. */
 function pendingHit(s: GameState, now: number): Hit | null {
   const d = (s.duels ?? []).at(-1);
   if (!d) return null;
   const seen = readSeen();
-  if (d.result) {
-    const key = `${d.id}:end`;
-    return seen.includes(key) ? null : { key, duel: d, kind: d.result.won ? 'victory' : 'defeat' };
-  }
+  if (d.result) return seen.includes(`${d.id}:end`) ? null : { key: `${d.id}:end`, duel: d, kind: d.result.won ? 'victory' : 'defeat' };
   // Entrada de cine: solo en este dispositivo y al momento de empezar.
-  if (now - d.createdAt < 60_000 && !seen.includes(`${d.id}:intro`)) return { key: `${d.id}:intro`, duel: d, kind: 'intro' };
-  const st = duelStatus(s, d, now);
-  if (st.end) return null; // se está cerrando: enseguida sale el final
-  const r = [...st.rounds].reverse().find((x) => x.won || x.closed);
-  if (!r) return null;
-  const kind = r.crit ? 'crit' : r.won ? 'won' : r.blocked ? 'block' : 'lost';
-  const key = `${d.id}:${r.n}:${kind}`;
-  return seen.includes(key) ? null : { key, duel: d, kind, round: r };
+  return now - d.createdAt < 60_000 && !seen.includes(`${d.id}:intro`) ? { key: `${d.id}:intro`, duel: d, kind: 'intro' } : null;
 }
 
 const HIT: Record<Exclude<Hit['kind'], 'intro'>, { title: string; text: string; mine: Pose; rival: Pose }> = {
-  won: { title: '¡Asalto ganado!', text: 'Le quitas 1 vida.', mine: 'win', rival: 'idle' },
-  crit: { title: '¡Golpe crítico!', text: 'Tu golpe cargado entra de lleno.', mine: 'win', rival: 'idle' },
-  lost: { title: 'Asalto perdido', text: 'Pierdes 1 vida. El siguiente empieza ya.', mine: 'idle', rival: 'win' },
-  block: { title: '¡Bloqueado!', text: 'El Yelmo de Hades para el golpe. No pierdes vida.', mine: 'idle', rival: 'idle' },
   victory: { title: '¡Victoria!', text: 'Su fuerza ahora es tuya.', mine: 'win', rival: 'fallen' },
-  defeat: { title: 'Has caído', text: 'La próxima vez te pedirá un poco menos. No pierdes XP.', mine: 'fallen', rival: 'win' },
+  defeat: { title: 'Has caído', text: 'Tu Daimon se ha agrietado. Vuelve, gana y la grieta será de oro. No pierdes XP.', mine: 'fallen', rival: 'win' },
 };
 
 /** El instante del golpe: tajo de luz, onda y chispas. */
@@ -338,7 +404,7 @@ function DuelIntro({ state, now, duel, onClose }: { state: GameState; now: numbe
   done.current = onClose;
   useEffect(() => {
     if (matchMedia('(prefers-reduced-motion: reduce)').matches) return; // sin animación se queda hasta pulsar
-    const t = setTimeout(() => done.current(), 6200);
+    const t = setTimeout(() => done.current(), 4600);
     return () => clearTimeout(t);
   }, []);
   return (
@@ -371,8 +437,6 @@ export function DuelResultOverlay({ game, now }: { game: Game; now: number }) {
     setHit(p);
     if (p.kind === 'intro') sfx.duel();
     else if (p.kind === 'victory') { confetti({ big: true, count: 200 }); setTimeout(() => sfx.victory(), 250); }
-    else if (p.kind === 'crit') setTimeout(() => sfx.thunder(), 380);
-    else if (p.kind === 'won' || p.kind === 'lost') setTimeout(() => sfx.strike(), 380);
     else sfx.undo();
   }, [state, now, hit]);
   useEffect(() => {
@@ -387,20 +451,16 @@ export function DuelResultOverlay({ game, now }: { game: Game; now: number }) {
   const h = HIT[hit.kind];
   const d = hit.duel;
   const r = d.kind === 'reflejo' ? reflection(state, now) : null;
-  const after = d.result ? null : duelStatus(state, d, now);
   const ready = avatarInfo(state, now).ready;
   return (
     <div className={`arena-overlay duel-result k-${hit.kind}`} role="dialog" aria-modal="true" aria-label={h.title} onClick={(e) => e.target === e.currentTarget && close()}>
       <div className="arena-overlay-card" ref={box}>
-        <p className="eyebrow">{d.kind === 'fantasma' ? `Contra ${d.friend!.name}` : `Contra tu ${d.formName}`}{hit.round && d.kind === 'reflejo' ? ` · Asalto ${hit.round.n + 1}` : ''}</p>
-        <DuelScene state={state} now={now} duel={d} mine={h.mine} rival={h.rival} rage={!!after && raging(d, after.rival, after.rivalMax)}>
-          {hit.kind !== 'block' && hit.kind !== 'defeat' && hit.kind !== 'victory' && <Impact side={hit.kind === 'lost' ? 'me' : 'rival'} crit={hit.kind === 'crit'} />}
+        <p className="eyebrow">{d.kind === 'fantasma' ? `Contra ${d.friend!.name}` : `Contra tu ${d.formName}`}</p>
+        <DuelScene state={state} now={now} duel={d} mine={h.mine} rival={h.rival}>
           {hit.kind === 'victory' && d.kind === 'reflejo' && <span className="soul" aria-hidden="true">{Array.from({ length: 22 }, (_, i) => <i key={i} style={{ ['--i' as string]: i, ['--y' as string]: `${(i * 37) % 100 - 50}px` }} />)}</span>}
-          {(hit.kind === 'won' || hit.kind === 'crit') && <span className="duel-dmg mono">−{hit.round!.dealt}</span>}
-          {hit.kind === 'lost' && <span className="duel-dmg me mono">−1</span>}
         </DuelScene>
         <h2 className="duel-title">{h.title}</h2>
-        {hit.kind === 'crit' ? <p>Tu golpe cargado le quita {hit.round!.dealt} vidas.</p> : h.text && !(hit.kind === 'victory' && d.kind === 'fantasma') && <p>{h.text}</p>}
+        {h.text && !(hit.kind === 'victory' && d.kind === 'fantasma') && <p>{h.text}</p>}
         {hit.kind === 'victory' && (
           <>
             <p className="victory-loot mono">+{d.result!.coins} <Icon name="coin" className="coin-ico" /> · +{d.result!.cups} <Icon name="trophy" /></p>
@@ -417,7 +477,7 @@ export function DuelResultOverlay({ game, now }: { game: Game; now: number }) {
 
 // ---------- Vigilancia desde cualquier pantalla ----------
 
-/** Cierra los duelos terminados, apunta reliquias y avisa cuando ganas un asalto, estés donde estés. */
+/** Cierra los duelos terminados, apunta reliquias y avisa cuando acaba uno, estés donde estés. */
 export function useDuelWatch(game: Game, ready: boolean) {
   const { state, act, toast } = game;
   const last = useRef<string | null>(null);
@@ -434,15 +494,15 @@ export function useDuelWatch(game: Game, ready: boolean) {
       act((s) => recordRelics(s, now));
       return;
     }
+    // Un duelo de las reglas antiguas a medias se retira sin ganar ni perder.
+    if ((state.duels ?? []).some((x) => !x.result && !x.script)) { act((s) => settleDuels(s, now)); return; }
     const d = activeDuel(state);
     if (!d) { last.current = null; return; }
     const st = duelStatus(state, d, now);
-    const key = `${d.id}:${st.current?.n ?? '-'}:${st.current?.won ? 1 : 0}:${st.current?.crit ? 1 : 0}`;
+    const key = `${d.id}:${st.day}:${st.hand.length}`;
     if (st.end) {
       if (last.current !== null && location.hash !== '#arena') toast(st.end.won ? '{i:trophy} ¡Has ganado el duelo! Tu botín está en la Arena' : 'Tu duelo ha terminado. Míralo en la Arena', st.end.won ? 'level' : 'info', 5000);
       act((s) => settleDuels(s, now));
-    } else if (last.current && last.current !== key && st.current?.won && location.hash !== '#arena') {
-      toast(st.current.crit ? '{i:lightning-helix} ¡Golpe crítico en la Arena!' : '{i:crossed-swords} ¡Asalto ganado en la Arena!', 'level');
     }
     last.current = key;
   }, [state, ready, tick]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -450,17 +510,24 @@ export function useDuelWatch(game: Game, ready: boolean) {
 
 const goArena = (view: typeof navState.arenaView) => { navState.arenaView = view; location.hash = '#arena'; };
 
-/** Lo que la Arena te pide ahora: el asalto abierto y los ataques que puedes parar. */
+/** Lo más útil que puedes hacer ahora en tu duelo, en una frase. */
+export function duelCall(s: GameState, d: Duel, now: number): { text: ReactNode; urgent: boolean } | null {
+  const st = duelStatus(s, d, now);
+  if (!st.open) return null;
+  const who = d.kind === 'fantasma' ? d.friend!.name : 'tu Reflejo';
+  const urgent = st.threat > 0 && new Date(now).getHours() >= 18;
+  if (st.hand.length) return { urgent, text: <><b>{st.hand.length} {st.hand.length === 1 ? 'golpe listo' : 'golpes listos'}</b> contra {who}{st.threat > 0 && <>. Te entran {st.threat} a medianoche</>}</> };
+  if (st.threat > 0) return { urgent, text: <><b>Te entran {st.threat}</b> de {who} a medianoche. Cumple hábitos para pararlo</> };
+  return st.next ? { urgent: false, text: <>{who === 'tu Reflejo' ? 'Tu Reflejo' : who} ataca a las <b>{clock(st.next.min)}</b></> } : null;
+}
+
+/** Lo que la Arena te pide ahora: tu duelo y los ataques que puedes parar. */
 function arenaOrders(s: GameState, now: number) {
   const out: { id: string; icon: IconName; text: ReactNode; when: string; urgent: boolean; view: 'duelo' | 'bosses' }[] = [];
   const d = activeDuel(s);
-  const cur = d && duelStatus(s, d, now).current;
-  if (d && cur && !cur.won) {
-    const when = roundEnds(cur, now);
-    out.push({
-      id: d.id, icon: 'crossed-swords', when, urgent: when === 'termina hoy', view: 'duelo',
-      text: <><b>{missing(cur).map((m) => statAmount(m.stat, m.left)).join(' y ')}</b> para vencer {d.kind === 'fantasma' ? `a ${d.friend!.name}` : 'a tu Reflejo'} en este asalto</>,
-    });
+  const call = d && duelCall(s, d, now);
+  if (d && call) {
+    out.push({ id: d.id, icon: 'crossed-swords', when: `día ${duelStatus(s, d, now).day + 1}/${DAYS[d.kind]}`, urgent: call.urgent, view: 'duelo', text: call.text });
   } else if (!d) out.push({ id: 'reto', icon: 'crossed-swords', when: '', urgent: false, view: 'duelo', text: <>Tu Reflejo te espera en la Arena</> });
   for (const b of activeBosses(s, now)) {
     const m = currentMove(s, b, now);

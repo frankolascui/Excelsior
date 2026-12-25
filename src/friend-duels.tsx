@@ -2,17 +2,16 @@
 // El fantasma juega a su ritmo de los últimos 14 días, así que nadie tiene que estar conectado.
 import { useState } from 'react';
 import type { Game } from './screens';
-import type { PetId, Stage } from './pets';
 import { useCloud } from './cloud';
 import { useSocial, type PublicProfile } from './social';
 import { Face, ProfileDialog } from './friends';
-import { activeDuel, duelStatus, ghostPace, missing, powerOf, startGhost, statAmount } from './duel';
+import { activeDuel, ghostPace, powerOf, startGhost } from './duel';
 import { dayKey, shiftDay } from './game';
 import { freshMe } from './ranking-ui';
 import { isUnlocked } from './unlocks';
-import { LeagueBadge, TitleTag } from './duel-ui';
-import { PetArt } from './pet-art';
-import { petDef } from './pets';
+import { duelCall, LeagueBadge, TitleTag } from './duel-ui';
+import { DaimonArt } from './daimon-art';
+import { safeLook } from './daimon';
 import { Icon } from './icons';
 import { InfoTip } from './infotip';
 import { navState } from './nav-state';
@@ -40,7 +39,6 @@ export function FriendDuels({ game }: { game: Game }) {
   const mine = freshMe(me, state, social.me, now);
   const rows = [mine, ...friends].sort((a, b) => (b.stats?.arena?.cups ?? 0) - (a.stats?.arena?.cups ?? 0) || b.xp - a.xp);
   const duel = activeDuel(state);
-  const cur = duel?.kind === 'fantasma' ? duelStatus(state, duel, now).current : null;
   const avenged = (state.duels ?? []).filter((d) => d.kind === 'fantasma' && d.friend && d.result?.won).map((d) => ({ id: d.friend!.id, day: d.result!.day }));
   const rivals = challengers(friends, me, avenged, now);
   const myPower = mine.stats.arena?.power ?? 0;
@@ -60,10 +58,10 @@ export function FriendDuels({ game }: { game: Game }) {
   return (
     <section className="panel friend-duels" aria-labelledby="fd-h">
       <header className="panel-head"><h3 id="fd-h"><Icon name="nav-arena" /> Duelos de amigos</h3>
-        <InfoTip label="Cómo funcionan los duelos de amigos"><p>Retas al fantasma de un amigo: lo que hace de media en 2 días. Tienes 2 días para superarle en 2 de las 3: Foco, Hábitos y Misiones.</p><p>Ganar da copas; perder quita 10. Vencer a alguien con más copas da más. A tu amigo no le quita nada.</p></InfoTip>
+        <InfoTip label="Cómo funcionan los duelos de amigos"><p>Retas al fantasma de un amigo: lo que hace de media, repartido en 2 días. Lo que haces son tus golpes. Gana quien conserve más vida.</p><p>Ganar da copas; perder quita 10. Vencer a alguien con más copas da más. A tu amigo no le quita nada.</p></InfoTip>
       </header>
       {duel?.kind === 'fantasma' && (
-        <button type="button" className="arena-order" onClick={goArena}><Icon name="crossed-swords" /><span>{cur && !cur.won ? <><b>{missing(cur).map((m) => statAmount(m.stat, m.left)).join(' y ')}</b> para vencer a {duel.friend!.name}</> : <>Tu duelo contra {duel.friend!.name}</>}</span><Icon name="chevron-right" className="ao-go" /></button>
+        <button type="button" className="arena-order" onClick={goArena}><Icon name="crossed-swords" /><span>{duelCall(state, duel, now)?.text ?? <>Tu duelo contra {duel.friend!.name}</>}</span><Icon name="chevron-right" className="ao-go" /></button>
       )}
       {rivals.map(({ p }) => <p key={p.user_id} className="revenge"><Icon name="alert" /> <span><b>{p.name}</b> ha vencido a tu fantasma.</span> {button(p, 'Revancha')}</p>)}
       <ol className="fd-list">
@@ -72,12 +70,12 @@ export function FriendDuels({ game }: { game: Game }) {
           const self = p === mine;
           const pace = ghostPace(p.stats, now);
           const pow = a?.power ?? (pace ? powerOf(pace) : 0);
-          const pet = a?.pet && petDef(a.pet.id) ? a.pet : null;
+          const look = safeLook(a?.daimon);
           return (
             <li key={p.user_id} className={self ? 'me' : ''}>
               <span className="fd-pos mono">{rows.indexOf(p) + 1}</span>
               <button type="button" className="fd-who" onClick={() => !self && setOpen(p)} disabled={self}>
-                <span className="fd-face"><Face p={p} size={44} />{pet && <PetArt id={pet.id as PetId} stage={Math.max(0, Math.min(3, pet.stage)) as Stage} size={26} />}</span>
+                <span className="fd-face"><Face p={p} size={44} />{look && <DaimonArt look={look} size={26} />}</span>
                 <span className="fd-name"><b>{p.name}{self && ' (tú)'}</b>{p.stats?.title ? <TitleTag name={p.stats.title} /> : <small className="muted">{p.avatar_name}</small>}</span>
               </button>
               <LeagueBadge n={a?.cups ?? 0} />

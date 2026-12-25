@@ -24,7 +24,7 @@ const prof = (user_id, tag, name, level, extra = {}) => ({
 const db = {
   saves: null,
   profiles: [prof(ANA, 'Ana#0001', 'Ana', 4), prof(LEO, 'Leo#0002', 'Leo', 6, { bio: 'Opositando y entrenando.' })]
-    .map((p) => ({ ...p, stats: { ...p.stats, ...(p.user_id === LEO ? weeks(240, 90) : weeks(0, 0)), ...(p.user_id === LEO ? { title: 'Rompespejos', arena: { foco: 90, habitos: 4, misiones: 60, power: 190, cups: 260, pet: { id: 'lobo', stage: 2 }, last: [{ v: ME, w: true, d: key(new Date()) }] } } : {}) } })),
+    .map((p) => ({ ...p, stats: { ...p.stats, ...(p.user_id === LEO ? weeks(240, 90) : weeks(0, 0)), ...(p.user_id === LEO ? { title: 'Rompespejos', arena: { foco: 90, habitos: 4, misiones: 60, power: 190, cups: 260, daimon: { nature: 'misiones', hour: 'noche', eyes: [true, false, true, true, true, false, true], cracks: 2, gold: 1, marks: ['minotauro'] }, last: [{ v: ME, w: true, d: key(new Date()) }] } } : {}) } })),
   friendships: [{ requester: LEO, addressee: ME, status: 'accepted', created_at: new Date().toISOString() }, { requester: ME, addressee: ANA, status: 'accepted', created_at: new Date().toISOString() }],
 };
 const val = (v) => decodeURIComponent(v);

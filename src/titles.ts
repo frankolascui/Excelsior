@@ -5,8 +5,7 @@ import type { IconName } from './icon-data';
 import { unlockedTitles } from './trophies';
 import { LEAGUE_ORO, peakCups } from './cups';
 import { kingdomProgress } from './kingdoms';
-import { STAGES } from './pets';
-import { activeDays } from './decay';
+import { bestEyes, MAX_EYES } from './daimon';
 
 export type Rarity = 'comun' | 'raro' | 'epico' | 'legendario';
 export const RARITY: Record<Rarity, { name: string; color: string }> = {
@@ -29,11 +28,10 @@ export interface TitleDef {
   metric: keyof Metrics;
 }
 
-interface Metrics { hours: number; habits: number; quests: number; relics: number; reflex: number; ghosts: number; cups: number; villas: number; petDays: number }
+interface Metrics { hours: number; habits: number; quests: number; relics: number; reflex: number; ghosts: number; cups: number; villas: number; eyes: number }
 
 function measure(s: GameState): Metrics {
   const won = (k: string) => (s.duels ?? []).filter((d) => d.kind === k && d.result?.won).length;
-  const active = (s.pets ?? []).length ? activeDays(s) : new Set<string>();
   return {
     hours: Math.floor(s.sessions.reduce((n, x) => n + x.minutes, 0) / 60),
     habits: s.habitCompletions.length,
@@ -43,7 +41,7 @@ function measure(s: GameState): Metrics {
     ghosts: won('fantasma'),
     cups: peakCups(s),
     villas: s.kingdoms.filter((k) => kingdomProgress(s, k.id).built >= 3).length,
-    petDays: Math.max(0, ...(s.pets ?? []).map((p) => [...active].filter((d) => d >= p.day).length)),
+    eyes: bestEyes(s, Date.now()),
   };
 }
 
@@ -67,8 +65,8 @@ export const TITLES: TitleDef[] = [
     ['Cazafantasmas', 3, 'raro', 1], ['Rival a batir', 15, 'epico', 3]]),
   ...line('Reinos', 'castle', 'misiones', 'villas', '{n} reinos o ciudades en Villa o más', [
     ['Señor de villas', 3, 'raro', 3], ['Rey de reyes', 10, 'legendario', 7]]),
-  ...line('Mascotas', 'eagle', 'habitos', 'petDays', 'Una mascota mítica ({n} días activos juntos)', [
-    ['Alma gemela', STAGES[3].days, 'epico', 5]]),
+  ...line('Daimon', 'all-seeing-eye', 'habitos', 'eyes', 'Abre los {n} ojos de tu Daimon a la vez', [
+    ['Alma gemela', MAX_EYES, 'epico', 5]]),
 ];
 
 /** Títulos de trofeos sociales: raros, y épica la corona de la semana. */

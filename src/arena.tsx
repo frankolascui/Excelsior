@@ -514,7 +514,7 @@ export function Arena({ game }: { game: Game }) {
         {([['duelo', 'Duelo', 'crossed-swords'], ['bosses', 'Bosses', 'dragon-head'], ['equipo', 'Equipo', 'shield'], ['tienda', 'Tienda', 'shopping-bag']] as const).map(([id, label, icon]) => (
           <button key={id} type="button" role="tab" aria-selected={view === id} className={`seg${view === id ? ' on' : ''}${id === 'tienda' ? ' shop-jump' : ''}`}
             data-tour={id === 'tienda' ? 'shop' : id === 'equipo' ? 'gear' : id === 'bosses' ? 'bosses-tab' : undefined} onClick={() => setView(id)}>
-            <Icon name={icon} /> {label}{id === 'equipo' && !state.pets?.length && <span className="live-dot" aria-label="Elige tu huevo" />}
+            <Icon name={icon} /> {label}
           </button>
         ))}
       </div></div>
