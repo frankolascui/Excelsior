@@ -14,6 +14,7 @@ import { restingOn, dayKey } from './game';
 import { AVATARS } from './avatars';
 import { PetArt } from './pet-art';
 import { Warrior, type Pose } from './warrior-art';
+import { BattleBackdrop } from './battle-backdrop';
 import { initialOf } from './portrait';
 import { Icon } from './icons';
 import { InfoTip } from './infotip';
@@ -54,23 +55,6 @@ function Hearts({ left, max, side }: { left: number; max: number; side: 'me' | '
   );
 }
 
-function Coliseum() {
-  const arches = Array.from({ length: 14 }, (_, i) => i);
-  return (
-    <svg className="duel-sky" viewBox="0 0 900 300" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
-      <g className="col-far">
-        <path d="M0 110 Q450 40 900 110 V300 H0Z" />
-        {arches.map((i) => <path key={i} className="col-arch" d={`M${18 + i * 64} 170 v-34 a16 18 0 0 1 32 0 v34z`} />)}
-      </g>
-      <g className="col-near">
-        <path d="M0 176 Q450 128 900 176 V300 H0Z" />
-        {arches.map((i) => <path key={i} className="col-arch" d={`M${10 + i * 66} 236 v-34 a18 20 0 0 1 36 0 v34z`} />)}
-      </g>
-      <ellipse className="col-sand" cx="450" cy="300" rx="620" ry="74" />
-    </svg>
-  );
-}
-
 interface Side { tier: number; name: string; photo?: string; label: string }
 const meSide = (s: GameState, now: number): Side => ({ tier: avatarInfo(s, now).index, name: s.profile?.name ?? 'Tú', photo: s.profile?.photo, label: initialOf(s.profile?.name) });
 
@@ -82,21 +66,39 @@ function rivalSide(s: GameState, now: number, d: Duel | null): Side & { sub: str
   return { ...me, tier: AVATARS.indexOf(a), name: `${me.name}, ${a.name}`, sub: d?.formName ?? r.name };
 }
 
-/** La escena: los dos guerreros cara a cara, con tu mascota al lado. */
-export function DuelScene({ state, now, duel, mine = 'idle', rival = 'idle', children }: {
-  state: GameState; now: number; duel: Duel | null; mine?: Pose; rival?: Pose; children?: ReactNode;
+/** Segunda fase: al Reflejo le queda media vida o menos y pelea en serio. */
+const raging = (d: Duel | null, rival: number, max: number) => !!d && d.kind === 'reflejo' && rival > 0 && rival * 2 <= max;
+
+/** Lo que te dice tu Reflejo: siempre con tus propias marcas. */
+function taunt(s: GameState, now: number, d: Duel | null): string {
+  const t = d?.targets ?? reflectionTargets(s, now);
+  const mark = `${statAmount('foco', Math.max(1, t.foco - 1))} de foco y ${statAmount('habitos', Math.max(1, t.habitos - 1))}`;
+  if (!d) return lossStreak(s) > 0 ? 'Has vuelto. Eso es justo lo que yo haría.' : `Yo hice ${mark} en 2 días. ¿Y tú?`;
+  const st = duelStatus(s, d, now);
+  const cur = st.current;
+  if (cur?.crit) return 'Ese golpe… no venía de mí.';
+  if (cur?.won) return st.rival === 1 ? 'Uno más y el título es tuyo. Atrévete.' : 'Bien. Ahora hazlo otra vez.';
+  if (st.mine === 1) return 'Un asalto más y este título se queda conmigo.';
+  if (raging(d, st.rival, st.rivalMax)) return 'Se acabó medirte. Ahora voy en serio.';
+  if (cur && missing(cur).length === 1) return 'Noto tu lanza cerca. ¿Vas a parar ahora?';
+  return [`Yo hice ${mark}. Tú aún no.`, 'No me ganas con ganas. Me ganas con horas.', 'Conozco todas tus excusas. Las inventé yo.'][st.rounds.length % 3];
+}
+
+/** La escena: los dos guerreros cara a cara y tu mascota al lado. */
+export function DuelScene({ state, now, duel, mine = 'idle', rival = 'idle', rage = false, children }: {
+  state: GameState; now: number; duel: Duel | null; mine?: Pose; rival?: Pose; rage?: boolean; children?: ReactNode;
 }) {
   const me = meSide(state, now);
   const other = rivalSide(state, now, duel);
   const pet = petInfo(state, state.loadout?.pet, now);
   return (
-    <div className="duel-scene">
-      <Coliseum />
+    <div className={`duel-scene${rage ? ' rage' : ''}`}>
+      <BattleBackdrop />
       <span className="duel-light" aria-hidden="true" />
-      <span className="duel-fighter me"><Warrior tier={me.tier} photo={me.photo} label={me.label} pose={mine} />
-        {pet && <span className="duel-pet"><PetArt id={pet.def.id} stage={pet.stage} hungry={pet.hungry} size={74} crack={pet.progress} /></span>}
+      <span className="duel-fighter me"><Warrior tier={me.tier} photo={me.photo} label={me.label} pose={mine} aura />
+        {pet && <span className="duel-pet"><PetArt id={pet.def.id} stage={pet.stage} hungry={pet.hungry} size={84} crack={pet.progress} /></span>}
       </span>
-      <span className="duel-fighter rival"><Warrior tier={other.tier} photo={other.photo} label={other.label} spectral flip pose={rival} /></span>
+      <span className="duel-fighter rival"><Warrior tier={other.tier} photo={other.photo} label={other.label} spectral rage={rage} flip pose={rival} aura /></span>
       {children}
     </div>
   );
@@ -219,7 +221,8 @@ function Ready({ game, now, onGear }: { game: Game; now: number; onGear: () => v
       <DuelScene state={state} now={now} duel={null}><span className="duel-vs" aria-hidden="true">VS</span></DuelScene>
       <div className="duel-intro">
         <h4>{r.beyond ? 'Ya le has vencido. Vuelve a por más' : <>Te espera con el título de {r.avatar.name}</>} {!r.beyond && <FormPips done={r.done} forms={r.forms} />}</h4>
-        <p className="muted">{fresh ? 'Aún no tienes marcas. El primero es suave: solo mide tu punto de partida.' : streak > 0 ? 'Se ha confiado tras ganarte: hoy te pide un poco menos.' : 'Es tu mejor marca de 2 días. Supérala en 2 de las 3.'}</p>
+        <p className="duel-quote">«{fresh ? 'Aún no tienes marcas. Empecemos por saber quién eres.' : taunt(state, now, null)}»</p>
+        <p className="muted small-text">{streak > 0 ? 'Se ha confiado tras ganarte: hoy te pide un poco menos.' : 'Supérale en 2 de las 3 en cada asalto de 2 días.'}</p>
       </div>
       <ul className="duel-goals">
         {STATS.map((k) => (
@@ -232,7 +235,7 @@ function Ready({ game, now, onGear }: { game: Game; now: number; onGear: () => v
         <span className={own ? 'gear-slot' : 'gear-slot empty'}><Icon name={own?.icon ?? 'plus'} /><span>{own?.name ?? 'Reliquia'}<small>{own?.text ?? 'La sueltan los bosses'}</small></span></span>
       </button>
       <div className="duel-cta">
-        <button type="button" className="primary big" onClick={() => { act((s) => startReflection(s, Date.now())); sfx.summon(); }}><Icon name="crossed-swords" /> Luchar</button>
+        <button type="button" className="primary big" onClick={() => act((s) => startReflection(s, Date.now()))}><Icon name="crossed-swords" /> Luchar</button>
         <span className="mono muted">+{prize.coins} <Icon name="coin" className="coin-ico" /> · +{prize.cups} <Icon name="trophy" /></span>
       </div>
     </>
@@ -248,14 +251,16 @@ function Fighting({ game, duel, now }: { game: Game; duel: Duel; now: number }) 
   const left = cur ? missing(cur) : [];
   const canBet = !ghost && !!cur && !cur.won && !cur.clashes.some((c) => c.bet);
   const resting = restingOn(state, dayKey(now));
+  const rage = raging(duel, st.rival, st.rivalMax);
   return (
     <>
-      <div className="duel-hud">
+      <div className={rage ? 'duel-hud rage' : 'duel-hud'}>
         <span className="hud-side"><b>{state.profile?.name ?? 'Tú'}</b><Hearts left={st.mine} max={st.myMax} side="me" /></span>
         <span className="hud-mid"><b className="mono">{ghost ? 'Duelo único' : `Asalto ${(cur?.n ?? st.rounds.length) + 1}`}</b><small>{cur ? roundEnds(cur, now) : resting ? 'en descanso' : 'empieza hoy'}</small></span>
         <span className="hud-side right"><b>{ghost ? other.name : other.sub}</b><Hearts left={st.rival} max={st.rivalMax} side="rival" /></span>
       </div>
-      <DuelScene state={state} now={now} duel={duel} />
+      <DuelScene state={state} now={now} duel={duel} rage={rage}>{rage && <span className="rage-tag">Segunda fase</span>}</DuelScene>
+      {!ghost && <p className="duel-quote">«{taunt(state, now, duel)}»</p>}
       {resting && !cur ? <p className="duel-call">Hoy descansas. El duelo te espera.</p> : cur && (
         <>
           <p className={cur.won ? 'duel-call won' : 'duel-call'}>
@@ -279,7 +284,7 @@ const SEEN = 'excelsior:duel-seen';
 const readSeen = (): string[] => { try { return JSON.parse(localStorage.getItem(SEEN) ?? '[]') as string[]; } catch { return []; } };
 const markSeen = (ids: string[]) => { try { localStorage.setItem(SEEN, JSON.stringify([...readSeen(), ...ids].slice(-80))); } catch { /* sin almacenamiento */ } };
 
-interface Hit { key: string; duel: Duel; kind: 'won' | 'crit' | 'lost' | 'block' | 'victory' | 'defeat'; round?: Round }
+interface Hit { key: string; duel: Duel; kind: 'intro' | 'won' | 'crit' | 'lost' | 'block' | 'victory' | 'defeat'; round?: Round }
 
 /** Lo que ha pasado y aún no has visto: el último asalto resuelto, o el final del duelo. */
 function pendingHit(s: GameState, now: number): Hit | null {
@@ -290,6 +295,8 @@ function pendingHit(s: GameState, now: number): Hit | null {
     const key = `${d.id}:end`;
     return seen.includes(key) ? null : { key, duel: d, kind: d.result.won ? 'victory' : 'defeat' };
   }
+  // Entrada de cine: solo en este dispositivo y al momento de empezar.
+  if (now - d.createdAt < 60_000 && !seen.includes(`${d.id}:intro`)) return { key: `${d.id}:intro`, duel: d, kind: 'intro' };
   const st = duelStatus(s, d, now);
   if (st.end) return null; // se está cerrando: enseguida sale el final
   const r = [...st.rounds].reverse().find((x) => x.won || x.closed);
@@ -299,14 +306,56 @@ function pendingHit(s: GameState, now: number): Hit | null {
   return seen.includes(key) ? null : { key, duel: d, kind, round: r };
 }
 
-const HIT: Record<Hit['kind'], { title: string; text: string; mine: Pose; rival: Pose }> = {
+const HIT: Record<Exclude<Hit['kind'], 'intro'>, { title: string; text: string; mine: Pose; rival: Pose }> = {
   won: { title: '¡Asalto ganado!', text: 'Le quitas 1 vida.', mine: 'win', rival: 'idle' },
   crit: { title: '¡Golpe crítico!', text: 'Tu golpe cargado entra de lleno.', mine: 'win', rival: 'idle' },
   lost: { title: 'Asalto perdido', text: 'Pierdes 1 vida. El siguiente empieza ya.', mine: 'idle', rival: 'win' },
   block: { title: '¡Bloqueado!', text: 'El Yelmo de Hades para el golpe. No pierdes vida.', mine: 'idle', rival: 'idle' },
-  victory: { title: '¡Victoria!', text: '', mine: 'win', rival: 'fallen' },
+  victory: { title: '¡Victoria!', text: 'Su fuerza ahora es tuya.', mine: 'win', rival: 'fallen' },
   defeat: { title: 'Has caído', text: 'La próxima vez te pedirá un poco menos. No pierdes XP.', mine: 'fallen', rival: 'win' },
 };
+
+/** El instante del golpe: tajo de luz, onda y chispas. */
+function Impact({ side, crit }: { side: 'me' | 'rival'; crit: boolean }) {
+  return (
+    <span className={`impact ${side}${crit ? ' crit' : ''}`} aria-hidden="true">
+      <svg viewBox="-100 -100 200 200">
+        <circle className="im-ring" r="46" />
+        {Array.from({ length: 12 }, (_, i) => <path key={i} className="im-ray" d={`M0 -${i % 2 ? 26 : 34} L4 -${i % 2 ? 66 : 96} L-4 -${i % 2 ? 66 : 96}Z`} transform={`rotate(${i * 30 + 8})`} />)}
+        <path className="im-slash" d="M-92 34 Q-6 -6 94 -40 Q6 14 -92 34Z" />
+      </svg>
+    </span>
+  );
+}
+
+/** Entrada del duelo a pantalla completa: cada uno por su lado, choque y a pelear. Se salta tocando. */
+function DuelIntro({ state, now, duel, onClose }: { state: GameState; now: number; duel: Duel; onClose: () => void }) {
+  const me = meSide(state, now);
+  const other = rivalSide(state, now, duel);
+  const ghost = duel.kind === 'fantasma';
+  const mine = avatarInfo(state, now).current.name;
+  const done = useRef(onClose);
+  done.current = onClose;
+  useEffect(() => {
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return; // sin animación se queda hasta pulsar
+    const t = setTimeout(() => done.current(), 6200);
+    return () => clearTimeout(t);
+  }, []);
+  return (
+    <div className="arena-overlay duel-intro-cine" role="dialog" aria-modal="true" aria-label={`Duelo contra ${ghost ? other.name : 'tu Reflejo'}`} onClick={onClose}>
+      <span className="di-half me"><BattleBackdrop embers={8} /><span className="di-hero"><Warrior tier={me.tier} photo={me.photo} label={me.label} aura /></span></span>
+      <span className="di-half rival"><BattleBackdrop embers={8} /><span className="di-hero"><Warrior tier={other.tier} photo={other.photo} label={other.label} spectral flip aura /></span></span>
+      <span className="di-seam" aria-hidden="true" />
+      <span className="di-name me"><b>{me.name}</b><small>{state.title ?? mine}</small></span>
+      <span className="di-name rival"><b>{ghost ? other.name : `${me.name}`}</b><small>{ghost ? 'Su fantasma' : `${other.sub} · ${AVATARS[other.tier].name}`}</small></span>
+      <span className="di-vs" aria-hidden="true">VS</span>
+      <span className="di-flash" aria-hidden="true" />
+      {!ghost && <p className="di-quote">«{taunt(state, now, duel)}»</p>}
+      <p className="di-fight">¡A luchar!</p>
+      <button type="button" className="di-skip ghost small" onClick={onClose}>Saltar</button>
+    </div>
+  );
+}
 
 export function DuelResultOverlay({ game, now }: { game: Game; now: number }) {
   const { state } = game;
@@ -317,11 +366,13 @@ export function DuelResultOverlay({ game, now }: { game: Game; now: number }) {
   useBackClose(!!hit, close);
   useEffect(() => {
     if (hit) return;
-    const p = pendingHit(state, now);
+    const p = pendingHit(state, Date.now());
     if (!p) return;
     setHit(p);
-    if (p.kind === 'victory') { confetti({ big: true, count: 200 }); setTimeout(() => sfx.victory(), 250); }
-    else if (p.kind === 'won' || p.kind === 'crit') setTimeout(() => sfx.hit(), 520);
+    if (p.kind === 'intro') sfx.duel();
+    else if (p.kind === 'victory') { confetti({ big: true, count: 200 }); setTimeout(() => sfx.victory(), 250); }
+    else if (p.kind === 'crit') setTimeout(() => sfx.thunder(), 380);
+    else if (p.kind === 'won' || p.kind === 'lost') setTimeout(() => sfx.strike(), 380);
     else sfx.undo();
   }, [state, now, hit]);
   useEffect(() => {
@@ -332,20 +383,24 @@ export function DuelResultOverlay({ game, now }: { game: Game; now: number }) {
     return () => removeEventListener('keydown', esc);
   }, [hit]);
   if (!hit) return null;
+  if (hit.kind === 'intro') return <DuelIntro state={state} now={now} duel={hit.duel} onClose={close} />;
   const h = HIT[hit.kind];
   const d = hit.duel;
   const r = d.kind === 'reflejo' ? reflection(state, now) : null;
+  const after = d.result ? null : duelStatus(state, d, now);
   const ready = avatarInfo(state, now).ready;
   return (
     <div className={`arena-overlay duel-result k-${hit.kind}`} role="dialog" aria-modal="true" aria-label={h.title} onClick={(e) => e.target === e.currentTarget && close()}>
       <div className="arena-overlay-card" ref={box}>
         <p className="eyebrow">{d.kind === 'fantasma' ? `Contra ${d.friend!.name}` : `Contra tu ${d.formName}`}{hit.round && d.kind === 'reflejo' ? ` · Asalto ${hit.round.n + 1}` : ''}</p>
-        <DuelScene state={state} now={now} duel={d} mine={h.mine} rival={h.rival}>
+        <DuelScene state={state} now={now} duel={d} mine={h.mine} rival={h.rival} rage={!!after && raging(d, after.rival, after.rivalMax)}>
+          {hit.kind !== 'block' && hit.kind !== 'defeat' && hit.kind !== 'victory' && <Impact side={hit.kind === 'lost' ? 'me' : 'rival'} crit={hit.kind === 'crit'} />}
+          {hit.kind === 'victory' && d.kind === 'reflejo' && <span className="soul" aria-hidden="true">{Array.from({ length: 22 }, (_, i) => <i key={i} style={{ ['--i' as string]: i, ['--y' as string]: `${(i * 37) % 100 - 50}px` }} />)}</span>}
           {(hit.kind === 'won' || hit.kind === 'crit') && <span className="duel-dmg mono">−{hit.round!.dealt}</span>}
           {hit.kind === 'lost' && <span className="duel-dmg me mono">−1</span>}
         </DuelScene>
         <h2 className="duel-title">{h.title}</h2>
-        {hit.kind === 'crit' ? <p>Tu golpe cargado le quita {hit.round!.dealt} vidas.</p> : h.text && <p>{h.text}</p>}
+        {hit.kind === 'crit' ? <p>Tu golpe cargado le quita {hit.round!.dealt} vidas.</p> : h.text && !(hit.kind === 'victory' && d.kind === 'fantasma') && <p>{h.text}</p>}
         {hit.kind === 'victory' && (
           <>
             <p className="victory-loot mono">+{d.result!.coins} <Icon name="coin" className="coin-ico" /> · +{d.result!.cups} <Icon name="trophy" /></p>
@@ -439,7 +494,7 @@ export function ReflectionGate({ state, now }: { state: GameState; now: number }
   const me = meSide(state, now);
   return (
     <div className={r.beyond ? 'reflex-gate done' : 'reflex-gate'}>
-      <span className="rg-art"><Warrior tier={r.index} photo={me.photo} label={me.label} spectral flip size={96} pose={r.beyond ? 'fallen' : 'idle'} /></span>
+      <span className="rg-art"><Warrior tier={r.index} photo={me.photo} label={me.label} spectral aura={!r.beyond} flip size={110} pose={r.beyond ? 'fallen' : 'idle'} /></span>
       <span className="rg-text">
         <b>{r.beyond ? 'Has vencido a tu Reflejo' : `${r.avatar.name}: tu Reflejo guarda este título`}</b> <FormPips done={r.done} forms={r.forms} />
         <small className="muted">{r.beyond ? 'El paso está libre.' : 'Eres tú en tu mejor versión. Para pasar, supérate.'}</small>

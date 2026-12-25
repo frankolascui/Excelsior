@@ -44,7 +44,11 @@ await Promise.all(['dark', 'light'].flatMap((theme) => [['pc', { width: 1440, he
   let s = await read();
   check(s.pets?.[0]?.id === 'buho' && s.title && s.loadout?.relic === 'hidra', `${tag}: guarda mascota, título y reliquia`);
   await tabTo('Duelo');
-  await p.getByRole('button', { name: 'Luchar' }).click(); await p.clock.runFor(1000);
+  await p.getByRole('button', { name: 'Luchar' }).click(); await p.clock.runFor(300);
+  await p.waitForTimeout(3400); await p.screenshot({ path: `${out}/arena-${tag}-0-entrada.png` });
+  check(await p.locator('.duel-intro-cine').isVisible(), `${tag}: sale la entrada del duelo`);
+  await p.keyboard.press('Escape'); await p.clock.runFor(500);
+  check(await p.locator('.duel-intro-cine').count() === 0, `${tag}: la entrada se salta`);
   await p.getByRole('button', { name: 'Cargar golpe' }).first().click(); await p.clock.runFor(4000);
   await shot('3-duelo');
   s = await read();

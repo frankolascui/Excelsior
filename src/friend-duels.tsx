@@ -16,7 +16,6 @@ import { petDef } from './pets';
 import { Icon } from './icons';
 import { InfoTip } from './infotip';
 import { navState } from './nav-state';
-import { sfx } from './sfx';
 
 const SHOWN = 5;
 
@@ -52,7 +51,6 @@ export function FriendDuels({ game }: { game: Game }) {
     const rhythm = ghostPace(p.stats, Date.now());
     if (!rhythm) return;
     act((s) => startGhost(s, { id: p.user_id, name: p.name, tier: p.avatar_index, cups: p.stats?.arena?.cups ?? 0 }, rhythm, Date.now()));
-    sfx.summon();
     goArena();
   }
   const button = (p: PublicProfile, label = 'Retar') => (

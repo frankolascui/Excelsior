@@ -262,6 +262,30 @@ export const sfx = {
     [C6, E6, G6].forEach((f) => chime(ac, f, 0.6, 1.4, 0.045));
     thump(ac, 0.55, 0.5, 300, 0.3, 0.4);
   }),
+  /** Empieza un duelo: tambores que aprietan, trompas graves y el choque de las lanzas. */
+  duel: () => play((ac) => {
+    [0, 0.42, 0.84, 1.1, 1.36, 1.55, 1.7].forEach((t, i) => thump(ac, t, 0.34, 150 + i * 12, 0.42, 0.35));
+    brass(ac, 73.4, 0, 1.9, 0.07);
+    brass(ac, 110, 0.84, 1.1, 0.06);
+    brass(ac, 146.8, 1.36, 0.6, 0.05);
+    thump(ac, 1.95, 1.1, 260, 0.55, 0.7);
+    [C4 / 2, G4 / 2, C4].forEach((f) => brass(ac, f, 1.95, 1.7, 0.05));
+    [1240, 1873, 2510].forEach((f) => note(ac, f, 1.95, 0.7, 'triangle', 0.035, undefined, 0.7));
+  }),
+  /** Lanzazo: silbido, impacto y metal. */
+  strike: () => play((ac) => {
+    swish(ac, 0, 0.22, 500, 2600, 0.09);
+    thump(ac, 0.2, 0.3, 700, 0.42, 0.4);
+    [1120, 1690].forEach((f) => note(ac, f, 0.2, 0.42, 'triangle', 0.04, undefined, 0.5));
+  }),
+  /** Golpe crítico: el lanzazo y un trueno que rueda. */
+  thunder: () => play((ac) => {
+    swish(ac, 0, 0.22, 400, 3200, 0.11);
+    thump(ac, 0.2, 0.18, 3200, 0.4, 0.5);
+    thump(ac, 0.22, 1.5, 170, 0.6, 0.8);
+    thump(ac, 0.62, 0.9, 120, 0.35, 0.8);
+    [G4, C5, G5].forEach((f) => brass(ac, f, 0.3, 0.9, 0.04));
+  }),
   /** Construir en un reino: dos martillazos y una nota de «listo». */
   build: () => play((ac) => {
     thump(ac, 0, 0.08, 2600, 0.3);

@@ -22,6 +22,7 @@ import { Glyph, Icon, tok, type IconName } from './icons';
 import { avatarInfo } from './avatars';
 import { initialOf } from './portrait';
 import { Warrior } from './warrior-art';
+import { BattleBackdrop, type Place } from './battle-backdrop';
 import './arena.css';
 import { Fold } from './fold';
 import { InfoTip } from './infotip';
@@ -201,7 +202,7 @@ function BossCard({ boss: b, st, events, move, now, hero, onFlee }: { move: Boss
       setCrit(!!lastHit?.crit);
       setShown(st.damage);
       saveSeen(b.id, st.damage);
-      sfx.hit();
+      (lastHit?.crit ? sfx.thunder : sfx.strike)();
     }, 450);
     return () => clearTimeout(timer);
   }, [st.damage, shown, b.id, events]);
@@ -229,10 +230,11 @@ function BossCard({ boss: b, st, events, move, now, hero, onFlee }: { move: Boss
       <BossHpBar max={b.hp} left={b.hp - shown} trail={hit ? b.hp - shown + hit : undefined} phase={phase} theme={(t?.saga ?? 'heroe') as BarTheme}
         label={<><b>{fmtNum(st.hpLeft)}</b> / {b.hp}</>} />
       <span className="fight-since mono">En combate desde el {since}</span>
-      <span className="fight-scene" aria-hidden="true">
+      <span className={`fight-scene phase-${phase}`} aria-hidden="true">
+        <BattleBackdrop place={(t?.saga as Place | undefined) ?? 'coliseo'} embers={phase === 'furioso' ? 22 : 12} storm={phase !== 'calma'} />
         <span className="fight-hero">
           <span className="fight-hero-ground" />
-          <Warrior tier={hero.tier} photo={hero.photo} label={hero.initial} size={132} />
+          <Warrior tier={hero.tier} photo={hero.photo} label={hero.initial} size={132} aura={phase !== 'calma'} />
           <span className="fight-hero-name">{hero.name}</span>
         </span>
         <span className={`boss-stage fight-stage phase-${phase}`}>
@@ -362,7 +364,7 @@ function SummonIntro({ boss, onClose }: { boss: Boss; onClose: () => void }) {
   const days = Math.round((boss.deadline - boss.createdAt) / 86_400_000);
   return (
     <Overlay className="summon-intro" label={`Invocación: ${boss.name}`} onClose={onClose} autoMs={9000}>
-      <div className="intro-rays" aria-hidden="true" style={t ? { ['--tier' as string]: TIER_COLOR[t.tier] } : undefined} />
+      <BattleBackdrop place={(t?.saga as Place | undefined) ?? 'coliseo'} />
       <p className="eyebrow intro-eyebrow">{t ? `${sagaOf(t).name} · Rango ${TIERS[t.tier].roman}` : 'Boss propio'}</p>
       <div className="intro-art">
         <PixelBoss templateId={t?.id} icon={boss.icon} scale={3} className="boss-art" />

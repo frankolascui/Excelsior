@@ -21,6 +21,7 @@ export const NEWS: NewsEntry[] = [
       { name: 'Arena', items: [
         'Duelo contra tu Reflejo: tú en tu mejor marca. Guarda tu siguiente título en el Camino del héroe.',
         'Asaltos de 2 días: supérale en 2 de las 3 (Foco, Hábitos y Misiones). Carga un golpe para quitarle 2 vidas.',
+        'Entrada de cine, segunda fase del Reflejo y un escenario propio para cada saga de bosses.',
         'Copas y seis ligas, de Bronce a Olimpo.',
         'Los bosses atacan cada 2 días. Para el golpe y contraatacas.',
         'Cada boss suelta una reliquia que cambia tu próximo duelo.',
