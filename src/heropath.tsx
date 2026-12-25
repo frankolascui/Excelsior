@@ -9,6 +9,9 @@ import { Birds, Clouds, Mist, ShootingStars } from './sky-fx';
 import { Icon } from './icons';
 import { InfoTip } from './infotip';
 import { RitualCTA } from './ritual';
+import { ReflectionGate } from './duel-ui';
+import { reflection } from './duel';
+import { Warrior } from './warrior-art';
 
 const W = 1000;
 const H = 470;
@@ -76,6 +79,10 @@ export function HeroPath({ state, now }: { state: GameState; now: number }) {
     const [a, b] = [STOPS[info.index], STOPS[info.index + 1]];
     walked.push([a[0] + (b[0] - a[0]) * info.progress, a[1] + (b[1] - a[1]) * info.progress]);
   }
+
+  // Tu Reflejo cierra el paso, a medio camino del siguiente título.
+  const rival = reflection(state, now);
+  const gate = info.next && rival.forms > 0 && !rival.beyond ? along(STOPS[rival.index - 1], STOPS[rival.index], 0.5) : null;
 
   const a = AVATARS[selected];
   const st = stateOf(selected);
@@ -173,6 +180,11 @@ export function HeroPath({ state, now }: { state: GameState; now: number }) {
             <path className="pm-next" d={smooth([walked[walked.length - 1], STOPS[info.index + 1]])} />
           )}
 
+          {gate && (
+            <g className="path-gate" transform={`translate(${gate[0] - 30} ${gate[1] - 58})`} onClick={() => select(rival.index)} aria-hidden="true">
+              <Warrior tier={rival.index} photo={state.profile?.photo} label={initialOf(state.profile?.name)} spectral flip size={60} />
+            </g>
+          )}
           {AVATARS.map((av, i) => {
             const s = stateOf(i);
             const [x, y] = STOPS[i];
@@ -222,6 +234,7 @@ export function HeroPath({ state, now }: { state: GameState; now: number }) {
             ))}
           </ul>
         )}
+        {selected === rival.index && info.next && <ReflectionGate state={state} now={now} />}
         {st === 'next' && info.ready && <RitualCTA state={state} now={now} />}
       </div>
     </section>

@@ -5,6 +5,7 @@ import type { Game } from './screens';
 import { RequireAccount } from './account';
 import { useCloud } from './cloud';
 import { FriendsSide } from './friends';
+import { FriendDuels } from './friend-duels';
 import { GuildBody } from './guilds-ui';
 import { isUnlocked, unlockLevel } from './unlocks';
 import { levelInfo, totalXp, xpForLevel } from './game';
@@ -35,6 +36,7 @@ export function Social({ game, alerts }: { game: Game; alerts: { amigos: number;
         </div>
       </div>
       <RequireAccount feature="tener amigos y gremio">
+        {userId && <FriendDuels game={game} />}
         {userId && (
           <div className={`social-layout pane-${pane}`}>
             <div className="social-main">{guildOpen ? <GuildBody game={game} /> : <GuildLocked game={game} />}</div>

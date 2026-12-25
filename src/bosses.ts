@@ -1,9 +1,9 @@
 // Bosses: retos con vida y fecha límite inspirados en la mitología griega.
 // El daño no se guarda: se deriva de lo que haces entre que aparece el boss y su fecha límite.
 // Los de la escalera se desbloquean por nivel global y, dentro de cada saga, derrotando al anterior.
-import type { Boss, BossSource, GameState, XPTransaction } from './types';
+import type { Boss, BossSource, DuelStat, GameState, XPTransaction } from './types';
 import type { IconName } from './icon-data';
-import { dayKey, levelInfo, totalXp, uid } from './game';
+import { dayKey, levelInfo, restingOn, totalXp, uid } from './game';
 
 const DAY = 86_400_000;
 export const MAX_ACTIVE_BOSSES = 2;
@@ -254,7 +254,8 @@ export function addBoss(
     createdAt: now, deadline: now + Math.max(1, Math.round(b.days)) * DAY, reward: b.reward ?? bossReward(b.source, hp),
   };
   if (b.templateId) boss.templateId = b.templateId;
-  boss.rules = 2;
+  boss.rules = 3;
+  boss.moves = movesFor(s, boss.id);
   return { ...s, bosses: [...s.bosses, boss] };
 }
 
@@ -316,6 +317,68 @@ export function deleteBoss(s: GameState, id: string): GameState {
   return { ...s, bosses: s.bosses.filter((b) => b.id !== id) };
 }
 
+// ---------- Ataques del boss (reglas 3) ----------
+
+/** Cada 2 días el boss prepara un ataque. Si lo paras, contraatacas; si no, se cura. */
+export const MOVE_HOURS = 48;
+export const PARRY_PCT = 8;
+export const HEAL_PCT = 8;
+export const MOVE_NEED: Record<DuelStat, number> = { foco: 45, habitos: 3, misiones: 2 };
+const MOVE_TEXT: Record<DuelStat, string> = { foco: '45 min de Deep Work', habitos: '3 hábitos', misiones: '2 misiones' };
+
+/** Orden de sus ataques: distinto en cada boss. Sin al menos 2 hábitos no te pide hábitos. */
+function movesFor(s: GameState, id: string): DuelStat[] {
+  const list: DuelStat[] = s.habits.length >= 2 ? ['foco', 'habitos', 'misiones'] : ['foco', 'misiones'];
+  const k = [...id].reduce((n, c) => n + c.charCodeAt(0), 0) % list.length;
+  return [...list.slice(k), ...list.slice(0, k)];
+}
+
+export interface BossMove {
+  n: number;
+  stat: DuelStat;
+  need: number;
+  have: number;
+  text: string;
+  from: number;
+  to: number;
+  parriedAt: number | null;
+  /** Cayó en modo descanso: ni ataca ni se para. */
+  skipped: boolean;
+}
+
+/** Los ataques del boss hasta `now`, el último es el que está preparando (si aún no ha vencido). */
+export function bossMoves(s: GameState, b: Boss, now: number): BossMove[] {
+  if (b.rules !== 3 || !b.moves?.length) return [];
+  const out: BossMove[] = [];
+  const span = MOVE_HOURS * 3_600_000;
+  for (let n = 0, from = b.createdAt; from <= Math.min(now, b.deadline); n++, from += span) {
+    const to = Math.min(from + span, b.deadline);
+    const stat = b.moves[n % b.moves.length];
+    const need = MOVE_NEED[stat];
+    const inside = (at: number) => at >= from && at < to;
+    const units: { at: number; n: number }[] = stat === 'foco' ? s.sessions.filter((x) => inside(x.endedAt)).map((x) => ({ at: x.endedAt, n: x.minutes }))
+      : stat === 'habitos' ? s.habitCompletions.filter((c) => inside(c.at)).map((c) => ({ at: c.at, n: 1 }))
+        : s.quests.filter((q) => q.completedAt && inside(q.completedAt) && !q.id.startsWith('pz:built:')).map((q) => ({ at: q.completedAt!, n: 1 }));
+    units.sort((x, y) => x.at - y.at);
+    let have = 0;
+    let parriedAt: number | null = null;
+    for (const u of units) {
+      have += u.n;
+      if (parriedAt === null && have >= need) parriedAt = u.at;
+    }
+    let skipped = false;
+    for (let t = from; t < to; t += DAY / 2) if (restingOn(s, dayKey(t))) skipped = true;
+    out.push({ n, stat, need, have: Math.round(have), text: MOVE_TEXT[stat], from, to, parriedAt, skipped });
+  }
+  return out;
+}
+
+/** El ataque que prepara ahora mismo (null si no tiene o el plazo ya pasó). */
+export function currentMove(s: GameState, b: Boss, now: number): BossMove | null {
+  const m = bossMoves(s, b, now).at(-1);
+  return m && now < m.to ? m : null;
+}
+
 /** Lo que pasó en el combate, en orden: golpes (normales, críticos, al punto débil), golpes que rebotan o se topan con el tope del día, y curaciones. */
 export interface CombatEvent {
   at: number;
@@ -325,6 +388,8 @@ export interface CombatEvent {
   label: string;
   crit?: boolean;
   weak?: boolean;
+  /** Contraataque por parar su ataque. */
+  parry?: boolean;
 }
 
 interface RawHit {
@@ -333,6 +398,9 @@ interface RawHit {
   label: string;
   crit: boolean;
   weak: boolean;
+  parry?: boolean;
+  /** Se cura en vez de recibir daño (ataque sin parar). */
+  heal?: boolean;
 }
 
 const CRIT_SESSION_MIN = 90;
@@ -378,13 +446,20 @@ const round1 = (n: number) => Math.round(n * 10) / 10;
  * para no cambiar victorias ni botines ya ganados.
  */
 export function combat(s: GameState, b: Boss, now: number) {
-  const rules = b.rules === 2;
+  const rules = b.rules === 2 || b.rules === 3;
   const t = rules ? templateOf(b) : undefined;
-  const ability = t?.ability;
+  const ability = b.rules === 2 ? t?.ability : undefined; // en las reglas 3 la habilidad es su ataque de cada 2 días
+  const moveName = t?.ability.name ?? 'Su ataque';
+  const moves = bossMoves(s, b, now).flatMap((m): RawHit[] => {
+    if (m.parriedAt !== null) return [{ at: m.parriedAt, dmg: (b.hp * PARRY_PCT) / 100, label: `Paras «${moveName}»`, crit: false, weak: false, parry: true }];
+    if (m.skipped || now < m.to || m.to - m.from < DAY) return [];
+    return [{ at: m.to, dmg: (b.hp * HEAL_PCT) / 100, label: moveName, crit: false, weak: false, heal: true }];
+  });
   const weakness = t?.weakness;
   const raw = [
     ...sourceHits(s, b.source, b, rules, false),
     ...(weakness ? sourceHits(s, weakness.source, b, rules, true, weakness.per) : []),
+    ...moves,
   ].sort((x, y) => x.at - y.at || Number(x.weak) - Number(y.weak));
 
   const events: CombatEvent[] = [];
@@ -408,6 +483,14 @@ export function combat(s: GameState, b: Boss, now: number) {
   for (const h of raw) {
     if (defeatedAt !== null) break;
     regenUntil(h.at);
+    if (h.heal) {
+      const heal = round1(Math.min(damage, h.dmg));
+      if (heal > 0) {
+        damage = round1(damage - heal);
+        events.push({ at: h.at, kind: 'regen', amount: heal, label: h.label });
+      }
+      continue;
+    }
     if (h.weak && b.hp - damage > b.hp / 2) continue; // el punto débil solo se ve cuando ya está herido
     if (!h.weak && ability?.kind === 'armor' && h.dmg < ability.min) {
       events.push({ at: h.at, kind: 'blocked', amount: 0, label: h.label });
@@ -431,7 +514,7 @@ export function combat(s: GameState, b: Boss, now: number) {
     }
     damage = round1(damage + dmg);
     lastDamageAt = h.at;
-    events.push({ at: h.at, kind: capped ? 'capped' : 'hit', amount: dmg, label: h.label, ...(h.crit ? { crit: true } : {}), ...(h.weak ? { weak: true } : {}) });
+    events.push({ at: h.at, kind: capped ? 'capped' : 'hit', amount: dmg, label: h.label, ...(h.crit ? { crit: true } : {}), ...(h.weak ? { weak: true } : {}), ...(h.parry ? { parry: true } : {}) });
     if (damage >= b.hp) defeatedAt = h.at;
   }
   if (defeatedAt === null) regenUntil(Math.min(now, b.deadline));
@@ -459,7 +542,7 @@ export function bossStatus(s: GameState, b: Boss, now: number) {
  * 2 si cae antes del 80 %, 1 si no. 0 si no está derrotado o es un boss antiguo.
  */
 export function bossStars(b: Boss, defeatedAt: number | null): 0 | 1 | 2 | 3 {
-  if (defeatedAt === null || b.rules !== 2) return 0;
+  if (defeatedAt === null || !b.rules) return 0;
   const used = (defeatedAt - b.createdAt) / Math.max(1, b.deadline - b.createdAt);
   return used <= 0.5 ? 3 : used <= 0.8 ? 2 : 1;
 }

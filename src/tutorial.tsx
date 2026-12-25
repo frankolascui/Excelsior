@@ -116,16 +116,28 @@ export const TOURS: Record<string, Step[]> = {
   arena: [
     {
       tab: 'arena',
-      target: 'bosses',
+      target: 'duel',
       title: 'La Arena',
       text: () =>
-        'Has desbloqueado la Arena. Invoca una bestia: es un reto con plazo. Todo lo que haces le quita vida y, si cae a tiempo, te llevas su botín.',
+        'Este eres tú en tu mejor versión. Guarda tu siguiente título y solo hay una forma de pasar: superarle. Cada asalto dura 2 días.',
+    },
+    {
+      tab: 'arena',
+      target: 'bosses-tab',
+      title: 'Los bosses',
+      text: () => 'Invoca una bestia: todo lo que haces le quita vida. Cada 2 días ataca; para el golpe y le devuelves el daño. Si cae, suelta una reliquia.',
+    },
+    {
+      tab: 'arena',
+      target: 'gear',
+      title: 'Tu equipo',
+      text: () => 'Aquí eliges tu mascota, tu título y tu reliquia. Te dan fuerza para el próximo duelo. Empieza por tu huevo.',
     },
     {
       tab: 'arena',
       target: 'shop',
       title: 'El tesoro',
-      text: () => 'Cada 5 XP ganas una moneda. En la Tienda las cambias por premios reales que eliges tú: un episodio, salir con amigos…',
+      text: () => 'Cada 7 XP ganas una moneda. En la Tienda las cambias por premios reales que eliges tú: un episodio, salir con amigos…',
     },
   ],
   // V3: para quien ya jugaba antes de Academy y el Reino de la Salud (los nuevos lo ven dentro de la bienvenida).

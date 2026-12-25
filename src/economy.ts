@@ -73,7 +73,8 @@ export function coinsEarned(s: GameState, now: number) {
   const fromKingdoms = s.kingdoms.reduce((n, k) => n + kingdomBonus(s, k.id), 0);
   const fromSocial = trophyCoins(s); // MVP de gremio y coronas semanales
   const fromHealth = healthCoins(s); // obras del Reino de la Salud
-  return { fromXp, fromBosses, fromKingdoms: fromKingdoms + fromHealth, fromSocial, total: fromXp + fromBosses + fromKingdoms + fromHealth + fromSocial };
+  const fromDuels = (s.duels ?? []).reduce((n, d) => n + (d.result?.coins ?? 0), 0); // duelos de la Arena
+  return { fromXp, fromBosses, fromDuels, fromKingdoms: fromKingdoms + fromHealth, fromSocial, total: fromXp + fromBosses + fromDuels + fromKingdoms + fromHealth + fromSocial };
 }
 
 export function coinsSpent(s: GameState): number {

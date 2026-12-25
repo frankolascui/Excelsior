@@ -12,6 +12,7 @@ import { addHabit, deleteHabit, hasSeenTour, levelInfo, markTour, totalXp, xpFor
 import { avatarInfo } from './avatars';
 import { isMuted, setMuted, sfx } from './sfx';
 import { Arena, CoinBadge } from './arena';
+import { useDuelWatch } from './duel-ui';
 import { AmbientDock } from './ambient-ui';
 import { NewsGate, VersionButton } from './news-ui';
 import { latestVersion, loadNewsSeen, markNewsSeen } from './news';
@@ -114,6 +115,7 @@ export default function App() {
   useEffect(() => onReviewRequest(() => setReview(true)), []);
   const avatar = avatarInfo(state, Date.now());
   const alerts = useSocialAlerts(game);
+  useDuelWatch(game, !!state.profile && (!cloud.email || game.cloudChecked));
   useBackClose(!!game.levelUp, game.dismissLevelUp);
 
   const closeBlocked = !!tour || ritual || review || !!game.levelUp || !!game.conflict || handoff || !introSeen || !!(cloud.email && !game.cloudChecked) || !state.profile;

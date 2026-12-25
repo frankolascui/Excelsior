@@ -90,6 +90,8 @@ function merge(base: J, local: J, remote: J, path: string, conflicts: string[]):
   if (deepEq(base, local)) return remote;
   if (deepEq(base, remote)) return local;
   if (Array.isArray(local) && Array.isArray(remote)) return mergeArrays(Array.isArray(base) ? base : [], local, remote, path, conflicts);
+  // Un duelo cerrado distinto en cada lado (uno aún no tenía todo lo hecho): vale la victoria.
+  if (path === 'duels[].result' && isObj(local) && isObj(remote)) return local.won ? local : remote;
   if (isObj(local) && isObj(remote) && !ATOMIC.has(path)) {
     const b = isObj(base) ? base : {};
     const out: Obj = {};
@@ -99,6 +101,7 @@ function merge(base: J, local: J, remote: J, path: string, conflicts: string[]):
     }
     return out;
   }
+  if (path.startsWith('loadout.') || path === 'title') return remote; // equipo distinto en cada lado: no merece preguntar
   if (MONOTONIC.has(path)) return bigger(local, remote);
   conflicts.push(path);
   return remote;

@@ -47,6 +47,8 @@ import { AdjustToday } from './adjust-today';
 import { SssPanel } from './sss-today-ui';
 import { QuestNode } from './tree-ui';
 import { QuestBoard } from './board-ui';
+import { ArenaOrders, TitleTag } from './duel-ui';
+import { ARMY } from './duel';
 import { AreaPaths, OfferStrip } from './paths-ui';
 import { pathStepToday, withoutOldPractice } from './sss-paths';
 import { effectiveDeadline, hasOpenChildren, pathLabel, treeProgress } from './tree';
@@ -295,6 +297,7 @@ export function Dashboard({
                 <QuickCapture onAdd={(t) => addQuestTold(game, t, 'daily')} />
               </div>
             )}
+            {!fresh && <ArenaOrders state={state} now={now} brief />}
             {(focus || change) && (
               <div className="now-week">
                 {focus && <p className="top3-change"><Icon name="target" /> Lo importante de la semana: <em>{focus}</em></p>}
@@ -491,6 +494,7 @@ export function Quests({ game, focusQuest, startFocus }: { game: Game; focusQues
       </section>
       <CleanupPanel game={game} now={now} />
       <p className="hint board-hint">Arrastra un encargo para cambiar su importancia; púlsalo para verlo en grande y configurarlo.</p>
+      <ArenaOrders state={state} now={now} />
       <OfferStrip game={game} now={now} />
       <QuestBoard game={game} roots={roots} now={now} focusQuest={focusQuest} capNote={CAP_QUEST} questOpts={questOpts}
         stepOf={stepOf} renderOpen={(root) => renderOpen(root, root.sss ? withoutOldPractice(state, now) : state)} />
@@ -1090,7 +1094,7 @@ export function Character({ game }: { game: Game }) {
         </div>
         <div className="stack tight">
           <h2 className="hero-name">{state.profile?.name}</h2>
-          <p className="hero-title"><Icon name={avatar.current.icon} /> {avatar.current.name} · Nivel global {info.level}</p>
+          <p className="hero-title"><Icon name={avatar.current.icon} /> {avatar.current.name} · Nivel global {info.level}{state.title && <> · <TitleTag name={state.title} /></>}</p>
           <p className="muted">{xp} XP global en total</p>
         </div>
         <LevelBar state={state} compact />
@@ -1326,7 +1330,7 @@ function KingdomCard({ game, kingdomId, focusQuest, capital = false, shelf }: { 
               {!kingdom.sss && <button className="icon-btn kingdom-edit" onClick={() => { setNewName(kingdom.name); setRenaming(true); }} aria-label={`Renombrar ${kingdom.name}`} title="Renombrar"><Icon name="pencil" /></button>}
             </h2>
           )}
-          <p className="kingdom-stage"><Icon name={p.icon} /> {p.stage}{bonus > 0 && <> · tributo +{bonus} <Icon name="coin" className="coin-ico" /></>}</p>
+          <p className="kingdom-stage"><Icon name={p.icon} /> {p.stage}{bonus > 0 && <> · tributo +{bonus} <Icon name="coin" className="coin-ico" /></>}{p.built >= ARMY.minBuildings && <span title={`Cada Villa o más da un ${ARMY.perKingdom} % de fuerza en los duelos (máx. ${ARMY.max} %)`}> · <Icon name="crossed-swords" /> +{ARMY.perKingdom} % de fuerza</span>}</p>
           {kingdom.sss && <p className="muted small-text"><Icon name="mountain-climb" /> Crece solo: cada paso que superas en tus caminos de Project Zero levanta una construcción{isCity ? '' : ' en su subreino'}.</p>}
           {closed ? (
             <p className="kingdom-monument"><Icon name="laurel-crown" /> Monumento desde el {new Date(kingdom.closedAt!).toLocaleDateString('es-ES', { day: 'numeric', month: 'long', year: 'numeric' })}</p>

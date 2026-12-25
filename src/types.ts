@@ -291,8 +291,50 @@ export interface Boss {
   reward: number; // monedas al derrotarlo
   /** Plantilla de la escalera de bosses (hidra, medusa…). Sin ella (partidas antiguas o bosses propios) se busca por nombre. */
   templateId?: string;
-  /** Reglas de combate: 2 = habilidades, puntos débiles y críticos. Sin él (bosses antiguos), solo suma daño. */
-  rules?: 2;
+  /**
+   * Reglas de combate: 3 = ataca cada 2 días y tú lo paras (2026-12-25); 2 = habilidad pasiva. Las dos con punto
+   * débil y críticos. Sin él (bosses antiguos), solo suma daño.
+   */
+  rules?: 2 | 3;
+  /** Con qué se para cada ataque (rota en este orden). Se fija al invocarlo. */
+  moves?: DuelStat[];
+}
+
+export type DuelStat = 'foco' | 'habitos' | 'misiones';
+
+export interface DuelResult {
+  won: boolean;
+  /** Día (YYYY-MM-DD) en que se decidió. */
+  day: string;
+  coins: number;
+  cups: number;
+}
+
+/** Duelo por asaltos de 2 días (duel.ts): contra tu Reflejo o contra el fantasma de un amigo. */
+export interface Duel {
+  id: string;
+  kind: 'reflejo' | 'fantasma';
+  createdAt: number;
+  startDay: string;
+  /** Lo que hace el rival cada 2 días, fijado al empezar. */
+  targets: Record<DuelStat, number>;
+  /** Lo máximo que se puede pedir en un asalto. */
+  caps: Record<DuelStat, number>;
+  /** Fuerza de tus reinos al empezar (%). */
+  army: number;
+  /** Fuerza de tu mascota y tu título al empezar (%). */
+  boost?: Record<DuelStat, number>;
+  /** Boss cuya reliquia llevas equipada. */
+  relic?: string;
+  /** Reflejo: título que lleva puesto y forma (1–3; 4 = Más allá). */
+  avatarId?: string;
+  form?: number;
+  formName?: string;
+  friend?: { id: string; name: string; tier: number; cups: number };
+  /** Tus copas al empezar (solo contra amigos). */
+  myCups?: number;
+  bets?: { id: string; round: number; stat: DuelStat }[];
+  result?: DuelResult;
 }
 
 /**
@@ -334,6 +376,14 @@ export interface GameState {
   rewards: Reward[];
   purchases: Purchase[];
   bosses: Boss[];
+  /** Duelos de la Arena, en orden (2026-12-25). */
+  duels?: Duel[];
+  /** Mascotas adoptadas y desde qué día (pets.ts). */
+  pets?: { id: string; day: string; name?: string }[];
+  /** Lo que llevas equipado para el próximo duelo. El título va en `title`. */
+  loadout?: { relic?: string; pet?: string };
+  /** Reliquias conseguidas (una por boss vencido): se apuntan para no perderlas si borras el boss. */
+  relicsSeen?: { id: string }[];
   /** Tutoriales ya vistos ('intro', 'reinos', 'arena', 'gremios'). Viaja con la partida, no con el dispositivo. */
   tours?: string[];
   /** Última versión cuyo aviso de novedades ya viste. Viaja con la partida. */

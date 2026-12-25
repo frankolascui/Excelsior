@@ -6,6 +6,8 @@ export const navState = {
   kingdom: null as string | null,
   /** Panel abierto en Deep Work: el temporizador de siempre o Academy. */
   deepPanel: 'foco' as 'foco' | 'academy',
+  /** Vista abierta en la Arena. */
+  arenaView: 'duelo' as 'duelo' | 'bosses' | 'equipo' | 'tienda',
   /** Al entrar en el Reino de la Salud, abrir el formulario de la noche de hoy (botón de Hoy). */
   healthRecord: false,
 };

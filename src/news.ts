@@ -16,6 +16,30 @@ export interface NewsEntry {
 /** La más nueva primero. Al publicar una versión, añade su entrada arriba y sube APP_VERSION en version.ts. */
 export const NEWS: NewsEntry[] = [
   {
+    version: '4.3', date: '2026-12-25', title: 'Tu Reflejo',
+    groups: [
+      { name: 'Arena', items: [
+        'Duelo contra tu Reflejo: tú en tu mejor marca. Guarda tu siguiente título en el Camino del héroe.',
+        'Asaltos de 2 días: supérale en 2 de las 3 (Foco, Hábitos y Misiones). Carga un golpe para quitarle 2 vidas.',
+        'Copas y seis ligas, de Bronce a Olimpo.',
+        'Los bosses atacan cada 2 días. Para el golpe y contraatacas.',
+        'Cada boss suelta una reliquia que cambia tu próximo duelo.',
+      ] },
+      { name: 'Equipo', items: [
+        'Mascotas: eliges un huevo y crece con tus días activos.',
+        'Títulos con rareza y fuerza. Cada uno se gana con una hazaña.',
+      ] },
+      { name: 'Social', items: [
+        'Duelos de amigos: reta al fantasma de cualquiera a su ritmo real.',
+        'En el gremio ves tu parte de estos 2 días.',
+      ] },
+      { name: 'Hoy, Misiones y Reinos', items: [
+        'Órdenes de la Arena: lo que te falta para ganar el asalto.',
+        'Cada reino o ciudad que llega a Villa te da fuerza en los duelos.',
+      ] },
+    ],
+  },
+  {
     version: '4.2', date: '2026-12-20', title: 'El Tablón de encargos',
     groups: [
       { name: 'Misiones', items: [

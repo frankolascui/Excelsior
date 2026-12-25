@@ -170,7 +170,7 @@
 :root[data-mode='light'] .cheer-btn .ico, :root[data-mode='light'] .cheer-count { color: #d6264a; }
 :root[data-mode='light'] .cal-day.has-key .cal-num { color: var(--c-orange); }
 :root[data-mode='light'] .stars .star.on { color: #d97706; text-shadow: none; }
-:root[data-mode='light'] .arena .trophy-shelf summary .icon, :root[data-mode='light'] .arena .reward-cat.cat-grandes { color: var(--c-amber); }
+:root[data-mode='light'] .arena .reward-cat.cat-grandes { color: var(--c-amber); }
 :root[data-mode='light'] .arena :is(.boss-meta .urgent, .tpl-state, .reward-missing, .log-amount, .trait.ability .icon) { color: var(--c-rose); }
 :root[data-mode='light'] .arena :is(.trait.weakness .icon, .crit-hint .icon, .log-row.crit .log-amount, .log-tag.crit) { color: var(--c-amber); }
 :root[data-mode='light'] .arena .log-tag.weak { color: var(--c-orange); }

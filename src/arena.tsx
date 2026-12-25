@@ -11,7 +11,7 @@ import {
   addReward, buyReward, coinBalance, coinsEarned, coinsSpent, deleteReward, nextReward, purchaseCounts, refundPurchase, consumePurchase, unusedPurchases, buyShield, SHIELD, shieldsLeft, xpPerCoinAt,
   REWARD_CATEGORIES, REWARD_ICONS, rewardCategory, updateReward, type RewardCategory,
 } from './economy';
-import { dayKey, levelInfo, totalXp } from './game';
+import { dayKey } from './game';
 import { sfx } from './sfx';
 import { confetti } from './confetti';
 import { ConfirmButton, useNow } from './ui';
@@ -20,12 +20,18 @@ import { BossHpBar, EpicName } from './boss-ui';
 import type { BarTheme } from './bar-art';
 import { Glyph, Icon, tok, type IconName } from './icons';
 import { avatarInfo } from './avatars';
-import { AvatarPortrait, initialOf } from './portrait';
+import { initialOf } from './portrait';
+import { Warrior } from './warrior-art';
 import './arena.css';
 import { Fold } from './fold';
 import { InfoTip } from './infotip';
 import { Select } from './pickers';
 import { useBackClose, useTabAgain } from './back';
+import { currentMove, HEAL_PCT, PARRY_PCT, type BossMove } from './bosses';
+import { relicOf, STAT } from './duel';
+import { DuelPanel, DuelResultOverlay } from './duel-ui';
+import { GearView } from './gear-ui';
+import { navState } from './nav-state';
 
 const BOSS_ICONS: IconName[] = ['dragon-head', 'snake', 'bull', 'wolf', 'lion', 'evil-eye', 'vortex', 'tornado', 'scorpion', 'eagle', 'spider', 'death-skull', 'ogre', 'zombie', 'shark', 'octopus'];
 
@@ -105,16 +111,18 @@ const PHASE_LABEL = { calma: null, herido: 'Herido', furioso: '¡Furioso!' } as 
 
 const ABILITY_ICON: Record<BossAbility['kind'], IconName> = { regen: 'heart', armor: 'shield', cap: 'hourglass' };
 
-/** Habilidad y punto débil de un boss de la escalera. El punto débil se revela al dejarlo a media vida. */
+/** Punto débil de un boss de la escalera (y su habilidad, en los de reglas antiguas). El punto débil se revela al dejarlo a media vida. */
 function BossTraits({ boss: b, revealed }: { boss: Boss; revealed: boolean }) {
   const t = templateOf(b);
-  if (!t || b.rules !== 2) return null;
+  if (!t || !b.rules) return null;
   return (
     <ul className="boss-traits">
-      <li className="trait ability">
-        <Icon name={ABILITY_ICON[t.ability.kind]} />
-        <span><b>{t.ability.name}.</b> {abilityText(t.ability, b.source)}</span>
-      </li>
+      {b.rules === 2 && (
+        <li className="trait ability">
+          <Icon name={ABILITY_ICON[t.ability.kind]} />
+          <span><b>{t.ability.name}.</b> {abilityText(t.ability, b.source)}</span>
+        </li>
+      )}
       <li className={revealed ? 'trait weakness' : 'trait weakness hidden'}>
         <Icon name={revealed ? 'evil-eye' : 'lock'} />
         {revealed
@@ -122,6 +130,24 @@ function BossTraits({ boss: b, revealed }: { boss: Boss; revealed: boolean }) {
           : <span><b>Punto débil oculto.</b> Se revela cuando le dejes a media vida.</span>}
       </li>
     </ul>
+  );
+}
+
+/** El ataque que prepara: si haces lo que pide antes de que caiga, lo paras y contraatacas. */
+function NextMove({ move, name, now }: { move: BossMove; name: string; now: number }) {
+  const done = move.parriedAt !== null;
+  const left = move.to - now;
+  return (
+    <div className={`boss-move${done ? ' parried' : left < 86_400_000 ? ' soon' : ''}`}>
+      <Icon name={done ? 'shield' : 'fire-breath'} />
+      <div>
+        <p><b>{done ? `Has parado «${name}»` : `Prepara «${name}»`}</b> <span className="muted">{done ? `−${PARRY_PCT} % de vida. Ataca otra vez en ${timeLeft(left)}` : `en ${timeLeft(left)}`}</span></p>
+        {!done && <>
+          <p className="small-text">Páralo con {move.text}: contraatacas y pierde un {PARRY_PCT} %. Si no, se cura un {HEAL_PCT} %.</p>
+          <p className="move-bar"><Icon name={STAT[move.stat].icon} /><span className="path-req-bar" aria-hidden="true"><span style={{ width: `${Math.min(100, (move.have / move.need) * 100)}%` }} /></span><span className="mono small-text">{Math.min(move.have, move.need)}/{move.need}</span></p>
+        </>}
+      </div>
+    </div>
   );
 }
 
@@ -155,7 +181,7 @@ function CombatLog({ events }: { events: CombatEvent[] }) {
 /** Tu héroe en el combate: tu aro de avatar con tu foto o inicial, frente al boss. */
 export interface Hero { tier: number; photo?: string; initial: string; name: string }
 
-function BossCard({ boss: b, st, events, hero, onFlee }: { boss: Boss; st: ReturnType<typeof bossStatus>; events: CombatEvent[]; hero: Hero; onFlee: () => void }) {
+function BossCard({ boss: b, st, events, move, now, hero, onFlee }: { move: BossMove | null; now: number; boss: Boss; st: ReturnType<typeof bossStatus>; events: CombatEvent[]; hero: Hero; onFlee: () => void }) {
   const t = templateOf(b);
   const [shown, setShown] = useState(() => Math.min(loadSeen()[b.id] ?? st.damage, st.damage));
   const [hit, setHit] = useState(0);
@@ -206,7 +232,7 @@ function BossCard({ boss: b, st, events, hero, onFlee }: { boss: Boss; st: Retur
       <span className="fight-scene" aria-hidden="true">
         <span className="fight-hero">
           <span className="fight-hero-ground" />
-          <AvatarPortrait tier={hero.tier} photo={hero.photo} label={hero.initial} size={64} />
+          <Warrior tier={hero.tier} photo={hero.photo} label={hero.initial} size={132} />
           <span className="fight-hero-name">{hero.name}</span>
         </span>
         <span className={`boss-stage fight-stage phase-${phase}`}>
@@ -223,13 +249,14 @@ function BossCard({ boss: b, st, events, hero, onFlee }: { boss: Boss; st: Retur
           {t && <span className="saga-tag">{sagaOf(t).name}</span>}
           {phaseLabel && <span className={`phase-tag ${phase}`}>{phaseLabel}</span>}
         </div>
+        {move && t && <NextMove move={move} name={t.ability.name} now={now} />}
         <BossTraits boss={b} revealed={phase !== 'calma'} />
         <p className="boss-meta">
           <span><Icon name="crossed-swords" /> {SOURCE_LABEL[b.source].hint}</span>
           <span className={urgent ? 'urgent' : ''}><Icon name="hourglass" /> quedan {timeLeft(st.msLeft)}</span>
           <span className="loot"><Icon name="coin" className="coin-ico" /> botín {b.reward}</span>
         </p>
-        {b.rules === 2 && <Fold label="Registro del combate" icon="list" count={events.length} className="log-fold"><CombatLog events={events} /></Fold>}
+        {!!b.rules && <Fold label="Registro del combate" icon="list" count={events.length} className="log-fold"><CombatLog events={events} /></Fold>}
       </div>
     </article>
   );
@@ -283,7 +310,10 @@ function TemplateCard({ t, state, now, full, onSummon }: { t: BossTemplate; stat
         ) : (
           <p className="muted small-text tpl-lore">{t.lore}</p>
         )}
-        <p className="tpl-ability small-text" title={abilityText(t.ability, t.source)}><Icon name={ABILITY_ICON[t.ability.kind]} /> {t.ability.name}</p>
+        {(() => {
+          const r = relicOf(t.id);
+          return r && <p className={wins ? 'tpl-relic small-text got' : 'tpl-relic small-text'} title={r.text}><Icon name={r.icon} /> {r.name}</p>;
+        })()}
         {(() => {
           const sc = scaledBoss(state, t, now);
           return (
@@ -340,8 +370,8 @@ function SummonIntro({ boss, onClose }: { boss: Boss; onClose: () => void }) {
       <p className="intro-cry">¡Ha aparecido!</p>
       <div className="intro-name-wrap"><EpicName name={boss.name} epithet={t?.epithet} split={!!t} as="h2" size="lg" /></div>
       {t && <p className="intro-lore">«{t.lore}»</p>}
-      {t && boss.rules === 2 && (
-        <p className="intro-ability"><Icon name={ABILITY_ICON[t.ability.kind]} /> <b>{t.ability.name}.</b> {abilityText(t.ability, boss.source)}</p>
+      {t && (
+        <p className="intro-ability"><Icon name="fire-breath" /> <b>{t.ability.name}.</b> Ataca cada 2 días. Para el golpe y le devuelves el daño.</p>
       )}
       <p className="intro-stats mono">
         <span><Icon name="hp" className="hp-ico" /> {boss.hp} {SOURCE_LABEL[boss.source].unit}</span>
@@ -377,6 +407,9 @@ function VictoryOverlay({ boss, state, now, onClose }: { boss: Boss; state: Game
       {stars > 0 && <Stars n={stars} size="lg" />}
       {stars > 0 && <p className="victory-stars-note muted small-text">{STAR_NOTE[stars]}</p>}
       <p className="victory-loot mono" aria-label={`Botín: ${loot} monedas`}>+{loot} <Icon name="coin" className="coin-ico" /></p>
+      {t && relicOf(t.id) && timesDefeated(state, t.id, now) === 1 && (
+        <p className="victory-relic"><Icon name={relicOf(t.id)!.icon} /> <span><b>{relicOf(t.id)!.name}</b><br />{relicOf(t.id)!.text}</span></p>
+      )}
       {next.map((n) => {
         const lock = bossLock(state, n.id, now);
         return (
@@ -391,31 +424,9 @@ function VictoryOverlay({ boss, state, now, onClose }: { boss: Boss; state: Game
   );
 }
 
-/** Vitrina: un trofeo por boss de la escalera, con sus mejores estrellas. Los no vencidos, en sombra. */
-function TrophyShelf({ state, now }: { state: GameState; now: number }) {
-  return (
-    <details className="trophy-shelf">
-      <summary><Icon name="trophy" /> Vitrina de trofeos</summary>
-      <ul className="trophies">
-        {BOSS_TEMPLATES.map((t) => {
-          const wins = timesDefeated(state, t.id, now);
-          const stars = bestStars(state, t.id, now);
-          return (
-            <li key={t.id} className={wins ? 'trophy won' : 'trophy'} style={{ ['--tier' as string]: TIER_COLOR[t.tier] }}
-              title={wins ? `${t.name}: derrotado ${wins} ${wins === 1 ? 'vez' : 'veces'}` : `${t.name}: aún sin vencer`}>
-              <span className="trophy-plinth"><PixelBoss templateId={t.id} icon={t.icon} scale={0.7} silhouette={!wins} className="boss-art" /></span>
-              <span className="trophy-name">{t.short.replace(/^(el|la|las|los) /i, '')}</span>
-              {wins > 0 && <Stars n={stars} />}
-            </li>
-          );
-        })}
-      </ul>
-      <p className="muted small-text">Las estrellas premian la rapidez: 3 si cae en la primera mitad del plazo (con +{Math.round(STAR_BONUS * 100)} % de botín), 2 antes del 80 %, 1 si cae al final.</p>
-    </details>
-  );
-}
-
 // ---------- Pantalla ----------
+
+type View = typeof navState.arenaView;
 
 export function Arena({ game }: { game: Game }) {
   const { state, act, toast } = game;
@@ -424,7 +435,6 @@ export function Arena({ game }: { game: Game }) {
   const earned = coinsEarned(state, now);
   const active = activeBosses(state, now);
   const full = active.length >= MAX_ACTIVE_BOSSES;
-  const level = levelInfo(totalXp(state)).level;
   const avatar = avatarInfo(state, now);
   const hero: Hero = { tier: avatar.index, photo: state.profile?.photo, initial: initialOf(state.profile?.name), name: state.profile?.name ?? 'Tú' };
   const unlockedCount = BOSS_TEMPLATES.filter((t) => !bossLock(state, t.id, now)).length;
@@ -460,11 +470,11 @@ export function Arena({ game }: { game: Game }) {
     confetti({ big: true, count: 220 });
   }, [state, victoryId, introId]);
   const victoryBoss = state.bosses.find((b) => b.id === victoryId) ?? null;
-  // La tienda va en su propia vista (como cada reino); al entrar en la Arena se ven los bosses.
-  const [view, setViewState] = useState<'bosses' | 'shop'>('bosses');
-  const setView = (v: 'bosses' | 'shop') => { setViewState(v); window.scrollTo({ top: 0 }); };
-  useBackClose(view === 'shop', () => setView('bosses'));
-  useTabAgain('arena', () => setView('bosses'));
+  // Una cosa por vista: tu duelo, los bosses, tu equipo y la tienda.
+  const [view, setViewState] = useState<View>(() => (introId ? 'bosses' : navState.arenaView));
+  const setView = (v: View) => { navState.arenaView = v; setViewState(v); window.scrollTo({ top: 0 }); };
+  useBackClose(view !== 'duelo', () => setView('duelo'));
+  useTabAgain('arena', () => setView('duelo'));
 
   function showIntro(id: string) {
     remember(INTRO_KEY, id);
@@ -492,45 +502,40 @@ export function Arena({ game }: { game: Game }) {
 
   return (
     <div className="screen arena">
-      {view === 'shop' ? <>
-        <div className="kingdom-back">
-          <button className="ghost" onClick={() => setView('bosses')}><Icon name="chevron-left" /> Arena</button>
-        </div>
-        <Shop game={game} balance={balance} now={now} />
-      </> : <>
       <div className="arena-top">
         <h1 className="screen-title">Arena</h1>
-        <InfoTip label="Cómo funciona la Arena">
-          <p>Un boss es un reto con plazo: le haces daño con lo que hagas desde que lo invocas y, si cae a tiempo, te llevas su botín. Subir de nivel y vencer a cada bestia abre las siguientes de su saga. Cada boss tiene una habilidad y un punto débil que se revela a media vida. Su vida se ajusta a tu ritmo: lo que sueles hacer en su plazo (según tus últimas 2 semanas) más un 20 %.</p>
-          <p className="crit-hint"><Icon name="sparkles" /> {CRIT_RULES}</p>
-          <p className="muted small-text">
-            Tus monedas: {earned.fromXp} por XP (1 cada {xpPerCoinAt(Date.now())} XP) · {earned.fromBosses} por bosses · {earned.fromKingdoms} por reinos{earned.fromSocial > 0 && ` · ${earned.fromSocial} por trofeos`} · −{coinsSpent(state)} gastadas
-          </p>
-        </InfoTip>
         <div className="arena-top-right">
-          <span className="arena-coins" title="Tus monedas"><CoinBadge amount={balance} /> <span className="muted">monedas</span></span>
-          <button type="button" className="primary shop-jump" data-tour="shop" onClick={() => setView('shop')}>
-            <Icon name="shopping-bag" /> Tienda
-          </button>
+          <span className="arena-coins" title={`Por XP ${earned.fromXp} (1 cada ${xpPerCoinAt(Date.now())} XP) · bosses ${earned.fromBosses} · duelos ${earned.fromDuels} · reinos ${earned.fromKingdoms}${earned.fromSocial > 0 ? ` · trofeos ${earned.fromSocial}` : ''} · gastadas ${coinsSpent(state)}`}><CoinBadge amount={balance} /> <span className="muted">monedas</span></span>
         </div>
       </div>
-
+      <div className="deep-tabs-row arena-tabs"><div className="segmented deep-tabs" role="tablist" aria-label="Arena">
+        {([['duelo', 'Duelo', 'crossed-swords'], ['bosses', 'Bosses', 'dragon-head'], ['equipo', 'Equipo', 'shield'], ['tienda', 'Tienda', 'shopping-bag']] as const).map(([id, label, icon]) => (
+          <button key={id} type="button" role="tab" aria-selected={view === id} className={`seg${view === id ? ' on' : ''}${id === 'tienda' ? ' shop-jump' : ''}`}
+            data-tour={id === 'tienda' ? 'shop' : id === 'equipo' ? 'gear' : id === 'bosses' ? 'bosses-tab' : undefined} onClick={() => setView(id)}>
+            <Icon name={icon} /> {label}{id === 'equipo' && !state.pets?.length && <span className="live-dot" aria-label="Elige tu huevo" />}
+          </button>
+        ))}
+      </div></div>
+      {view === 'tienda' && <Shop game={game} balance={balance} now={now} />}
+      {view === 'equipo' && <GearView game={game} now={now} onBosses={() => setView('bosses')} />}
+      {view === 'duelo' && <DuelPanel game={game} now={now} onGear={() => setView('equipo')} />}
+      {view === 'bosses' && <>
       <section className="panel bosses-panel" aria-labelledby="bosses-h" data-tour="bosses">
         <header className="panel-head">
           <h3 id="bosses-h">Bosses</h3>
+          <InfoTip label="Cómo funcionan los bosses">
+            <p>Un boss es un reto con plazo: le haces daño con lo que hagas desde que lo invocas. Si cae a tiempo, te llevas su botín y su reliquia.</p>
+            <p>Cada 2 días prepara un ataque. Si haces lo que pide, lo paras y contraatacas; si no, se cura. Su punto débil se revela a media vida.</p>
+            <p>Su vida se ajusta a tu ritmo: lo que sueles hacer en su plazo más un 20 %. Caer en la primera mitad del plazo da 3 estrellas y +{Math.round(STAR_BONUS * 100)} % de botín.</p>
+            <p className="crit-hint"><Icon name="sparkles" /> {CRIT_RULES}</p>
+          </InfoTip>
           <span className="count mono">{active.length}/{MAX_ACTIVE_BOSSES} activos</span>
         </header>
-        <div className="arena-progress">
-          <span><b className="mono">Nv {level}</b> nivel global</span>
-          <span><b className="mono">{unlockedCount}/{BOSS_TEMPLATES.length}</b> bosses desbloqueados</span>
-          <span><b className="mono">{beatenCount}/{BOSS_TEMPLATES.length}</b> vencidos</span>
-          <span><b className="mono">{starCount}/{BOSS_TEMPLATES.length * 3}</b> estrellas</span>
-        </div>
-        <TrophyShelf state={state} now={now} />
+        <p className="arena-progress"><span><b className="mono">{beatenCount}/{BOSS_TEMPLATES.length}</b> vencidos</span><span><b className="mono">{starCount}/{BOSS_TEMPLATES.length * 3}</b> <Icon name="star" /></span></p>
         {active.length > 0 && (
           <div className="boss-list">
             {active.map((b) => (
-              <BossCard key={b.id} boss={b} st={bossStatus(state, b, now)} events={combat(state, b, now).events} hero={hero} onFlee={() => act((s) => deleteBoss(s, b.id))} />
+              <BossCard key={b.id} boss={b} st={bossStatus(state, b, now)} events={combat(state, b, now).events} move={currentMove(state, b, now)} now={now} hero={hero} onFlee={() => act((s) => deleteBoss(s, b.id))} />
             ))}
           </div>
         )}
@@ -571,6 +576,7 @@ export function Arena({ game }: { game: Game }) {
 
       </>}
 
+      {!introBoss && !victoryBoss && uncelebrated(state, now).length === 0 && <DuelResultOverlay game={game} now={now} />}
       {introBoss && <SummonIntro boss={introBoss} onClose={() => setIntroId(null)} />}
       {!introBoss && victoryBoss && <VictoryOverlay boss={victoryBoss} state={state} now={now} onClose={() => { setVictoryId(null); sfx.coin(); }} />}
     </div>

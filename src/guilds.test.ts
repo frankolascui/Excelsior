@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { addHabit, createProfile, emptyState, startTimer, stopTimer, toggleHabit, totalXp } from './game';
+import type { GameState } from './types';
 import { socialLevel } from './measures';
 import {
-  buildGoal, byRank, canCommand, canKick, rankOf, successor, challengeProgress, challengeState, challengeTemplate, claimReward, contributionFor, contributionWindow, countedContributions, guildLevel, guildXpFrom, memberShare,
+  buildGoal, byRank, canCommand, canKick, rankOf, successor, challengeProgress, challengeState, challengeTemplate, claimReward, contributionFor, contributionWindow, countedContributions, guildLevel, guildXpFrom, memberShare, twoDayShare,
   type ChallengeRow,
 } from './guilds';
 
@@ -116,5 +117,15 @@ describe('rangos', () => {
     expect(successor('lider', team)?.user_id).toBe('leo');
     expect(successor('lider', team.slice(0, 2))?.user_id).toBe('ana');
     expect(successor('lider', team.slice(0, 1))).toBeUndefined();
+  });
+});
+
+describe('tu parte de 2 días', () => {
+  it('reparte lo que falta entre miembros y días, y ve lo que ya has hecho', () => {
+    const now = new Date('2026-12-24T11:00:00').getTime();
+    const s = { sessions: [{ id: 'a', startedAt: now - 3_600_000, endedAt: now, minutes: 60, questId: null }], habitCompletions: [], xp: [] } as unknown as GameState;
+    const c = { goal: { deep: 1200, cap: 0.5, minParticipants: 1 }, starts_at: new Date(now - 86_400_000).toISOString(), ends_at: new Date(now + 5 * 86_400_000).toISOString() };
+    const [p] = twoDayShare(s, c, [{ user_id: 'yo', deep: 60, habits: 0, xp: 0 }], 2, now);
+    expect(p).toEqual({ metric: 'deep', have: 60, need: 200 });
   });
 });

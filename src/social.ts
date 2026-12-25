@@ -7,6 +7,7 @@ import { socialLevel } from './measures';
 import { bossStatus } from './bosses';
 import { ADMIN } from './admin';
 import { ADMIN_READONLY_MSG, adminReadOnly, cloudClient, getUserId } from './cloud';
+import { arenaCard, type ArenaCard } from './duel';
 import { publicWeeks, type WeekStats } from './ranking';
 
 // ---------- Reglas puras ----------
@@ -26,6 +27,8 @@ export interface PublicStats {
   /** Título equipado y nº de trofeos sociales (trophies.ts). */
   title?: string | null;
   trophies?: number;
+  /** Tu ficha de la Arena: con ella un amigo puede retar a tu fantasma. */
+  arena?: ArenaCard;
 }
 
 export interface PublicProfile {
@@ -62,6 +65,7 @@ export function publicFields(s: GameState, now: number) {
       ...publicWeeks(s, now),
       title: s.title ?? null,
       trophies: (s.trophies ?? []).length,
+      arena: arenaCard(s, now),
     } satisfies PublicStats,
   };
 }

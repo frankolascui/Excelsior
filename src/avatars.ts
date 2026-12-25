@@ -23,7 +23,8 @@ export type AvatarRequirement =
   | { kind: 'goal'; goalId: string } // meta personal (Goal)
   | { kind: 'bossesDefeated'; min: number }
   | { kind: 'kingdomsCompleted'; min: number } // reinos con todas sus construcciones (mín. 3)
-  | { kind: 'activeDays'; min: number }; // días distintos con algo de XP
+  | { kind: 'activeDays'; min: number } // días distintos con algo de XP
+  | { kind: 'reflection'; avatarId: string; forms: number }; // vencer a tu Reflejo en la Arena (duel.ts)
 
 export interface AvatarDef {
   id: string;
@@ -57,10 +58,17 @@ export const AVATARS: AvatarDef[] = [
   { id: 'prime', name: 'Excelsior', icon: 'rising-star', motto: 'Siempre más alto.', requirements: [lvl(40), feat.dw(200), feat.days(300)] },
 ];
 
-/** Requisitos fijos del avatar + metas personales asignadas a él. */
+/**
+ * Formas de tu Reflejo que hay que vencer para llegar a ese título: 1 al principio, 3 desde Cazador de Bestias.
+ * Aprendiz e Iniciado van antes de la Arena (nivel 5) y no lo piden.
+ */
+export const formsFor = (index: number): number => (index < 2 ? 0 : index === 2 ? 1 : index < 5 ? 2 : 3);
+
+/** Requisitos fijos del avatar + su Reflejo + metas personales asignadas a él. */
 export function avatarRequirements(s: GameState, avatar: AvatarDef): AvatarRequirement[] {
+  const forms = formsFor(AVATARS.indexOf(avatar));
   const goals = s.goals.filter((g) => g.avatarId === avatar.id).map((g): AvatarRequirement => ({ kind: 'goal', goalId: g.id }));
-  return [...avatar.requirements, ...goals];
+  return [...avatar.requirements, ...(forms ? [{ kind: 'reflection' as const, avatarId: avatar.id, forms }] : []), ...goals];
 }
 
 /** Progreso de una meta de start a target (sirve para subir o bajar, p. ej. peso). */
@@ -106,6 +114,10 @@ export function requirementStatus(s: GameState, req: AvatarRequirement, now: num
     }
     case 'activeDays':
       return check(new Set(s.xp.map((t) => dayKey(t.at))).size, req.min, `${req.min} días con progreso`);
+    case 'reflection': {
+      const won = (s.duels ?? []).filter((d) => d.kind === 'reflejo' && d.avatarId === req.avatarId && d.result?.won).length;
+      return check(won, req.forms, req.forms === 1 ? 'Vence a tu Reflejo en la Arena' : `Vence a tu Reflejo en la Arena (${Math.min(won, req.forms)} de ${req.forms} formas)`);
+    }
     case 'goal': {
       const g = s.goals.find((x) => x.id === req.goalId);
       if (!g) return { met: true, progress: 1, label: 'Meta borrada' };
@@ -122,7 +134,9 @@ export function isAvatarUnlocked(s: GameState, avatar: AvatarDef, now: number): 
 /** Avatares alcanzados con la regla antigua (automática): para partidas anteriores a los rituales. */
 function legacyIndex(s: GameState, now: number): number {
   let i = 0;
-  while (i + 1 < AVATARS.length && isAvatarUnlocked(s, AVATARS[i + 1], now)) i++;
+  // El Reflejo no cuenta aquí: estas partidas son de antes de que existiera.
+  const ok = (a: AvatarDef) => avatarRequirements(s, a).every((r) => r.kind === 'reflection' || requirementStatus(s, r, now).met);
+  while (i + 1 < AVATARS.length && ok(AVATARS[i + 1])) i++;
   return i;
 }
 
