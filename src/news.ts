@@ -16,7 +16,7 @@ export interface NewsEntry {
 /** La más nueva primero. Al publicar una versión, añade su entrada arriba y sube APP_VERSION en version.ts. */
 export const NEWS: NewsEntry[] = [
   {
-    version: '4.3', date: '2026-12-25', title: 'Tu Reflejo',
+    version: '4.3', date: '2026-12-26', title: 'Tu Reflejo',
     groups: [
       { name: 'Arena', items: [
         'Duelo contra tu Reflejo: repite tus 3 mejores días, a la misma hora. Guarda tu siguiente título.',
@@ -37,6 +37,16 @@ export const NEWS: NewsEntry[] = [
       { name: 'Hoy, Misiones y Reinos', items: [
         'Órdenes de la Arena: los golpes que tienes listos y lo que te viene encima.',
         'Cada reino o ciudad que llega a Villa te da fuerza en los duelos.',
+        'Tus caminos de Project Zero levantan 6 reinos, uno por ámbito de tu vida, con 20 subreinos.',
+        'Modo descanso para las vacaciones: protege rachas y XP.',
+        '«Ajustar hoy»: atrasa, pasa a mañana o quita bloques si surge un imprevisto.',
+        'El calendario enseña las misiones que vencen cada día.',
+      ] },
+      { name: 'Toda la app', items: [
+        'Se abre sin internet. Lo que hagas se guarda en la nube al volver la conexión.',
+        'El botón «atrás» cierra ventanas, y los campos ya no acercan la pantalla del iPhone.',
+        'Modo claro y barras de progreso rehechos.',
+        'Se retira «Crear con IA» de Academy. Lo que ya creaste sigue ahí.',
       ] },
     ],
   },

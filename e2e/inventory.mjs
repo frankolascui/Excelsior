@@ -53,7 +53,7 @@ for (const [w, h, tag] of [[1280, 900, 'pc'], [390, 844, 'movil']]) {
   }
   await inv.locator('.inv-tabs button', { hasText: 'Trofeos' }).click();
   check(await inv.locator('.trophy.k-friends').count() === 2, 'trofeos de amigos visibles');
-  check(await inv.locator('.title-opt', { hasText: 'Leal' }).count() === 1, 'título «Leal» elegible');
+  check(await inv.getByRole('button', { name: 'Cambiar tu título' }).count() === 1, 'los títulos se eligen en Arena → Equipo: hay enlace'); // V4.3
   await inv.screenshot({ path: `${out}/inventario-trofeos-${tag}.png` });
 }
 check(errs.length === 0, `sin errores de página ${errs.join(' | ')}`);

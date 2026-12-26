@@ -15,6 +15,7 @@ import { CardsPanel } from './CardsPanel';
 import { ExamsPanel } from './Exams';
 import { ExercisesPanel } from './Exercises';
 import { AiBar, MaterialPanel } from './Material';
+import { AI_ON } from '../study/ai';
 import { ExamDatesPanel } from './ExamDates';
 import { Icon } from './Icon';
 import { DropZone, Menu, Modal } from './Kit';
@@ -179,7 +180,7 @@ function TopicPanel({ subjectId, topic, subject, access, onMove, onRename, onDel
   type Mode = 'hojas' | 'tarjetas' | 'ejercicios' | 'material' | 'ia';
   const [saved, setMode] = useState<Mode>(() => { try { const v = sessionStorage.getItem('modo'); return v === 'tarjetas' || v === 'ejercicios' || v === 'material' || v === 'ia' ? v : 'hojas'; } catch { return 'hojas'; } });
   // Los ejercicios son solo tuyos: en asignaturas compartidas por un grupo no salen.
-  const mode: Mode = (saved === 'ejercicios' || saved === 'material' || saved === 'ia') && access !== 'owner' ? 'hojas' : saved;
+  const mode: Mode = ((saved === 'ejercicios' || saved === 'material' || saved === 'ia') && access !== 'owner') || (saved === 'ia' && !AI_ON) ? 'hojas' : saved;
   const pick = (m: Mode) => { setMode(m); sfx.page(); try { sessionStorage.setItem('modo', m); } catch { /* sin almacenamiento */ } };
   const [error, setError] = useState<string | null>(null);
   const [importing, setImporting] = useState(false);
@@ -270,7 +271,7 @@ function TopicPanel({ subjectId, topic, subject, access, onMove, onRename, onDel
         <button role="tab" aria-selected={mode === 'tarjetas'} onClick={() => pick('tarjetas')}><Icon name="cards" size={16} /> Tarjetas</button>
         {access === 'owner' && <button role="tab" aria-selected={mode === 'ejercicios'} onClick={() => pick('ejercicios')}><Icon name="pen" size={16} /> Ejercicios</button>}
         {access === 'owner' && <button role="tab" aria-selected={mode === 'material'} onClick={() => pick('material')}><Icon name="book" size={16} /> Material</button>}
-        {access === 'owner' && <button role="tab" aria-selected={mode === 'ia'} onClick={() => pick('ia')}><Icon name="sparkles" size={16} /> IA</button>}
+        {AI_ON && access === 'owner' && <button role="tab" aria-selected={mode === 'ia'} onClick={() => pick('ia')}><Icon name="sparkles" size={16} /> IA</button>}
       </div>
 
       {mode === 'ia' ? (

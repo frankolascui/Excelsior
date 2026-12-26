@@ -2,6 +2,9 @@
 // Límite en el servidor: 1 apunte y 1 mazo (flashcards o ejercicios) por día.
 import { sb } from '../cloud';
 
+/** Apagada (2026-12-26): la función se retira de Supabase porque Google pide 18 años para usar su API. */
+export const AI_ON: boolean = false;
+
 export interface AiCard { front: string; back: string }
 export type AiMode = 'notes' | 'cards' | 'exercises';
 

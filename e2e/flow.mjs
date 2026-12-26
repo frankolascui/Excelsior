@@ -11,6 +11,7 @@ const page = await ctx.newPage();
 const errors = [];
 page.on('pageerror', (e) => errors.push(e.message));
 page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
+page.setDefaultTimeout(6000);
 await page.clock.install({ time: new Date('2026-10-04T09:00:00') });
 await page.goto(url);
 
@@ -20,7 +21,7 @@ async function deepWork(minutes, keepLevelUp = false) {
   await page.click('button.mode-card:has-text("Sesión libre")');
   await page.clock.fastForward(minutes * 60_000);
   await page.waitForTimeout(300);
-  await page.click('text=Terminar sesión');
+  await page.click('button:has-text("Terminar sesión")');
   if (!keepLevelUp && await seen('.levelup')) await page.click('.levelup button.primary');
   if (!keepLevelUp && await seen('.tour')) await page.click('.tour button:has-text("Saltar")');
   if (!keepLevelUp && await quick('#rate-h')) await page.click('[aria-labelledby="rate-h"] button:has-text("Omitir")');
@@ -43,6 +44,11 @@ async function sure() {
 async function moreOpts(scope = '[data-tour="quest-add"]') {
   const b = `${scope} button.more-opts[aria-expanded=false]`;
   if (await page.isVisible(b)) await page.click(b);
+}
+/** Misiones → Tablón → vista Lista (V4.2: la lista vive dentro del Tablón). */
+async function toList() {
+  if (!(await page.isVisible('[role=radio]:has-text("Lista")'))) await page.click('[role=radio]:has-text("Tablón")');
+  await page.click('[role=radio]:has-text("Lista")');
 }
 const quick = (sel) => page.waitForSelector(sel, { timeout: 800 }).then(() => true, () => false);
 
@@ -111,6 +117,7 @@ check(await seen('.pop-date .pop-chip:has-text("Mañana")'), 'la fecha límite a
 await page.click('.pop-date .pop-chip:has-text("Mañana")');
 check(await seen('#new-quest-deadline:has-text("Mañana")'), 'el botón dice la fecha en palabras');
 await page.click('[data-tour="quest-add"] button:has-text("Crear")');
+await toList();
 check(await seen('.item:has-text("Entregar el trabajo de Historia") .due-soon:has-text("vence mañana")'), 'misión con fecha límite: «vence mañana»');
 await page.click('[role=radio]:has-text("Calendario")');
 check(await seen('.cal-day.sel.today') && !(await page.$('.cal-grid .cal-q')), 'en la cuadrícula del calendario solo hay eventos (las misiones no)');
@@ -124,7 +131,7 @@ await page.fill('.cal-add #new-quest', 'Repasar Física');
 await page.click('.cal-add button:has-text("Crear")');
 check(await seen('.cal-tasks .item:has-text("Repasar Física")'), 'crear una misión desde el calendario le pone esa fecha');
 await page.screenshot({ path: `${out}/02b-calendar.png`, fullPage: true });
-await page.click('[role=radio]:has-text("Lista")');
+await toList();
 for (const t of ['Entregar el trabajo de Historia', 'Repasar Física']) await questAction(t, 'Borrar');
 await page.fill('#new-quest', 'Leer la prensa');
 await moreOpts();
@@ -174,20 +181,19 @@ check(await seen('.toast:has-text("+20 XP")'), 'toast +20 XP');
 check(await seen('.achv-pop:has-text("Primer Juramento")'), 'logro épico al completar la primera misión');
 await page.screenshot({ path: `${out}/03b-logro.png` });
 await page.click('.achv-pop');
-check(await seen('.nav-version:has-text("Excelsior RPG") .ver-tag:has-text("V3.")'), 'la versión de la app se ve en una esquina');
+check(await seen('.nav-version:has-text("Excelsior RPG") .ver-tag:has-text("V4.")'), 'la versión de la app se ve en una esquina');
 await page.click('.nav-item:has-text("Hoy")');
 check((await page.textContent('.hero-line .levelbar-foot')).includes('20 / 100'), 'la fila del personaje en Hoy marca 20/100 XP');
 
 // 4. Deep Work vinculado a la misión principal (45 min simulados)
-await page.click('button:has-text("Empezar Deep Work")');
-await page.click('button.mode-card:has-text("Sesión libre")');
+await page.click('button:has-text("Empezar Deep Work")'); // empieza ya, sin elegir modo
 check(await seen('.phase-pill:has-text("Foco")'), 'cronómetro libre en marcha');
 await page.clock.fastForward('50:10');
 await page.waitForTimeout(300);
 check((await page.textContent('.ring-time')).startsWith('50:1'), 'cronómetro marca 50:1x');
 check(!(await page.isVisible('button:has-text("Me distraje")')), 'sin botón «Me distraje» durante la sesión');
 await page.screenshot({ path: `${out}/02-timer.png` });
-await page.click('text=Terminar sesión');
+await page.click('button:has-text("Terminar sesión")');
 check(await seen('[aria-labelledby="rate-h"] [aria-label="¿Te distrajiste?"]'), 'al terminar pregunta si te distrajiste');
 await page.click('[aria-labelledby="rate-h"] .rate-chips button:has-text("5 min")');
 check(await seen('text=45 min de foco · +45 XP'), 'la distracción se resta: 45 min, +45 XP');
@@ -208,12 +214,8 @@ await page.waitForTimeout(500);
 await page.screenshot({ path: `${out}/04-dashboard.png`, fullPage: true });
 await page.emulateMedia({ colorScheme: 'light' });
 
-// 5b. Atributos y avatar: Diaria ⚔️3 + 45 min de «Terminar el tema 3» (teoría: ⚔️11,3 🧠22,5) + Principal (⚔️5 🔨5) + Leer (🧠3)
+// 5b. Avatar
 await page.click('.nav-item:has-text("Personaje")');
-const attr = async (name) => (await page.textContent(`.attr:has-text("${name}") .attr-xp`)).trim();
-check(await attr('Voluntad') === '19,3 XP', 'Voluntad 19,3 XP (con decimales)');
-check(await attr('Maestría') === '5 XP', 'Maestría 5 XP (el Deep Work de un tema es teoría)');
-check(await attr('Sabiduría') === '25,5 XP', 'Sabiduría 25,5 XP (Deep Work de estudio)');
 check((await page.textContent('.path-detail')).includes('Iniciado') && (await page.textContent('.path-detail-state')).includes('0/2 requisitos'), 'avatar: siguiente es Iniciado (nivel 3 + 3 días)');
 const order = await page.$$eval('.screen > *', (els) => els.map((e) => e.className.split(' ')[0] + (e.className.includes('avatar') ? ':avatar' : '')));
 console.log('orden Home:', order.join(' > '));
@@ -227,11 +229,11 @@ check((await page.textContent('.levelbar .levelbar-foot')).includes('25 / 200'),
 await page.clock.fastForward('24:00:00');
 await page.reload();
 await page.click('.nav-item:has-text("Hoy")');
-check(await seen('.chronicle:has-text("La semana pasada ganaste")'), 'el lunes aparece la crónica semanal');
-check(!(await page.isVisible('.chronicle:has-text("Aceptar el reto")')), 'sin la Arena desbloqueada, la crónica no propone bosses');
+check(await seen('.chronicle-fold:has-text("La semana pasada ganaste")'), 'el lunes aparece la crónica semanal');
+check(!(await page.isVisible('.chronicle-fold:has-text("Aceptar el reto")')), 'sin la Arena desbloqueada, la crónica no propone bosses');
 await page.screenshot({ path: `${out}/04b-chronicle.png` });
-await page.click('.chronicle button:has-text("Entendido")');
-check(!(await page.$('.chronicle')), 'la crónica se cierra hasta la semana siguiente');
+await page.click('.chronicle-fold button[aria-label="Cerrar crónica"]');
+check(!(await page.$('.chronicle-fold')), 'la crónica se cierra hasta la semana siguiente');
 await page.click('.nav-item:has-text("Personaje")');
 check((await page.$$('.hero-path .path-node')).length === 10, 'camino del héroe con 10 avatares en el mapa');
 check(await seen('.hero-card .portrait.tier-0'), 'retrato con el aro de Aprendiz');
@@ -323,15 +325,13 @@ await page.click('.nav-item:has-text("Hábitos")');
 await page.fill('#new-habit', 'Tocar la guitarra');
 await page.click('[data-tour="habits"] .customize');
 await page.fill('#new-habit-xp', '15');
-await page.fill('#new-habit-creacion', '5');
 await page.click('[data-tour="habits"] button:has-text("Añadir")');
 await page.click('.habit-open:has-text("Tocar la guitarra")'); // XP, atributos y Editar van dentro del hábito abierto
-check(await seen('.item:has-text("Tocar la guitarra") .rewards[aria-label="+2 Voluntad, +5 Impacto"]'), 'hábito a medida con varios atributos: +2 Voluntad, +5 Impacto');
 check(await seen('.item:has-text("Tocar la guitarra") .xp-tag:has-text("+15 XP")'), 'hábito a medida da +15 XP');
 await page.click('button[aria-label="Editar Tocar la guitarra"]');
-await page.fill('[id$="-conexion"]', '3');
+await page.fill('.inline-edit input >> nth=0', 'Tocar el piano');
 await page.click('.inline-edit button:has-text("Guardar")');
-check(await seen('.item:has-text("Tocar la guitarra") .rewards[aria-label="+2 Voluntad, +3 Conexión, +5 Impacto"]'), 'editar un hábito añade otro atributo');
+check(await seen('.item:has-text("Tocar el piano")'), 'editar un hábito cambia su nombre');
 
 // 7a4. Arena: boss y tienda
 await page.click('.nav-item:has-text("Arena")');
@@ -339,11 +339,14 @@ check(await seen('.locked-screen:has-text("nivel 5")'), 'en nivel 3 la Arena sig
 // La Arena se abre en el nivel 5 (1000 XP): sesiones largas de Deep Work hasta llegar.
 await deepWork(240);
 await deepWork(240);
+await page.clock.fastForward('12:00:00'); // a la mañana siguiente: de noche sale «Cierra el día»
 await deepWork(180, true);
 check(await seen('.unlock-line:has-text("Arena")'), 'subir a nivel 5 anuncia la Arena desbloqueada');
 await page.click('.levelup button:has-text("Ir a Arena")');
 check(await seen('.tour .tour-title:has-text("La Arena")'), 'Hiperión presenta la Arena');
 await page.click('.tour button:has-text("Saltar")');
+const arenaTab = (name) => page.click(`[role=tab]:has-text("${name}")`); // V4.3: Duelo | Bosses | Equipo | Tienda
+await arenaTab('Bosses');
 const coins = async () => Number((await page.textContent('.arena-coins .coins, #shop .panel-head .coins')).replace(/[^0-9-]/g, ''));
 const before = await coins();
 check(before >= 25, `hay monedas para gastar (${before})`);
@@ -361,20 +364,18 @@ check(await seen('.boss:has-text("Hidra de la Procrastinación")'), 'invocar la 
 check(await seen('.boss-template.fighting:has-text("Hidra") >> text=En combate'), 'la Hidra figura en combate en su saga');
 await page.evaluate(() => window.scrollTo(0, 0));
 check(!(await page.$('#shop')) && !(await page.$('.boss-lore')), 'la Arena ya no lleva la tienda debajo y el boss va sin la cita larga');
-check(await seen('.arena-top .arena-coins .coins') && await seen('.arena-top .shop-jump'), 'las monedas y el botón Tienda van arriba, junto al título de la Arena');
 check(!(await page.$('.info-pop')) && !(await page.$('.rules-fold')), 'las reglas de la Arena no ocupan sitio hasta pulsar la ⓘ');
-await page.click('.arena-top .info-dot');
+await page.click('.bosses-panel .info-dot');
 await page.waitForTimeout(300);
 await page.screenshot({ path: `${out}/09-arena-info.png` });
-check(await page.evaluate(() => { const a = document.querySelector('.arena-top .shop-jump').getBoundingClientRect(); const b = document.querySelector('.top-actions').getBoundingClientRect(); return a.right <= b.left || a.top >= b.bottom; }), 'el botón Tienda no queda debajo de ⚙ y el altavoz');
-check(await seen('.info-pop:has-text("Un boss es un reto con plazo")') && await seen('.info-pop:has-text("por XP")'), 'la ⓘ de la Arena enseña las reglas y de dónde salen las monedas');
+check(await seen('.info-pop:has-text("Un boss es un reto con plazo")'), 'la ⓘ de los bosses enseña las reglas');
 await page.keyboard.press('Escape');
 check(!(await page.$('.info-pop')), 'Escape cierra la ⓘ');
-await page.click('.arena-top .info-dot');
-await page.click('.arena-top .screen-title');
+await page.click('.bosses-panel .info-dot');
+await page.click('.bosses-panel #bosses-h');
 check(!(await page.$('.info-pop')), 'pulsar fuera cierra la ⓘ');
-await page.click('.arena-top .shop-jump');
-check(await seen('#shop') && !(await page.$('.bosses-panel')), 'el botón Tienda abre la tienda en su propia vista');
+await arenaTab('Tienda');
+check(await seen('#shop') && !(await page.$('.bosses-panel')), 'la pestaña Tienda abre la tienda en su propia vista');
 await (await page.$('#shop')).screenshot({ path: `${out}/09b-shop.png` });
 check(await seen('.shop-next:has-text("Tu próximo premio")'), 'la tienda señala el próximo premio');
 await page.click('.shop-filter button:has-text("Premios grandes")');
@@ -390,12 +391,13 @@ check(await seen('.chest-item:has-text("Ver un episodio de una serie")'), 'el co
 await page.click('.chest-item:has-text("Ver un episodio de una serie") button:has-text("Usar")');
 check(await seen('.toast:has-text("A disfrutar de Ver un episodio")'), 'usar el premio');
 check(!(await page.isVisible('.chest')) && await seen('.purchase:has-text("usado el")'), 'el premio usado sale del cofre y queda como usado');
-await page.click('.kingdom-back button:has-text("Arena")');
+await arenaTab('Bosses');
 check(await seen('.bosses-panel') && !(await page.$('#shop')), '«Arena» vuelve de la tienda a los bosses');
 await page.click('.nav-item:has-text("Hábitos")');
-await page.click('button[aria-label="Completar Tocar la guitarra"]');
+await page.click('button[aria-label="Completar Tocar el piano"]');
 check(await seen('.toast:has-text("HP a Hidra")'), 'completar un hábito golpea a la Hidra');
 await page.click('.nav-item:has-text("Arena")');
+await arenaTab('Bosses');
 const hp = (await page.textContent('.boss .boss-hp')).replace(/\./g, '').match(/(\d+)\s*\/\s*(\d+)/);
 check(hp && Number(hp[2]) - Number(hp[1]) === 15, `la Hidra pierde 15 HP con el hábito (${hp?.[0]}; su vida va a tu ritmo)`);
 if (await page.$('.boss .log-fold')) {
@@ -410,7 +412,7 @@ await page.waitForTimeout(300);
 check(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'la Arena en móvil no tiene scroll horizontal');
 await page.screenshot({ path: `${out}/09c-arena-mobile.png`, fullPage: true });
 await page.evaluate(() => window.scrollTo(0, 0));
-await page.click('.arena-top .info-dot');
+await page.click('.bosses-panel .info-dot');
 check(await page.evaluate(() => { const r = document.querySelector('.info-pop').getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth; }), 'en móvil la ⓘ de la Arena cabe en la pantalla');
 await page.waitForTimeout(300);
 await page.screenshot({ path: `${out}/09d-arena-info-mobile.png` });
@@ -430,7 +432,7 @@ await page.click('.news-dialog button.primary');
 await page.click('.app-version .version-btn');
 const curVer = (await import('node:fs')).readFileSync('src/version.ts', 'utf8').match(/APP_VERSION = '([^']+)'/)[1];
 check(await seen(`.news-center .news-index-item.on:has-text("v${curVer}")`), 'pulsar la versión abre el índice de novedades en la versión actual');
-check(await page.locator('.news-index-group').count() === 3, 'el índice agrupa por versión entera (3.0, 2.0, 1.0)');
+check(await page.locator('.news-index-group').count() === 4, 'el índice agrupa por versión entera (4.0, 3.0, 2.0, 1.0)');
 await page.click('.news-index-subhead:has-text("Actualizaciones 1.x")');
 check(await page.locator('.news-index-item.sub').count() === 18, 'las actualizaciones 1.x salen en su subapartado');
 await page.click('.news-index-item:has-text("v1.18")');
@@ -450,6 +452,7 @@ await page.click('button:has-text("Sí, importar")');
 await page.waitForSelector('.nav');
 check((await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--c1').trim())) === '#ffd166', 'tras importar se conserva el tema');
 await page.click('.nav-item:has-text("Arena")');
+await arenaTab('Bosses');
 check(await seen('.boss:has-text("Hidra")'), 'tras importar se conserva la partida (Hidra activa)');
 
 // 7b. Pomodoro con «¿Qué vas a hacer?»
@@ -462,6 +465,7 @@ await page.click('.ambient-dock .dock-toggle');
 check(await seen('.ambient-dock.open:has-text("Lluvia")') && await seen('.ambient-dock .dock-vol'), 'al pulsarlo se abren el nombre, parar y el volumen');
 await page.locator('.panel.ambient').screenshot({ path: `${out}/09-ambient.png` });
 check(await page.$('.ambient-dock iframe.audio-only[src*="RvdF_EB64vA"]') && (await page.$eval('.ambient-dock iframe', (f) => f.getBoundingClientRect().width)) <= 1, 'la lluvia suena con la grabación real, solo audio (sin vídeo)');
+await page.click('.panel.ambient summary:has-text("Más opciones")');
 await page.click('.ambient-source [role=radio]:has-text("Sintetizado")');
 check(!(await page.$('.ambient-dock iframe')) && await seen('.ambient-dock:has-text("Lluvia")'), 'en «Sintetizado» la lluvia sigue sonando sin YouTube');
 await page.click('.ambient-source [role=radio]:has-text("Grabación real")');
@@ -469,7 +473,6 @@ await page.click('.ambient-dock button[aria-label="Parar sonido de fondo"]');
 await page.fill('#ambient-link', 'https://www.youtube.com/watch?v=jfKfPfyJRdk');
 check(await page.isEnabled('.ambient-link button:has-text("Reproducir")'), 'acepta un enlace de YouTube');
 await page.fill('#dw-intent', 'Ejercicios de derivadas');
-check(await seen('.dw-area:has-text("Maestría")'), '«¿Qué vas a hacer?» deduce que es práctica (Maestría)');
 await page.click('[role=radio]:has-text("50 / 10")');
 await page.click('button:has-text("Empezar Pomodoro")');
 check(await seen('.focus-label:has-text("Ejercicios de derivadas")') && await seen('.eyebrow:has-text("Pomodoro 1")'), 'Pomodoro en marcha con lo que vas a hacer');
@@ -482,7 +485,7 @@ check(await seen('.phase-pill:has-text("Descanso terminado")'), 'avisa cuando ac
 await page.screenshot({ path: `${out}/09-pomodoro.png` });
 await page.click('button:has-text("Siguiente pomodoro")');
 check(await seen('.eyebrow:has-text("Pomodoro 2")'), 'empieza el segundo pomodoro');
-await page.click('text=Terminar sesión');
+await page.click('button:has-text("Terminar sesión")');
 check(await seen('text=50 min de foco · +50 XP'), 'Pomodoro: el descanso no da XP (50 min, +50 XP)');
 check(await seen('.result:has-text("Ejercicios de derivadas")'), 'la sesión se llama como lo que ibas a hacer');
 if (await quick('#rate-h')) await page.click('[aria-labelledby="rate-h"] button:has-text("Omitir")');
@@ -505,7 +508,7 @@ await page.fill('#session-minutes', '50');
 await page.click('.session-edit button:has-text("Guardar")');
 check(await seen('text=50 min de foco · +50 XP') && await seen('.session-row:has-text("corregida")'), 'se puede volver a subir hasta lo medido');
 await page.click('.nav-item:has-text("Misiones")');
-if (await page.isVisible('.calendar')) await page.click('[role=radio]:has-text("Lista")');
+if (await page.isVisible('.calendar')) await toList();
 check(await seen('.quest-history .fold-btn:has-text("Historial de misiones")') && !(await page.$('.quest-history .history-day')), 'las misiones completadas van en un historial plegado');
 await page.click('.quest-history .fold-btn');
 check(await seen('.quest-history .history-day-h') && await seen('.quest-history .item:has-text("Responder emails")'), 'al abrirlo salen las completadas por días');
@@ -617,8 +620,7 @@ await page.evaluate(() => {
 await page.reload();
 await page.waitForSelector('.nav');
 await page.click('.nav-item:has-text("Personaje")');
-check(await seen('.attr:has-text("Impacto")') && !(await page.$('#metrics-h')) && !(await page.$('text=Tu estado actual')), 'una partida con medidas antiguas carga y ya no sale «Tu estado actual»');
-check(await seen('.attr:has-text("Impacto")'), 'el quinto atributo se llama Impacto');
+check(await seen('.achv-open') && !(await page.$('#metrics-h')) && !(await page.$('text=Tu estado actual')), 'una partida con medidas antiguas carga y ya no sale «Tu estado actual»');
 check(!(await page.$('.achievements')) && !(await page.$('#xp-history-h')), 'en Personaje los logros van plegados y el historial ya no está');
 await page.click('.achv-open');
 check(await seen('.achievements .achv.got:has-text("Primer Juramento")'), 'el botón Logros de Personaje muestra los logros conseguidos');
@@ -627,9 +629,6 @@ check(await seen('#xp-history-h') && !(await page.$('section:has(#xp-history-h) 
 await page.click('section:has(#xp-history-h) .fold-btn');
 check((await page.$$('section:has(#xp-history-h) li')).length > 0, 'el botón abre el historial de XP');
 await page.click('.nav-item:has-text("Personaje")');
-check(!(await page.$('.attr-desc')), 'los atributos son una línea cada uno');
-await page.click('.attr-open:has-text("Voluntad")');
-check(await seen('.attr-desc:has-text("disciplina")'), 'al pulsar un atributo sale su descripción');
 await page.click('.nav-item:has-text("Hábitos")');
 await page.fill('#new-habit', 'Gimnasio');
 await page.click('#new-habit-freq'); await page.click('.pop-select [data-value="3"]');
