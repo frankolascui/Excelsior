@@ -1,6 +1,6 @@
 // Actividad diaria derivada del historial: alimenta la gráfica de XP y el mapa de cuadraditos.
 import type { GameState } from './types';
-import { dayKey, shiftDay } from './game';
+import { dayKey, restingOn, shiftDay } from './game';
 
 export interface DayActivity {
   day: string; // YYYY-MM-DD local
@@ -9,6 +9,7 @@ export interface DayActivity {
   quests: number;
   habits: number;
   deepWork: number; // minutos de foco
+  rest?: boolean; // «Modo descanso»: sin XP, ni suma ni rompe la racha
 }
 
 function noon(ts: number): number {
@@ -23,6 +24,7 @@ export function activityByDay(s: GameState, now: number, days: number): DayActiv
   for (let i = days - 1; i >= 0; i--) {
     const ts = noon(shiftDay(now, -i));
     const a = { day: dayKey(ts), ts, xp: 0, quests: 0, habits: 0, deepWork: 0 };
+    if (restingOn(s, a.day)) Object.assign(a, { rest: true });
     byDay.set(a.day, a);
     out.push(a);
   }
@@ -46,14 +48,14 @@ export function heatLevel(xp: number, max: number): 0 | 1 | 2 | 3 | 4 {
   return Math.min(4, Math.max(1, Math.ceil((xp / max) * 4))) as 1 | 2 | 3 | 4;
 }
 
-/** Días seguidos con XP terminando hoy (si hoy aún no hay XP, cuenta hasta ayer). */
+/** Días seguidos con XP terminando hoy (si hoy aún no hay XP, cuenta hasta ayer). El descanso se salta. */
 export function activeDayStreak(days: DayActivity[]): number {
   let i = days.length - 1;
   if (i >= 0 && days[i].xp <= 0) i--;
   let n = 0;
-  while (i >= 0 && days[i].xp > 0) {
-    n++;
-    i--;
+  for (; i >= 0; i--) {
+    if (days[i].xp > 0) n++;
+    else if (!days[i].rest) break;
   }
   return n;
 }
@@ -62,7 +64,8 @@ export function bestDayStreak(days: DayActivity[]): number {
   let best = 0;
   let run = 0;
   for (const d of days) {
-    run = d.xp > 0 ? run + 1 : 0;
+    if (d.xp > 0) run++;
+    else if (!d.rest) run = 0;
     best = Math.max(best, run);
   }
   return best;

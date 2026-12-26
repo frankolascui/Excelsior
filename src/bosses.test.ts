@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { GameState, XPTransaction } from './types';
 import { addQuest, completeQuest, createProfile, emptyState, migrate, xpForLevel } from './game';
 import {
-  splitBossName, combat, bossStars,
+  splitBossName, combat, bossStars, currentMove,
   activeBosses, BOSS_TEMPLATES, bossLock, bossPhase, bossStatus, MAX_ACTIVE_BOSSES, nextInSaga, SAGAS, summonBoss, summonCheck, summonTemplate,
   templateOf, timesDefeated, scaledBoss, templateById,
 } from './bosses';
@@ -29,6 +29,12 @@ function beat(s: GameState, id: string, at: number): GameState {
   if (b.source === 'deepwork') return { ...s, sessions: [...s.sessions, { id: `x${n++}`, questId: null, label: 'x', startedAt: at, endedAt: at + 1000, minutes: b.hp }] };
   return Array.from({ length: b.hp }).reduce<GameState>((st, _, i) => ({ ...st, xp: [...st.xp, { id: `h${n++}`, at: at + 1000 + i, amount: 0, source: 'habit', sourceId: '', label: '' }] }), s);
 }
+
+/** Boss con las reglas anteriores (habilidad pasiva): siguen valiendo para los que ya estaban en combate. */
+const rules2 = (s: GameState, id: string, at: number): GameState => {
+  const next = summonTemplate(s, id, at);
+  return { ...next, bosses: next.bosses.map(({ moves: _m, ...b }) => ({ ...b, rules: 2 as const })) };
+};
 
 describe('escalera de bosses', () => {
   it('está bien formada: ids únicos, cadenas dentro de su saga, nivel y botín crecientes', () => {
@@ -196,9 +202,8 @@ describe('reglas de combate (habilidades, punto débil y críticos)', () => {
   });
 
   it('la Hidra regenera cada día entero sin daño', () => {
-    let s = summonTemplate(base(), 'hidra', NOW);
+    let s = rules2(base(), 'hidra', NOW);
     const b = s.bosses[0];
-    expect(b.rules).toBe(2);
     s = gain(s, 100, NOW + 1000);
     expect(bossStatus(s, b, NOW + DAY / 2).hpLeft).toBe(600);
     // 2 días y medio después: dos curaciones del 6 % (42 cada una)
@@ -207,7 +212,7 @@ describe('reglas de combate (habilidades, punto débil y críticos)', () => {
   });
 
   it('a Medusa le rebotan las sesiones cortas y las de 90 min hacen crítico', () => {
-    let s = summonTemplate(base(), 'medusa', NOW);
+    let s = rules2(base(), 'medusa', NOW);
     const b = s.bosses[0];
     s = session(s, 20, NOW + 1000);
     expect(bossStatus(s, b, NOW + 2000).damage).toBe(0);
@@ -219,7 +224,7 @@ describe('reglas de combate (habilidades, punto débil y críticos)', () => {
   });
 
   it('Cerbero no pierde más de un tercio al día y su punto débil solo cuenta herido', () => {
-    let s = summonTemplate(base(), 'cerbero', NOW);
+    let s = rules2(base(), 'cerbero', NOW);
     const b = s.bosses[0];
     s = gain(s, 450, NOW + 1000);
     expect(bossStatus(s, b, NOW + 2000).damage).toBe(153);
@@ -230,7 +235,7 @@ describe('reglas de combate (habilidades, punto débil y críticos)', () => {
   });
 
   it('los bosses antiguos (sin reglas) solo suman daño', () => {
-    let s = summonTemplate(base(), 'hidra', NOW);
+    let s = rules2(base(), 'hidra', NOW);
     s = { ...s, bosses: s.bosses.map(({ rules: _r, ...b }) => b) };
     s = gain(s, 100, NOW + 1000);
     expect(bossStatus(s, s.bosses[0], NOW + 5 * DAY).hpLeft).toBe(600);
@@ -279,5 +284,34 @@ describe('bosses a tu ritmo', () => {
     s = completeQuest(s, s.quests[0].id, T0 + 1000).state;
     const tifon = templateById('tifon')!;
     expect(scaledBoss(s, tifon, T0 + 14 * D).hp).toBe(Math.round(tifon.hp * 0.4));
+  });
+});
+
+describe('ataques cada 2 días (reglas 3)', () => {
+  const H = 3_600_000;
+  const summon = (): GameState => {
+    const s = summonTemplate(base(), 'hidra', NOW);
+    return { ...s, bosses: s.bosses.map((b) => ({ ...b, moves: ['foco' as const, 'misiones' as const] })) };
+  };
+  it('pararlo a tiempo hace un contraataque del 8 %', () => {
+    let s = summon();
+    s = { ...s, sessions: [{ id: 'a', questId: null, label: 'x', startedAt: NOW, endedAt: NOW + H, minutes: 45 }] };
+    const c = combat(s, s.bosses[0], NOW + 2 * H);
+    expect(c.damage).toBe(56);
+    expect(c.events).toMatchObject([{ parry: true }]);
+    expect(currentMove(s, s.bosses[0], NOW + 2 * H)).toMatchObject({ stat: 'foco', have: 45, parriedAt: NOW + H });
+  });
+  it('si no lo paras, se cura al cumplirse los 2 días y pasa al siguiente ataque', () => {
+    let s = summon();
+    s = gain(s, 100, NOW + H);
+    expect(bossStatus(s, s.bosses[0], NOW + 47 * H).damage).toBe(100);
+    expect(bossStatus(s, s.bosses[0], NOW + 49 * H).damage).toBe(44);
+    expect(currentMove(s, s.bosses[0], NOW + 49 * H)!.stat).toBe('misiones');
+  });
+  it('en modo descanso no ataca', () => {
+    let s = summon();
+    s = gain(s, 100, NOW + H);
+    s = { ...s, studyPauses: [{ id: 'p', from: '2026-10-04', until: null, all: true }] };
+    expect(bossStatus(s, s.bosses[0], NOW + 49 * H).damage).toBe(100);
   });
 });

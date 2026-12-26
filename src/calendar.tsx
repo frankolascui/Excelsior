@@ -1,9 +1,9 @@
 // Calendario: mes, semana o día por horas. Eventos, bloques de tiempo, recordatorios, fechas límite de misiones y lo completado.
-import { useState, type CSSProperties } from 'react';
+import { useRef, useState, type CSSProperties } from 'react';
 import type { Game } from './screens';
 import type { Quest } from './types';
-import { addQuest, completeQuest, dayKey, deleteQuest, pendingQuests, setQuestDeadline, undoQuest, updateQuest, xpOnDay } from './game';
-import { QuestItem, QuickAddQuest, shortDate } from './ui';
+import { completeQuest, dayKey, deleteQuest, pendingQuests, setQuestDeadline, undoQuest, updateQuest, xpOnDay } from './game';
+import { addQuestTold, QuestItem, QuickAddQuest, shortDate } from './ui';
 import { eventColor, eventIcon, eventLabel, eventsOn, isKeyEvent, priorityEvents, remindersOn } from './life';
 import { countdown } from './life-ui';
 import { addDays, AgendaForm, mondayOf, ReminderRow, TimeGrid } from './agenda-ui';
@@ -100,6 +100,15 @@ export function QuestCalendar({
   const unit = view === 'month' ? 'Mes' : view === 'week' ? 'Semana' : view === 'four' ? 'Bloque de 4 días' : 'Día';
 
   const selDue = pendingQuests(state, now).filter((q) => q.deadline === selected);
+  // Fecha límite de las misiones pendientes, por día (para el mes y la fila «todo el día»)
+  const dueBy = new Map<string, Quest[]>();
+  for (const q of pendingQuests(state, now)) if (q.deadline) dueBy.set(q.deadline, [...(dueBy.get(q.deadline) ?? []), q]);
+  const tasksPanel = useRef<HTMLElement>(null);
+  const openDue = (day: string) => {
+    select(day);
+    toggleTasks(true);
+    requestAnimationFrame(() => tasksPanel.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }));
+  };
   const selDone = doneOn(selected);
   const undated = pendingQuests(state, now).filter((q) => !q.deadline);
   // Hoy también enseña lo atrasado, arriba del todo (pendingQuests ya viene ordenado por urgencia).
@@ -130,9 +139,9 @@ export function QuestCalendar({
           </div>
         </header>
         <KeyEvents game={game} now={now} onPick={select} />
-        {view === 'week' && <TimeGrid game={game} days={week} now={now} startFocus={startFocus} onPickDay={(d) => { select(d); pickView('day'); }} />}
-        {view === 'four' && <TimeGrid game={game} days={four} now={now} startFocus={startFocus} onPickDay={(d) => { select(d); pickView('day'); }} />}
-        {view === 'day' && <TimeGrid game={game} days={[selected]} now={now} startFocus={startFocus} />}
+        {view === 'week' && <TimeGrid game={game} days={week} now={now} due={dueBy} onDue={openDue} startFocus={startFocus} onPickDay={(d) => { select(d); pickView('day'); }} />}
+        {view === 'four' && <TimeGrid game={game} days={four} now={now} due={dueBy} onDue={openDue} startFocus={startFocus} onPickDay={(d) => { select(d); pickView('day'); }} />}
+        {view === 'day' && <TimeGrid game={game} days={[selected]} now={now} due={dueBy} onDue={openDue} startFocus={startFocus} />}
         {view === 'month' && <>
         <div className="cal-grid" role="grid" aria-label={`Calendario de ${monthName}`}>
           {WEEKDAYS.map((w) => <span key={w} className="cal-wd" aria-hidden="true">{w}</span>)}
@@ -141,33 +150,36 @@ export function QuestCalendar({
             // en el mes solo lo importante (exámenes, lanzamientos); los bloques y el resto, en Semana, 4 días y Día
             const evs = eventsOn(state, day).filter(isKeyEvent);
             const xp = xpOnDay(state, day);
+            const due = dueBy.get(day) ?? [];
             const outside = Number(day.slice(5, 7)) - 1 !== cursor.m;
             const cls = ['cal-day', outside && 'out', day === today && 'today', day === selected && 'sel', xp > 0 && 'active', evs.some(isKeyEvent) && 'has-key'].filter(Boolean).join(' ');
             return (
               <button
                 key={day} role="gridcell" className={cls} onClick={() => select(day)} aria-selected={day === selected}
-                aria-label={`${shortDate(day)}: ${evs.length} eventos${xp ? `, ${xp} XP` : ''}`}
+                aria-label={`${shortDate(day)}: ${evs.length} eventos${due.length ? `, ${due.length} ${due.length === 1 ? 'misión vence' : 'misiones vencen'}` : ''}${xp ? `, ${xp} XP` : ''}`}
               >
                 <span className="cal-num mono">{Number(day.slice(8))}</span>
                 <span className="cal-items" aria-hidden="true">
                   {evs.slice(0, 2).map((e) => <span key={e.id} className={`cal-ev ev-${e.kind}${isKeyEvent(e) ? ' key' : ''}`} style={eventColor(e) ? ({ '--ev': eventColor(e) } as CSSProperties) : undefined}><Icon name={eventIcon(e.kind)} /> {e.time ? `${e.time} ` : ''}{eventLabel(e)}</span>)}
                   {evs.length > 2 && <span className="cal-more">+{evs.length - 2} eventos</span>}
+                  {due.length > 0 && <span className={`cal-due${day < today ? ' late' : ''}`}><Icon name="flag" /> {due.length === 1 ? due[0].title : `${due.length} misiones`}</span>}
                 </span>
                 <span className="cal-dots" aria-hidden="true">
                   {evs.length > 0 && <b className="ev-dot"><Icon name={eventIcon(evs[0].kind)} /></b>}
+                  {due.length > 0 && <b className={`ev-dot cal-due${day < today ? ' late' : ''}`}><Icon name="flag" /></b>}
                 </span>
               </button>
             );
           })}
         </div>
         <p className="hint cal-legend">
-          <span><Icon name="ev-examen" /> En el mes solo salen los exámenes y lanzamientos. Los bloques de tiempo y el resto de eventos, en Semana o Día.</span>
+          <span><Icon name="ev-examen" /> En el mes salen los exámenes, los lanzamientos y las misiones que vencen. Los bloques de tiempo y el resto de eventos, en Semana o Día.</span>
         </p>
         </>}
         {view !== 'month' && <p className="hint cal-legend">Pulsa una hora libre para añadir algo a esa hora. <Icon name="zap" /> = tus sesiones de Deep Work. <Icon name="repeat" /> = se repite.</p>}
       </section>
 
-      <section className={`panel cal-tasks${tasksOpen ? ' open' : ''}`} aria-labelledby="cal-tasks-h">
+      <section ref={tasksPanel} className={`panel cal-tasks${tasksOpen ? ' open' : ''}`} aria-labelledby="cal-tasks-h">
         <button type="button" className="cal-tasks-head" aria-expanded={tasksOpen} onClick={() => toggleTasks(!tasksOpen)}>
           <h3 id="cal-tasks-h">Misiones y recordatorios · {selected === today ? 'hoy' : shortDate(selected)}</h3>
           <span className="cal-tasks-count mono">
@@ -210,7 +222,7 @@ export function QuestCalendar({
             {selected >= today && (
               <div className="cal-add">
                 <p className="muted small-text">Nueva misión con fecha límite el {shortDate(selected)}:</p>
-                <QuickAddQuest fixedDeadline={selected} onAdd={(t, ty, c) => act((st) => addQuest(st, t, ty, Date.now(), c))} />
+                <QuickAddQuest fixedDeadline={selected} onAdd={(t, ty, c) => addQuestTold(game, t, ty, c)} />
               </div>
             )}
             {undated.length > 0 && (

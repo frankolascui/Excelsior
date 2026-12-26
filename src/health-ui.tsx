@@ -81,22 +81,25 @@ export function HealthKingdom({ game }: { game: Game }) {
     return (
       <section className="panel health-intro" aria-labelledby="health-h">
         <h2 id="health-h" className="kingdom-name"><Icon name="caduceus" /> Reino de la Salud</h2>
-        <p>Un reino que no se construye con tareas, sino durmiendo y entrenando con constancia. Cada mañana apuntas la noche en menos de un minuto.</p>
-        <ul className="health-rules">
-          <li><Icon name="moon" /> <b>Apuntar la noche</b> pasa a ser un hábito con su racha y su XP. Se marca solo al guardarla.</li>
-          {WORKS.map((w) => <li key={w.kind}><Icon name={w.icon} /> <b>{w.name}:</b> {w.rule(settings).toLowerCase()} en la semana. +{WORK_COINS} <Icon name="coin" className="coin-ico" /></li>)}
-          <li><Icon name="laurel-crown" /> <b>Monumentos:</b> cada semana con el Templo del Sueño es una semana constante. A las {MONUMENTS.map((m) => m.weeks).join(', ')} semanas constantes se levanta un monumento.</li>
-          <li><Icon name="heart" /> El reino premia la constancia, no las cifras: dormir poco una noche no te quita nada; no apuntarla, sí.</li>
-        </ul>
+        <p>Apunta cada noche en menos de un minuto. El reino crece con tu constancia, no con tus cifras.</p>
         <div className="health-setup" data-testid="health-setup">
           <p className="eyebrow">Configura tu reino</p>
-          <p className="muted small-text">Tu horario y tus entrenos deciden cuándo se levantan el Reloj de Sol y la Palestra. Puedes cambiarlo cuando quieras en Datos.</p>
+          <p className="muted small-text">Puedes cambiarlo cuando quieras en Datos.</p>
           <ScheduleFields />
           <p className="small-text"><Icon name="moon" /> Cama a las <b className="mono">{bedtimeGoal(settings)}</b>, levantarte a las <b className="mono">{settings.levantar}</b> · Palestra con {settings.entrenosMin} {settings.entrenosMin === 1 ? 'entreno' : 'entrenos'} por semana.</p>
         </div>
         <button className="primary big" onClick={() => { act((s) => syncHealth(foundHealth(s, Date.now()), healthNights(), healthSettings(), Date.now())); sfx.confirm(); }} data-testid="found-health">
           <Icon name="castle" /> Fundar el Reino de la Salud
         </button>
+        <details className="night-more health-how">
+          <summary><span className="eyebrow">Cómo se gana</span> <span className="muted small-text">Obras, monumentos y monedas</span></summary>
+        <ul className="health-rules">
+          <li><Icon name="moon" /> <b>Apuntar la noche</b> pasa a ser un hábito con su racha y su XP. Se marca solo al guardarla.</li>
+          {WORKS.map((w) => <li key={w.kind}><Icon name={w.icon} /> <b>{w.name}:</b> {w.rule(settings).toLowerCase()} en la semana. +{WORK_COINS} <Icon name="coin" className="coin-ico" /></li>)}
+          <li><Icon name="laurel-crown" /> <b>Monumentos:</b> cada semana con el Templo del Sueño es una semana constante. A las {MONUMENTS.map((m) => m.weeks).join(', ')} semanas constantes se levanta un monumento.</li>
+          <li><Icon name="heart" /> El reino premia la constancia, no las cifras: dormir poco una noche no te quita nada; no apuntarla, sí.</li>
+        </ul>
+        </details>
       </section>
     );
   }

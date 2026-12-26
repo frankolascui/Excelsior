@@ -9,6 +9,7 @@ import { pathLabel } from './tree';
 import { Icon } from './icons';
 import { QuestScroll } from './board-scroll';
 import './board.css';
+import { useBackClose } from './back';
 
 type Game = ReturnType<typeof useGame>;
 const MODE_KEY = 'excelsior:board-mode';
@@ -22,12 +23,14 @@ interface Props {
   questOpts: (q: Quest) => { party: boolean; sound: 'build' | 'reward' };
   /** Fila completa de una misión (editar, partir, fecha, repetir, borrar…): es la vista Lista. */
   renderOpen: (root: Quest) => ReactNode;
+  /** Submisión de hoy de un camino aceptado: su tarjeta la enseña y la marca a ella. */
+  stepOf?: (q: Quest) => Quest | undefined;
 }
 
 /** Tablón de encargos: tres franjas por impacto; arrastrar (o los botones ▲▼) cambia el impacto. */
-export function QuestBoard({ game, roots, now, focusQuest, capNote, questOpts, renderOpen }: Props) {
+export function QuestBoard({ game, roots, now, focusQuest, capNote, questOpts, renderOpen, stepOf }: Props) {
   const { state, act } = game;
-  const bands = boardBands(state, roots, now);
+  const bands = boardBands(state, roots, now, stepOf);
   const [drag, setDrag] = useState<string | null>(null);
   const [over, setOver] = useState<Impact | null>(null);
   const [showMinor, setShowMinor] = useState(false);
@@ -40,6 +43,7 @@ export function QuestBoard({ game, roots, now, focusQuest, capNote, questOpts, r
   }
   const [open, setOpen] = useState<string | null>(null);
   const openRoot = open ? roots.find((q) => q.id === open) : undefined;
+  useBackClose(!!openRoot, () => setOpen(null));
   useEffect(() => {
     if (!openRoot) return;
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(null);
@@ -48,7 +52,12 @@ export function QuestBoard({ game, roots, now, focusQuest, capNote, questOpts, r
   }, [openRoot]);
   const dragging = drag ? roots.find((q) => q.id === drag) : undefined;
 
-  const move = (id: string, to: Impact) => act((st) => setQuestImpact(st, id, to));
+  // en un camino, la submisión de hoy cambia de franja con él
+  const move = (id: string, to: Impact) => act((st) => {
+    const step = stepOf?.(st.quests.find((q) => q.id === id)!);
+    const moved = setQuestImpact(st, id, to);
+    return step ? setQuestImpact(moved, step.id, to) : moved;
+  });
   function drop(to: Impact) {
     if (drag) move(drag, to);
     setDrag(null);
@@ -117,8 +126,8 @@ export function QuestBoard({ game, roots, now, focusQuest, capNote, questOpts, r
                   onDragStart={() => setDrag(c.quest.id)}
                   onDragEnd={() => { setDrag(null); setOver(null); }}
                   onMove={(step) => { const to = shiftBand(band, step); if (to) move(c.quest.id, to); }}
-                  onDone={() => act((st) => completeQuest(st, c.quest.id, Date.now()), capNote, questOpts(c.quest))}
-                  onStart={() => focusQuest(c.quest)}
+                  onDone={() => act((st) => completeQuest(st, (c.step ?? c.quest).id, Date.now()), capNote, questOpts(c.step ?? c.quest))}
+                  onStart={() => focusQuest(c.step ?? c.quest)}
                 />
               ))}
               {ghost && dragging && impactNow(dragging) !== band && <div className="board-drop">Suelta aquí</div>}
@@ -143,8 +152,8 @@ function BoardCard({ card, band, kingdom, path, dragging, onOpen, onDragStart, o
   card: Card; band: Impact; kingdom?: string; path: string; dragging: boolean; onOpen: () => void;
   onDragStart: () => void; onDragEnd: () => void; onMove: (step: -1 | 1) => void; onDone: () => void; onStart: () => void;
 }) {
-  const { quest: q, seal, xp, subs } = card;
-  const sub = subs > 0 ? `${subs} submision${subs === 1 ? '' : 'es'}` : kingdom ?? path;
+  const { quest: q, seal, xp, subs, step } = card;
+  const sub = step ? `Camino · ${q.title}` : subs > 0 ? `${subs} submision${subs === 1 ? '' : 'es'}` : kingdom ?? path;
   return (
     <article
       className={`board-card${dragging ? ' dragging' : ''}${seal ? ` seal-${seal.tone}` : ''}`}
@@ -155,8 +164,8 @@ function BoardCard({ card, band, kingdom, path, dragging, onOpen, onDragStart, o
     >
       <span className="pin" aria-hidden="true" />
       <div className="card-head">
-        <h4 className="card-title"><button type="button" className="card-open" onClick={onOpen}>{q.title}</button></h4>
-        {seal && <span className={`seal ${seal.tone}`} title={q.deadline ?? ''}>{seal.label}</span>}
+        <h4 className="card-title"><button type="button" className="card-open" onClick={onOpen}>{step?.title ?? q.title}</button></h4>
+        {seal && <span className={`seal ${seal.tone}`} title={card.deadline ?? ''}>{seal.label}</span>}
       </div>
       {sub && <div className="card-sub">{sub}</div>}
       <div className="card-actions">

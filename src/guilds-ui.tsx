@@ -14,7 +14,7 @@ import {
   acceptInvite, buildGoal, cancelInvite, CHALLENGES, challengeProgress, challengeState, countedContributions, challengeTemplate, claimReward, createGuild,
   declineInvite, EMBLEM_NAME, EMBLEMS, GUILD_MAX, guildLevel, guildXpFrom, invite, kick, leaveGuild, memberShare, METRIC_LABEL, refreshGuild,
   byRank, canCommand, canKick, demote, makeLeader, OFFICER_MAX, promote, RANK_LABEL, rankOf, successor, type Rank,
-  startChallenge, useGuild, type ChallengeRow, type ChallengeTemplate, type Contribution, type Goal, type Metric,
+  startChallenge, twoDayShare, useGuild, type ChallengeRow, type ChallengeTemplate, type Contribution, type Goal, type Metric,
   cheer, cheeredToday, cheersReceived, chronicle, mvpCoins, type GuildEvent,
 } from './guilds';
 import './guilds.css';
@@ -23,6 +23,7 @@ import { Glyph, Icon } from './icons';
 import { InfoTip } from './infotip';
 import { AdminSocialNote } from './friends';
 import { Fold } from './fold';
+import { TitleTag } from './duel-ui';
 
 const fmt = (m: Metric, n: number) => (m === 'deep' ? formatMinutes(n) : `${n}${m === 'xp' ? ' XP' : ''}`);
 const DAY = 86_400_000;
@@ -132,6 +133,19 @@ function Bar({ value, goal, cap, extra }: { value: number; goal: number; cap?: n
   );
 }
 
+/** Tu parte de estos 2 días: lo justo para que el gremio llegue a tiempo, y si ya la has hecho. */
+function MyShare({ game, c, contribs, members, now }: { game: Game; c: ChallengeRow; contribs: Contribution[]; members: number; now: number }) {
+  const part = twoDayShare(game.state, c, contribs, members, now);
+  if (!part.length) return null;
+  const done = part.every((p) => p.have >= p.need);
+  return (
+    <p className={done ? 'my-share done' : 'my-share'}>
+      <Icon name={done ? 'check' : 'crossed-swords'} /> <b>{done ? 'Tu parte está hecha' : 'Tu parte de estos 2 días'}</b>
+      {part.map((p) => <span key={p.metric} className={p.have >= p.need ? 'mono ok' : 'mono'}>{fmt(p.metric, Math.min(p.have, p.need))} / {fmt(p.metric, p.need)}</span>)}
+    </p>
+  );
+}
+
 function ChallengeCard({ game, c, now }: { game: Game; c: ChallengeRow; now: number }) {
   const g = useGuild();
   const me = useCloud().userId!;
@@ -202,6 +216,7 @@ function ChallengeCard({ game, c, now }: { game: Game; c: ChallengeRow; now: num
             : <span className="muted small-text">Solo cobra quien aportó algo</span>}
         </div>
       )}
+      {st === 'active' && <MyShare game={game} c={c} contribs={contribs} members={g.members.length} now={now} />}
       {st === 'active' && (
         <ul className="ch-members">
           {rows.map(({ m, c: mc }) => {
@@ -323,7 +338,7 @@ function Members({ game }: { game: Game }) {
                 {p && <Face p={p} size={44} />}
                 <span className="item-body">
                   <span className="item-title">{name}{m.user_id === me && ' (tú)'} <span className={`rank-tag ${rank}`}><Icon name={RANK_LABEL[rank].icon} /> {RANK_LABEL[rank].name}</span></span>
-                  <span className="muted small-text">{p ? `Nv ${p.level} · ${p.avatar_name}` : ''}{p?.stats?.title && <> · <span className="title-tag">{p.stats.title}</span></>}
+                  <span className="muted small-text">{p ? `Nv ${p.level} · ${p.avatar_name}` : ''}{p?.stats?.title && <> · <TitleTag name={p.stats.title} /></>}
                     {cheers[m.user_id] ? <> · <span className="cheer-count" title="Ánimos recibidos esta semana"><Icon name="heart" /> {cheers[m.user_id]}</span></> : null}</span>
                 </span>
               </span>

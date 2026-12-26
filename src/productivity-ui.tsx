@@ -7,6 +7,7 @@ import { InfoTip } from './infotip';
 import { Icon } from './icons';
 import { sfx } from './sfx';
 import { formatMinutes } from './ui';
+import { useBackClose } from './back';
 
 function Dots({ label, labels, value, onPick }: { label: string; labels: string[]; value: number; onPick: (n: number) => void }) {
   return (
@@ -116,6 +117,7 @@ export function SessionRating({ game, id, start = 'closed', onDone }: { game: Ga
 
 /** Ventana que salta al terminar la sesión: valórala o pulsa «Omitir» (luego se puede ajustar). */
 export function RateDialog({ game, id, onClose }: { game: Game; id: string; onClose: () => void }) {
+  useBackClose(true, onClose);
   const x = game.state.sessions.find((y) => y.id === id);
   if (!x) return null;
   return (

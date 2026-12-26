@@ -116,16 +116,28 @@ export const TOURS: Record<string, Step[]> = {
   arena: [
     {
       tab: 'arena',
-      target: 'bosses',
+      target: 'duel',
       title: 'La Arena',
       text: () =>
-        'Has desbloqueado la Arena. Invoca una bestia: es un reto con plazo. Todo lo que haces le quita vida y, si cae a tiempo, te llevas su botín.',
+        'Este eres tú en tu mejor versión: repite tus mejores días, a la misma hora. Guarda tu siguiente título. Lo que haces hoy son tus golpes; tú decides cuándo lanzarlos.',
+    },
+    {
+      tab: 'arena',
+      target: 'bosses-tab',
+      title: 'Los bosses',
+      text: () => 'Invoca una bestia: todo lo que haces le quita vida. Cada 2 días ataca; para el golpe y le devuelves el daño. Si cae, suelta una reliquia.',
+    },
+    {
+      tab: 'arena',
+      target: 'gear',
+      title: 'Tu equipo',
+      text: () => 'Aquí está tu Daimon: toma forma con lo que haces. Elige también tu título y tu reliquia. Te dan fuerza para el próximo duelo.',
     },
     {
       tab: 'arena',
       target: 'shop',
       title: 'El tesoro',
-      text: () => 'Cada 5 XP ganas una moneda. En la Tienda las cambias por premios reales que eliges tú: un episodio, salir con amigos…',
+      text: () => 'Cada 7 XP ganas una moneda. En la Tienda las cambias por premios reales que eliges tú: un episodio, salir con amigos…',
     },
   ],
   // V3: para quien ya jugaba antes de Academy y el Reino de la Salud (los nuevos lo ven dentro de la bienvenida).
@@ -223,6 +235,12 @@ export function Tutorial({
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tour, step]);
+
+  // Hueco abajo mientras dura: así lo señalado siempre puede subir por encima de la tarjeta del guía.
+  useEffect(() => {
+    document.documentElement.classList.add('touring');
+    return () => document.documentElement.classList.remove('touring');
+  }, []);
 
   useEffect(() => {
     function onKey(e: KeyboardEvent) {

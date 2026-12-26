@@ -765,7 +765,7 @@ function FrontCity({ quests, complete, stage, icon, W, fresh, setHover, castle }
         <linearGradient id="cx-ao-front" x1="0" y1="0" x2="0" y2="1">
           <stop offset="0%" stopColor="#fff" stopOpacity="0.1" />
           <stop offset="55%" stopColor="#000" stopOpacity="0" />
-          <stop offset="100%" stopColor="#000" stopOpacity="0.5" />
+          <stop className="ao-end" offset="100%" stopColor="#000" stopOpacity="0.5" />
         </linearGradient>
         <radialGradient id={glow}>
           <stop offset="0%" stopColor="#ffbe5c" stopOpacity="0.55" />
@@ -1822,7 +1822,7 @@ function IsoCity({ quests, complete, stage, icon, W, fresh, setHover, castle }: 
         <linearGradient id="cx-ao" x1="0" y1="0" x2="0" y2="1">
           <stop offset="0%" stopColor="#fff" stopOpacity="0.07" />
           <stop offset="45%" stopColor="#000" stopOpacity="0" />
-          <stop offset="100%" stopColor="#000" stopOpacity="0.42" />
+          <stop className="ao-end" offset="100%" stopColor="#000" stopOpacity="0.42" />
         </linearGradient>
         <radialGradient id="cx-contact">
           <stop offset="0%" stopColor="#000" stopOpacity="0.55" />
@@ -2299,11 +2299,11 @@ export function RealmIsoMap({ name, cities, onSelect, onFound }: { name: string;
           <linearGradient id="cx-ao" x1="0" y1="0" x2="0" y2="1">
             <stop offset="0%" stopColor="#fff" stopOpacity="0.07" />
             <stop offset="45%" stopColor="#000" stopOpacity="0" />
-            <stop offset="100%" stopColor="#000" stopOpacity="0.42" />
+            <stop className="ao-end" offset="100%" stopColor="#000" stopOpacity="0.42" />
           </linearGradient>
           <radialGradient id={`${uid}vig`} cx="50%" cy="55%" r="72%">
             <stop offset="60%" stopColor="#000" stopOpacity="0" />
-            <stop offset="100%" stopColor="#000" stopOpacity="0.6" />
+            <stop className="vig-end" offset="100%" stopColor="#000" stopOpacity="0.6" />
           </radialGradient>
         </defs>
         <rect width={W} height={H} fill={`url(#${uid}field)`} />

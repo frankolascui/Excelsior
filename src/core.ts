@@ -1,6 +1,6 @@
 // Reglas pequeñas del núcleo (Hoy, hábitos, reinos) que no encajan en game.ts.
 import type { DeepWorkSession, GameState } from './types';
-import { dayKey, shiftDay, XP_RULES } from './game';
+import { dayKey, restingOn, shiftDay, XP_RULES } from './game';
 
 /**
  * Días seguidos con progreso (cualquier XP salvo el de admin). Cuenta hasta hoy; si hoy aún no has hecho nada,
@@ -10,7 +10,12 @@ export function activeDayStreak(s: GameState, now: number): { days: number; toda
   const active = new Set(s.xp.filter((t) => t.source !== 'admin' && t.amount > 0).map((t) => dayKey(t.at)));
   const today = active.has(dayKey(now));
   let days = 0;
-  for (let i = today ? 0 : 1; active.has(dayKey(shiftDay(now, -i))); i++) days++;
+  // los días de «Modo descanso» sin nada hecho ni suman ni rompen
+  for (let i = today ? 0 : 1; i < 3650; i++) {
+    const day = dayKey(shiftDay(now, -i));
+    if (active.has(day)) days++;
+    else if (!restingOn(s, day)) break;
+  }
   return { days, today };
 }
 

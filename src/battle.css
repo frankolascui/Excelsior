@@ -1,0 +1,89 @@
+/* Escenarios de batalla (duelos y bosses). Colores en variables: de noche, tormenta; de día, amanecer en llamas. */
+.bb {
+  --sky-1: #07040f; --sky-2: #1d0f38; --sky-3: #5a2150; --sky-4: #b8493f;
+  --orb: #fff1d6; --orb-glow: #ff9a5c; --far: #231540; --far-edge: #6b4590; --near: #120a24; --near-edge: #8a4f8a; --hole: #06030d;
+  --g1: #5c3340; --g2: #150a16; --crack: var(--c1); --cloud: #0c0618; --ember: #ffb45e;
+  position: absolute; inset: 0; z-index: -1; overflow: hidden; display: block;
+  background: linear-gradient(180deg, var(--sky-1), var(--sky-2) 34%, var(--sky-3) 62%, var(--sky-4) 84%);
+}
+.bb-svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.bb-rays {
+  position: absolute; left: 50%; top: 30%; width: 220%; aspect-ratio: 1; margin: -110% 0 0 -110%; opacity: 0.42;
+  background: repeating-conic-gradient(from 4deg, color-mix(in srgb, var(--orb-glow) 46%, transparent) 0 4deg, transparent 4deg 13deg, color-mix(in srgb, var(--orb-glow) 26%, transparent) 13deg 15deg, transparent 15deg 26deg);
+  -webkit-mask-image: radial-gradient(circle, #000 0, transparent 42%); mask-image: radial-gradient(circle, #000 0, transparent 42%);
+}
+.bb-o1 { stop-color: var(--orb); stop-opacity: 0.95; } .bb-o2 { stop-color: var(--orb-glow); stop-opacity: 0.34; } .bb-o3 { stop-color: var(--orb-glow); stop-opacity: 0; }
+.bb-orb { fill: var(--sky-1); stroke: var(--orb); stroke-width: 5; filter: drop-shadow(0 0 16px var(--orb-glow)) drop-shadow(0 0 5px #fff); }
+.bb-clouds ellipse { fill: var(--cloud); opacity: 0.72; }
+.bb-bolts path { fill: none; stroke: #e6dcff; stroke-width: 4; stroke-linejoin: round; opacity: 0; filter: drop-shadow(0 0 10px #a98bff); }
+.bb-far, .bb-far .bb-wall { fill: var(--far); } .bb-near, .bb-near .bb-wall { fill: var(--near); }
+.bb-edge { fill: none; stroke: var(--far-edge); stroke-width: 3; opacity: 0.8; } .bb-near .bb-edge { stroke: var(--near-edge); }
+.bb-hole { fill: var(--hole); } .bb-far .bb-hole { opacity: 0.75; }
+.bb-head { fill: var(--far); } .bb-near .bb-head { fill: var(--near); }
+.bb-dark { fill: var(--hole); } .bb-line { fill: none; stroke: var(--near-edge); stroke-width: 2; opacity: 0.4; }
+.bb-glow { fill: #ff8a3d; opacity: 0.2; filter: blur(8px); }
+.bb-fire { fill: #ff7a2e; } .bb-fire.hot { fill: #ffe08a; }
+.bb-banner .bb-cloth { fill: color-mix(in srgb, var(--c2) 72%, #14061f); } .bb-banner.rival .bb-cloth { fill: #2b55c9; }
+.bb-mark { fill: #ffd98a; opacity: 0.85; }
+.bb-lava { fill: #ff6a24; filter: drop-shadow(0 0 16px #ff4d12); }
+.bb-g1 { stop-color: var(--g1); } .bb-g2 { stop-color: var(--g2); }
+.bb-cracks { fill: none; stroke: var(--crack); stroke-width: 3; stroke-linejoin: round; filter: drop-shadow(0 0 7px var(--crack)); opacity: 0.75; }
+.bb-fog { position: absolute; left: -20%; right: -20%; bottom: -14%; height: 46%; background: radial-gradient(50% 60% at 30% 70%, color-mix(in srgb, var(--orb-glow) 34%, transparent), transparent), radial-gradient(46% 60% at 74% 74%, rgba(120, 160, 255, 0.3), transparent); }
+.bb-ember { position: absolute; left: var(--x); bottom: -8px; width: var(--s); height: var(--s); border-radius: 50%; background: var(--ember); box-shadow: 0 0 8px 1px var(--ember); opacity: 0; }
+.bb-vignette { position: absolute; inset: 0; background: radial-gradient(76% 96% at 50% 46%, transparent 52%, rgba(3, 1, 8, 0.72)); }
+.bb-wave { fill: #12385c; stroke: #7fc4e8; stroke-width: 2; } .bb-wave.w1 { fill: #0d2a49; } .bb-wave.w2 { fill: #081c34; }
+.bb-vortex ellipse { fill: none; stroke: var(--orb-glow); stroke-width: 7; stroke-dasharray: 160 50 60 34; }
+
+.bb-heroe { --sky-2: #2c1450; --sky-3: #8a2f5c; --sky-4: #ef7f4a; --far: #4a2560; --near: #22113a; --g1: #7a4436; --g2: #1c0c18; }
+.bb-inframundo { --sky-1: #040507; --sky-2: #0e2a2a; --sky-3: #1b5c50; --sky-4: #2fa074; --orb: #d6ffe9; --orb-glow: #3fe0a0; --far: #0a1c19; --near: #071412; --near-edge: #2f8f70; --g1: #16332c; --g2: #04090a; --ember: #7dffc4; --crack: #ff6a24; --hole: #030706; --cloud: #030807; }
+.bb-ingenio { --sky-2: #2b120f; --sky-3: #7a2f14; --sky-4: #e0892f; --orb-glow: #ffb13d; --far: #35160f; --near: #1c0a08; --near-edge: #b3602a; --g1: #7a4526; --g2: #1d0c07; }
+.bb-odisea { --sky-1: #03070f; --sky-2: #0b2038; --sky-3: #1f4f73; --sky-4: #4f93ad; --orb: #eefaff; --orb-glow: #7fd0ff; --far: #0a1a2c; --near: #071321; --g1: #16405f; --g2: #061220; --ember: #cfefff; --crack: #7fe0ff; --cloud: #050c17; }
+.bb-primordial { --sky-1: #020108; --sky-2: #12063a; --sky-3: #3a0f7a; --sky-4: #8f2bb5; --orb: #fff; --orb-glow: #c36bff; --near: #0a0420; --g1: #321457; --g2: #080314; --ember: #e2a8ff; --cloud: #05020f; }
+
+/* Modo claro: el mismo lugar al amanecer. Dentro de las ventanas de cine sigue siendo de noche. */
+:root[data-mode='light'] .bb:not(.arena-overlay .bb) {
+  --sky-1: #8f7fd6; --sky-2: #c9a2e0; --sky-3: #ffb9a6; --sky-4: #ffe0a3; --orb: #fffdf2; --orb-glow: #ffc46b; --far: #c9b0dc; --far-edge: #fff1e2; --near: #f0dccd; --near-edge: #fffaf0; --hole: #9a7aa8;
+  --g1: #f3cf9c; --g2: #d69a78; --cloud: #fff4ee; --ember: #ff9a3d;
+}
+:root[data-mode='light'] .bb-inframundo:not(.arena-overlay .bb) { --sky-1: #5d8f8a; --sky-2: #8cc4b4; --sky-3: #bfe8cf; --sky-4: #eafbd9; --orb-glow: #6fe0b0; --far: #6a9c93; --near: #4d7f77; --near-edge: #d9fff0; --hole: #33605a; --g1: #a8d3bd; --g2: #5b9283; }
+:root[data-mode='light'] .bb-odisea:not(.arena-overlay .bb) { --sky-1: #7fb2e0; --sky-2: #a9d5ef; --sky-3: #d8eff7; --sky-4: #fff0d2; --orb-glow: #ffe0a0; --far: #7ea6c4; --g1: #8cc6dc; --g2: #4d8db0; --ember: #fff; }
+:root[data-mode='light'] .bb-odisea:not(.arena-overlay .bb) .bb-wave { fill: #6fb6d6; stroke: #fff; } :root[data-mode='light'] .bb-odisea:not(.arena-overlay .bb) .bb-wave.w1 { fill: #549fc4; } :root[data-mode='light'] .bb-odisea:not(.arena-overlay .bb) .bb-wave.w2 { fill: #3f86ae; }
+:root[data-mode='light'] .bb-primordial:not(.arena-overlay .bb) { --sky-1: #a48af0; --sky-2: #cdb0ff; --sky-3: #f2c9ff; --sky-4: #ffe6f4; --orb-glow: #d39bff; --near: #8c6fc4; --g1: #d8bdf5; --g2: #9a78cf; --ember: #a64dff; }
+:root[data-mode='light'] .bb:not(.arena-overlay .bb) .bb-orb { fill: var(--orb); }
+:root[data-mode='light'] .bb:not(.arena-overlay .bb) .bb-vignette { background: radial-gradient(80% 100% at 50% 46%, transparent 60%, rgba(94, 46, 110, 0.26)); }
+:root[data-mode='light'] .bb:not(.arena-overlay .bb) .bb-bolts { display: none; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .bb-rays { animation: bb-turn 90s linear infinite; }
+  .bb-halo { transform-origin: 600px 128px; animation: bb-pulse 5s ease-in-out infinite; }
+  .bb-clouds ellipse { animation: bb-drift 24s ease-in-out infinite alternate; }
+  .bb-bolts path { animation: bb-bolt 7s linear infinite; } .bb-bolts path + path { animation-delay: -3.1s; }
+  .bb-fire { transform-origin: 0 2px; animation: bb-fire 0.7s ease-in-out infinite alternate; }
+  .bb-glow { animation: bb-pulse 1.6s ease-in-out infinite; }
+  .bb-head { animation: bb-cheer 0.9s ease-in-out infinite alternate; }
+  .bb-banner .bb-cloth { animation: bb-wind 4s ease-in-out infinite; }
+  .bb-cracks, .bb-lava { animation: bb-pulse-o 2.6s ease-in-out infinite; }
+  .bb-ember { animation: bb-ember 7s linear infinite; }
+  .bb-fog { animation: bb-drift 12s ease-in-out infinite alternate; }
+  .bb-wave { animation: bb-sea 5s ease-in-out infinite alternate; } .bb-wave.w1 { animation-duration: 4s; animation-direction: alternate-reverse; } .bb-wave.w2 { animation-duration: 3.2s; }
+  .bb-vortex ellipse { animation: bb-dash 14s linear infinite; }
+  .bb-rock { animation: bb-float 6s ease-in-out infinite; }
+}
+@keyframes bb-turn { to { transform: rotate(360deg); } }
+@keyframes bb-pulse { 50% { transform: scale(1.09); opacity: 0.8; } }
+@keyframes bb-pulse-o { 50% { opacity: 0.4; } }
+@keyframes bb-drift { from { transform: translateX(-26px); } to { transform: translateX(26px); } }
+@keyframes bb-bolt { 0%, 90%, 92.4%, 95%, 100% { opacity: 0; } 91%, 93% { opacity: 1; } }
+@keyframes bb-fire { from { transform: scale(1, 0.9) skewX(-4deg); } to { transform: scale(0.94, 1.12) skewX(5deg); } }
+@keyframes bb-cheer { from { transform: translateY(1.5px); } to { transform: translateY(-3px); } }
+@keyframes bb-wind { 50% { transform: skewX(3deg); } }
+@keyframes bb-ember { 0% { opacity: 0; transform: none; } 12% { opacity: 1; } 100% { opacity: 0; transform: translate(var(--dx), -380px); } }
+@keyframes bb-sea { from { transform: translateX(-26px); } to { transform: translate(26px, 5px); } }
+@keyframes bb-dash { to { stroke-dashoffset: -608; } }
+@keyframes bb-float { 50% { transform: translateY(-9px); } }
+/* En el móvil, solo se mueve lo que más se ve: fuego, ascuas, grietas y olas. Ahorra batería. */
+@media (max-width: 760px) {
+  .bb-clouds ellipse, .bb-head, .bb-halo, .bb-glow, .bb-rays, .bb-banner .bb-cloth { animation: none; }
+  .bb-ember:nth-of-type(2n) { display: none; }
+  .w-aura { filter: none; }
+}

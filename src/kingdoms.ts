@@ -72,12 +72,17 @@ export function realmBuildings(s: GameState, realmId: string): Quest[] {
   return s.quests.filter((q) => q.kingdomId && ids.has(q.kingdomId));
 }
 
+/** Pasos de caminos que aún le faltan a un subreino de Project Zero (0 en los reinos tuyos). */
+const pathStepsLeft = (k: Kingdom | undefined) => k?.sss?.left ?? 0;
+
 /** Progreso de un reino sumando su capital y sus ciudades (la etapa va por construcciones levantadas). */
 export function realmTotals(s: GameState, realmId: string) {
   const all = realmBuildings(s, realmId);
   const built = all.filter((q) => q.completedAt).length;
-  const st = stageFor(built, all.length);
-  return { built, total: all.length, progress: all.length ? built / all.length : 0, stage: st.name, icon: st.icon, cities: citiesOf(s, realmId).length, complete: all.length > 0 && built === all.length };
+  const cities = citiesOf(s, realmId);
+  const total = all.length + cities.reduce((n, c) => n + pathStepsLeft(c), 0);
+  const st = stageFor(built, total);
+  return { built, total, progress: total ? built / total : 0, stage: st.name, icon: st.icon, cities: cities.length, complete: total > 0 && built === total };
 }
 
 export function renameKingdom(s: GameState, id: string, name: string): GameState {
@@ -151,7 +156,8 @@ export function kingdomIdleDays(s: GameState, kingdomId: string, now: number): n
 
 /** Reinos abiertos que llevan 14 días o más sin moverse. */
 export function staleKingdoms(s: GameState, now: number) {
-  return s.kingdoms.filter((k) => !k.closedAt && kingdomIdleDays(s, k.id, now) >= STALE_KINGDOM_DAYS);
+  // los reinos de caminos crecen solos desde Project Zero: no se avisa de ellos
+  return s.kingdoms.filter((k) => !k.closedAt && !k.sss && kingdomIdleDays(s, k.id, now) >= STALE_KINGDOM_DAYS);
 }
 
 /** Un reino «terminado»: cerrado como monumento, o con todo construido (3 o más). */
@@ -192,16 +198,17 @@ export function stageFor(built: number, planned = built) {
 export function kingdomProgress(s: GameState, kingdomId: string) {
   const all = buildings(s, kingdomId);
   const built = all.filter((q) => q.completedAt).length;
-  const progress = all.length ? built / all.length : 0;
-  const st = all.length === 0 && built === 0 ? WASTELAND : STAGES.find((x) => built >= x.min)!;
-  return { built, total: all.length, progress, stage: st.name, icon: st.icon, complete: all.length > 0 && built === all.length };
+  const total = all.length + pathStepsLeft(s.kingdoms.find((k) => k.id === kingdomId));
+  const st = stageFor(built, total);
+  return { built, total, progress: total ? built / total : 0, stage: st.name, icon: st.icon, complete: total > 0 && built === total };
 }
 
 /** Dominio del mapa: construcciones levantadas sobre las planeadas en todos los reinos. */
 export function realmProgress(s: GameState) {
   const all = s.quests.filter((q) => q.kingdomId && s.kingdoms.some((k) => k.id === q.kingdomId));
   const built = all.filter((q) => q.completedAt).length;
-  return { built, total: all.length, progress: all.length ? built / all.length : 0 };
+  const total = all.length + s.kingdoms.reduce((n, k) => n + pathStepsLeft(k), 0);
+  return { built, total, progress: total ? built / total : 0 };
 }
 
 /** Nombre para mostrar junto a una construcción: «Programación · Calculadora» si es una ciudad. */

@@ -3,9 +3,11 @@ import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type 
 import { createPortal } from 'react-dom';
 import { sfx } from '../sfx';
 import { Icon, type IconName } from './Icon';
+import { useBackClose } from '../../back';
 
 /** Ventana centrada con fondo oscurecido. Se cierra con Esc o pulsando fuera. */
 export function Modal({ title, onClose, children, footer }: { title: string; onClose: () => void; children: ReactNode; footer?: ReactNode }) {
+  useBackClose(true, onClose);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
     addEventListener('keydown', onKey);

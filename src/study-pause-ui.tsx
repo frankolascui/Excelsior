@@ -43,9 +43,9 @@ export function StudyPauseControl({ game }: { game: Game }) {
         <p className="study-pause-line">
           {!pause && <button type="button" className="link" onClick={open}><Icon name="pause" /> Pausar las tarjetas (vacaciones)</button>}
           {pause && running && <>
-            <span className="study-pause-on"><Icon name="palm" /> <strong>Tarjetas en pausa</strong> {untilWords(pause.until)}. No se acumulan repasos y tu racha no se rompe.</span>
+            <span className="study-pause-on"><Icon name="palm" /> <strong>{pause.all ? 'Modo descanso' : 'Tarjetas en pausa'}</strong> {untilWords(pause.until)}. No se acumulan repasos y tu racha no se rompe.</span>
             <button type="button" className="link" onClick={open}>Cambiar el final</button>
-            <button type="button" className="link" onClick={resume}>Reanudar hoy</button>
+            <button type="button" className="link" onClick={resume}>{pause.all ? 'Terminar descanso' : 'Reanudar hoy'}</button>
           </>}
           {pause && !running && <>
             <span><Icon name="palm" /> Pausa programada desde el {dayWords(pause.from, today).toLowerCase()} {untilWords(pause.until)}.</span>

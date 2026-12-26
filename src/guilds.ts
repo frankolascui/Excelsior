@@ -2,7 +2,7 @@
 import { useSyncExternalStore } from 'react';
 import type { IconName } from './icon-data';
 import type { GameState, XPTransaction } from './types';
-import { uid } from './game';
+import { shiftDay, uid } from './game';
 import { addTrophy, MVP_TITLE } from './trophies';
 import { canFoundGuild, GUILD_FOUND_LEVEL } from './unlocks';
 import { ADMIN } from './admin';
@@ -182,6 +182,21 @@ export function memberShare(goal: Goal, c: Contribution) {
   return (['deep', 'habits', 'xp'] as Metric[]).filter((m) => goal[m]).map((m) => {
     const cap = Math.ceil(goal[m]! * goal.cap);
     return { metric: m, real: c[m] ?? 0, counted: Math.min(c[m] ?? 0, cap), cap, capped: (c[m] ?? 0) >= cap };
+  });
+}
+
+/** Lo que te toca entre ayer y hoy para que el encargo llegue: lo que falta (sin contar lo tuyo de estos 2 días), entre los que sois y los pares de días que quedan. */
+export function twoDayShare(s: GameState, c: Pick<ChallengeRow, 'goal' | 'starts_at' | 'ends_at'>, contribs: Contribution[], members: number, now: number) {
+  const from = Math.max(new Date(c.starts_at).getTime(), new Date(shiftDay(now, -1)).setHours(0, 0, 0, 0));
+  const rows = { deep: 0, habits: 0, xp: 0 };
+  for (const x of s.sessions) if (x.endedAt >= from) rows.deep += x.minutes;
+  for (const x of s.habitCompletions) if (x.at >= from) rows.habits += 1;
+  for (const x of s.xp) if (x.at >= from) rows.xp += x.amount;
+  const pairs = Math.max(1, Math.ceil((new Date(c.ends_at).getTime() - from) / (2 * 86_400_000)));
+  return challengeProgress(c.goal, contribs).per.filter((p) => !p.done).map((p) => {
+    const have = Math.max(0, Math.round(rows[p.metric]));
+    const need = Math.min(p.cap, Math.max(1, Math.ceil((p.goal - p.counted + Math.min(have, p.counted)) / Math.max(1, members) / pairs)));
+    return { metric: p.metric, have, need };
   });
 }
 

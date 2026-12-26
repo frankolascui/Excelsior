@@ -52,6 +52,7 @@ check(g.habitCompletions.filter((c) => c.habitId === 'sys-salud').length === 3, 
 
 await page.fill('#night-cama', '23:10');
 await page.fill('#night-levantado', '07:05');
+await page.evaluate(() => { document.querySelector('[data-testid="night-clock"]').open = true; });
 await page.fill('#night-h', '7');
 await page.fill('#night-m', '25');
 await page.fill('#night-peso', '70,1');
@@ -97,9 +98,10 @@ await page.click('[data-testid="health-tab-reino"]');
 await page.click('.health-days button:nth-child(5)');
 await page.fill('#night-cama', '23:00');
 await page.fill('#night-levantado', '07:00');
+await page.evaluate(() => { document.querySelector('[data-testid="night-clock"]').open = true; });
 await page.fill('#night-h', '9');
 await page.fill('#night-m', '00');
-await page.click('.night-more summary');
+await page.click('.night-more:not(.night-clock) summary');
 await page.fill('#ph-rem-h', '1');
 await page.click('.night-form button[type=submit]');
 check(await page.isVisible('[data-testid="night-avisos"]') && await page.isVisible('.night-error'), 'si las fases no cuadran con el total, avisa');

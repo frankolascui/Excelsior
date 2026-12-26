@@ -1,0 +1,21 @@
+/* El Daimon: máscara de luz. */
+.daimon { display: block; overflow: visible; }
+.daimon.faded { opacity: 0.45; filter: saturate(0.3); }
+.dm-gold { filter: drop-shadow(0 0 4px #ffcf4a); }
+@media (prefers-reduced-motion: no-preference) {
+  .daimon:not(.faded) .dm-float { animation: dm-float 5s ease-in-out infinite; }
+  .daimon:not(.faded) .dm-tail { transform-origin: 120px 130px; animation: dm-tail 3.4s ease-in-out infinite; }
+  .daimon:not(.faded) .dm-halo { transform-origin: 120px 108px; animation: dm-halo 7s ease-in-out infinite; }
+  .daimon:not(.faded) .dm-ring ellipse { animation: dm-ring 9s linear infinite; }
+  .daimon:not(.faded) .dm-hand { animation: dm-hand 4.2s ease-in-out infinite; } .daimon .dm-hand.l { animation-delay: -2s !important; }
+  .daimon:not(.faded) .dm-eye { animation: dm-blink 8s linear infinite; }
+  .daimon.echo .dm-float { animation: dm-echo 0.7s ease; }
+}
+@keyframes dm-float { 50% { transform: translateY(-7px); } }
+@keyframes dm-tail { 50% { transform: skewX(5deg) scaleY(1.05); } }
+@keyframes dm-halo { 50% { transform: scale(1.05); opacity: 0.75; } }
+@keyframes dm-ring { to { stroke-dashoffset: -256; } }
+@keyframes dm-hand { 50% { transform: translateY(-9px); } }
+@keyframes dm-blink { 0%, 95%, 100% { transform: scaleY(1); } 97% { transform: scaleY(0.08); } }
+@keyframes dm-echo { 40% { transform: scale(1.25); } }
+@keyframes pet-breathe { 50% { transform: scale(1.02, 0.975); } }

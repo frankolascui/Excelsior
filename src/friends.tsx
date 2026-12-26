@@ -11,9 +11,11 @@ import {
   type PublicProfile, type Relation,
 } from './social';
 import { Icon } from './icons';
+import { LeagueBadge, TitleTag } from './duel-ui';
 import { InfoTip } from './infotip';
 import { inviteLink } from './invite';
 import { Fold } from './fold';
+import { useBackClose } from './back';
 
 export function Face({ p, size = 56 }: { p: Pick<PublicProfile, 'name' | 'photo' | 'avatar_index' | 'avatar_name'>; size?: number }) {
   return <AvatarPortrait tier={p.avatar_index} label={initialOf(p.name)} photo={p.photo ?? undefined} size={size} title={p.avatar_name} />;
@@ -36,6 +38,7 @@ function RelationButton({ game, p, rel }: { game: Game; p: PublicProfile; rel: R
 }
 
 export function ProfileDialog({ game, p, onClose }: { game: Game; p: PublicProfile; onClose: () => void }) {
+  useBackClose(true, onClose);
   const { rows } = useSocial();
   const me = useCloud().userId!;
   const rel = relationWith(me, p.user_id, rows);
@@ -49,7 +52,7 @@ export function ProfileDialog({ game, p, onClose }: { game: Game; p: PublicProfi
           <div>
             <h2 id="pf-h">{p.name}</h2>
             <p className="mono tag-line">{p.tag}</p>
-            {p.stats?.title && <p className="title-tag small-text">«{p.stats.title}»</p>}
+            {p.stats?.title && <p><TitleTag name={p.stats.title} /></p>}
             <p className="muted small-text">Nivel {p.level} · {p.avatar_name}{p.mutual ? ` · ${p.mutual} ${p.mutual === 1 ? 'amigo' : 'amigos'} en común` : ''}</p>
           </div>
         </div>
@@ -60,6 +63,7 @@ export function ProfileDialog({ game, p, onClose }: { game: Game; p: PublicProfi
           {(p.stats?.social ?? 1) > 1 && <span><Icon name="attr-conexion" /> Nivel social {p.stats?.social}</span>}
           <span><Icon name="hourglass" /> {p.stats?.deepHours ?? 0} h de Deep Work</span>
           <span><Icon name="crossed-swords" /> {p.stats?.bosses ?? 0} bosses</span>
+          {p.stats?.arena && <LeagueBadge n={p.stats.arena.cups} />}
         </div>
         <div className="row">
           <RelationButton game={game} p={p} rel={rel} />

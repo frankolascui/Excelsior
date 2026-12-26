@@ -57,6 +57,8 @@ const MAP = {
   whirlpool: 'g:whirlwind', tornado: 'g:tornado', lion: 'g:lion', scorpion: 'g:scorpion', eagle: 'g:eagle-emblem', spider: 'g:spider-alt',
   'death-skull': 'g:death-skull', ogre: 'g:ogre', zombie: 'g:shambling-zombie', shark: 'g:shark-jaws', octopus: 'g:octopus', snake: 'g:snake',
   bull: 'g:bull', 'evil-eye': 'g:beast-eye',
+  // Duelo
+  spear: 'g:stone-spear', slash: 'g:crossed-slashes',
   // Premios
   tv: 'g:tv', gamepad: 'g:gamepad', burger: 'g:hamburger', pizza: 'g:pizza-slice', 'ice-cream': 'g:ice-cream-cone', beer: 'g:beer-stein',
   'coffee-cup': 'g:coffee-cup', sleep: 'g:night-sleep', bath: 'g:bathtub', meditation: 'g:meditation', palm: 'g:palm-tree', film: 'g:clapperboard',

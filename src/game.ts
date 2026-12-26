@@ -217,6 +217,11 @@ export function habitSatisfied(s: GameState, h: Habit, now: number): boolean {
   return h.frequency === 'weekly' ? habitWeekCount(s, h.id, now) >= (h.perWeek ?? 1) : isHabitDone(s, h.id, dayKey(now));
 }
 
+const restingInWeek = (s: GameState, ts: number) => {
+  const monday = new Date(`${weekStart(ts)}T12:00:00`).getTime();
+  return Array.from({ length: 7 }, (_, i) => dayKey(shiftDay(monday, i))).some((d) => restingOn(s, d));
+};
+
 /**
  * Racha: días seguidos para los diarios; semanas seguidas cumpliendo el objetivo para los semanales
  * (la semana en curso cuenta solo si ya está cumplida).
@@ -227,8 +232,9 @@ export function habitStreak(s: GameState, habitId: string, now: number): number 
     const need = habit.perWeek ?? 1;
     let cursor = habitWeekCount(s, habitId, now) >= need ? now : shiftDay(now, -7);
     let weeks = 0;
-    while (habitWeekCount(s, habitId, cursor) >= need) {
-      weeks++;
+    for (let i = 0; i < 520; i++) {
+      if (habitWeekCount(s, habitId, cursor) >= need) weeks++;
+      else if (!restingInWeek(s, cursor)) break; // una semana con descanso ni suma ni rompe
       cursor = shiftDay(cursor, -7);
     }
     return weeks;
@@ -265,13 +271,49 @@ export function studyPausedOn(s: GameState, day: string): boolean {
   });
 }
 
+/** ¿Ese día es de «Modo descanso»? (no cuenta nada: ni hábitos, ni racha de días, ni desgaste) */
+export function restingOn(s: GameState, day: string): boolean {
+  return (s.studyPauses ?? []).some((p) => {
+    const last = pauseLastDay(p);
+    return !!p.all && p.from <= day && (last === null || day <= last);
+  });
+}
+
+/** El «Modo descanso» activo hoy, si lo hay. */
+export function currentRest(s: GameState, now: number): StudyPause | null {
+  const p = currentStudyPause(s, now);
+  return p?.all && p.from <= dayKey(now) ? p : null;
+}
+
+/**
+ * Empieza hoy el «Modo descanso» (o le cambia el final). Si había una pausa solo de tarjetas en curso, se cierra
+ * ayer para que los días de antes no protejan el resto de hábitos. Lo que esa pausa (o una programada) cubría
+ * después del descanso se conserva como pausa de tarjetas.
+ */
+export function startRest(s: GameState, until: string | null, now: number): GameState {
+  const today = dayKey(now);
+  const end = until && until < today ? today : until;
+  const cur = currentStudyPause(s, now);
+  if (cur?.all && cur.from <= today) return { ...s, studyPauses: (s.studyPauses ?? []).map((p) => (p.id === cur.id ? { ...p, until: end } : p)) };
+  const others = (s.studyPauses ?? []).flatMap((p) => (p.id !== cur?.id ? [p] : p.from >= today ? [] : [{ ...p, endedOn: today }]));
+  const rest: StudyPause = { id: uid(), from: today, until: end, all: true };
+  const tail: StudyPause[] = [];
+  if (cur && end !== null && (cur.until === null || cur.until > end)) {
+    const next = addDay(end, 1);
+    tail.push({ id: uid(), from: cur.from > next ? cur.from : next, until: cur.until });
+  }
+  return { ...s, studyPauses: [...others, rest, ...tail] };
+}
+
 /** La pausa en curso o la próxima programada (la que aún no ha terminado), si la hay. */
 export function currentStudyPause(s: GameState, now: number): StudyPause | null {
   const today = dayKey(now);
-  return (s.studyPauses ?? []).find((p) => {
+  const open = (s.studyPauses ?? []).filter((p) => {
     const last = pauseLastDay(p);
     return !p.endedOn && (last === null || last >= today) && (last === null || p.from <= last);
-  }) ?? null;
+  });
+  // si dos dispositivos crearon varias, manda el descanso que ya está en marcha
+  return open.find((p) => p.all && p.from <= today) ?? open[0] ?? null;
 }
 
 /** Programa (o empieza hoy) una pausa. Sustituye a la que hubiera pendiente. */
@@ -292,7 +334,10 @@ export function endStudyPause(s: GameState, now: number): GameState {
   const today = dayKey(now);
   const cur = currentStudyPause(s, now);
   if (!cur) return s;
-  const pauses = (s.studyPauses ?? []).flatMap((p) => (p.id !== cur.id ? [p] : p.from >= today ? [] : [{ ...p, endedOn: today }]));
+  // al terminar un descanso se cierran todos los que estén en marcha (puede haber uno por dispositivo)
+  const ends = (p: StudyPause) => p.id === cur.id
+    || (!!cur.all && !!p.all && !p.endedOn && p.from <= today && (pauseLastDay(p) ?? today) >= today);
+  const pauses = (s.studyPauses ?? []).flatMap((p) => (!ends(p) ? [p] : p.from >= today ? [] : [{ ...p, endedOn: today }]));
   return { ...s, studyPauses: pauses };
 }
 
@@ -321,8 +366,8 @@ export function markPauseShifted(s: GameState, id: string, days: number): GameSt
   return { ...s, studyPauses: (s.studyPauses ?? []).map((p) => (p.id === id ? { ...p, shifted: days } : p)) };
 }
 
-/** ¿Ese día no cuenta para el hábito (está en pausa)? Solo afecta al hábito de repasar. */
-export const habitPausedOn = (s: GameState, habitId: string, day: string) => habitId === STUDY_PAUSE_HABIT && studyPausedOn(s, day);
+/** ¿Ese día no cuenta para el hábito? La pausa de tarjetas afecta al de repasar; el «Modo descanso», a todos. */
+export const habitPausedOn = (s: GameState, habitId: string, day: string) => restingOn(s, day) || (habitId === STUDY_PAUSE_HABIT && studyPausedOn(s, day));
 
 /** El día anterior a `ts` que sí cuenta (saltando los días en pausa). */
 export function prevActiveDay(s: GameState, habitId: string, ts: number): number {
@@ -659,6 +704,12 @@ export function addHabit(
   return { ...s, habits: [...s.habits, habit] };
 }
 
+/** El mismo nombre sin contar mayúsculas, tildes ni espacios de más. */
+export const sameName = (a: string, b: string): boolean => {
+  const n = (x: string) => x.normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().replace(/\s+/g, ' ').toLowerCase();
+  return n(a) === n(b);
+};
+
 /** Edita un hábito; los cambios valen para los próximos días (lo ya ganado no cambia). */
 export function updateHabit(s: GameState, id: string, patch: { name?: string; xp?: number; minimum?: string; perDay?: number }): GameState {
   return {
@@ -813,13 +864,17 @@ export function pomodoroStatus(t: ActiveTimer, now: number) {
   return { done, focusLeft, restLeft };
 }
 
-/** Al acabar un pomodoro: lo cuenta y empieza el descanso. */
+/**
+ * Al acabar un pomodoro: lo cuenta y empieza el descanso. El bloque acaba cuando se cumplen sus minutos,
+ * no cuando vuelves a abrir la app: lo que pase después no cuenta como foco.
+ */
 export function pomodoroStep(s: GameState, now: number): GameState {
   const t = s.activeTimer;
   const st = t && pomodoroStatus(t, now);
   if (!t?.pomodoro || !st || (t.phase ?? 'focus') !== 'focus' || st.focusLeft > 0) return s;
   const done = st.done + 1;
-  const next = setPhase(s, 'break', now);
+  const over = timerTotals(t, now).focusMs - done * t.pomodoro.focus * 60_000;
+  const next = setPhase(s, 'break', Math.max(t.phaseStartedAt ?? t.startedAt, now - over));
   return { ...next, activeTimer: { ...next.activeTimer!, pomoDone: done, restMs: t.pomodoro.rest * 60_000 } };
 }
 
@@ -886,9 +941,13 @@ export interface StopResult extends ActionResult {
  * Solo el tiempo de foco da XP; en cuenta atrás, como mucho los minutos objetivo.
  */
 export function stopTimer(s: GameState, now: number): StopResult {
-  const t = s.activeTimer;
+  // si el bloque de Pomodoro ya acabó (app cerrada), se corta ahí antes de contar
+  const t = pomodoroStep(s, now).activeTimer;
   if (!t) return { state: s, xp: 0, session: null };
-  const totals = timerTotals(t, now);
+  // y si el descanso automático terminó hace rato, la sesión acabó con él, no ahora
+  const restEnd = t.phase === 'break' && t.restMs ? (t.phaseStartedAt ?? now) + t.restMs : now;
+  const end = now - restEnd > 5 * 60_000 ? restEnd : now;
+  const totals = timerTotals(t, end);
   let elapsed = Math.floor(totals.focusMs / 60000);
   if (t.targetMinutes > 0) elapsed = Math.min(elapsed, t.targetMinutes);
   const minutes = Math.min(elapsed, XP_RULES.maxSessionMinutes);
@@ -901,7 +960,7 @@ export function stopTimer(s: GameState, now: number): StopResult {
     questId: quest?.id ?? null,
     label: quest?.title ?? t.intent ?? 'Deep Work libre',
     startedAt: t.startedAt,
-    endedAt: now,
+    endedAt: end,
     minutes,
     breakMinutes: Math.floor(totals.breakMs / 60000),
     distractionMinutes: Math.floor(totals.distractionMs / 60000),
@@ -912,9 +971,9 @@ export function stopTimer(s: GameState, now: number): StopResult {
   const amount = minutes * XP_RULES.deepWorkPerMinute;
   let state: GameState = { ...s, activeTimer: null, sessions: [...s.sessions, session] };
   state = withXp(state, {
-    at: now, amount, source: 'deepwork', sourceId: session.id, label: session.label
+    at: end, amount, source: 'deepwork', sourceId: session.id, label: session.label
   });
-  const focus = checkFocusHabit(state, now);
+  const focus = checkFocusHabit(state, end);
   return { state: focus.state, xp: amount + focus.xp, session, capped: elapsed > XP_RULES.maxSessionMinutes || focus.capped };
 }
 

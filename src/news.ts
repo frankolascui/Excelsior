@@ -16,6 +16,41 @@ export interface NewsEntry {
 /** La más nueva primero. Al publicar una versión, añade su entrada arriba y sube APP_VERSION en version.ts. */
 export const NEWS: NewsEntry[] = [
   {
+    version: '4.3', date: '2026-12-26', title: 'Tu Reflejo',
+    groups: [
+      { name: 'Arena', items: [
+        'Duelo contra tu Reflejo: repite tus 3 mejores días, a la misma hora. Guarda tu siguiente título.',
+        'Lo que haces son tus golpes y tú los lanzas: Foco es Lanza, Hábito es Escudo y Misión es Tajo.',
+        'Entrada de cine, segunda fase del Reflejo y un escenario propio para cada saga de bosses.',
+        'Copas y seis ligas, de Bronce a Olimpo.',
+        'Los bosses atacan cada 2 días. Para el golpe y contraatacas.',
+        'Cada boss suelta una reliquia que cambia tu próximo duelo.',
+      ] },
+      { name: 'Equipo', items: [
+        'Tu Daimon: una máscara que toma forma con tus datos y te dice cosas que no sabías de ti.',
+        'Títulos con rareza y fuerza. Cada uno se gana con una hazaña.',
+      ] },
+      { name: 'Social', items: [
+        'Duelos de amigos: reta al fantasma de cualquiera a su ritmo real.',
+        'En el gremio ves tu parte de estos 2 días.',
+      ] },
+      { name: 'Hoy, Misiones y Reinos', items: [
+        'Órdenes de la Arena: los golpes que tienes listos y lo que te viene encima.',
+        'Cada reino o ciudad que llega a Villa te da fuerza en los duelos.',
+        'Tus caminos de Project Zero levantan 6 reinos, uno por ámbito de tu vida, con 20 subreinos.',
+        'Modo descanso para las vacaciones: protege rachas y XP.',
+        '«Ajustar hoy»: atrasa, pasa a mañana o quita bloques si surge un imprevisto.',
+        'El calendario enseña las misiones que vencen cada día.',
+      ] },
+      { name: 'Toda la app', items: [
+        'Se abre sin internet. Lo que hagas se guarda en la nube al volver la conexión.',
+        'El botón «atrás» cierra ventanas, y los campos ya no acercan la pantalla del iPhone.',
+        'Modo claro y barras de progreso rehechos.',
+        'Se retira «Crear con IA» de Academy. Lo que ya creaste sigue ahí.',
+      ] },
+    ],
+  },
+  {
     version: '4.2', date: '2026-12-20', title: 'El Tablón de encargos',
     groups: [
       { name: 'Misiones', items: [

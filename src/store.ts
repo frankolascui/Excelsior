@@ -91,7 +91,7 @@ export function useGame() {
   const prevDefeated = useRef(defeatedIds(state));
   const prevKingdoms = useRef(kingdomBuilt(state));
   const [achieved, setAchieved] = useState<AchievementDef[]>([]);
-  const dismissAchievement = useCallback(() => setAchieved((q) => q.slice(1)), []);
+  const dismissAchievement = useCallback(() => setAchieved([]), []);
 
   const toast = useCallback((text: string, tone: Toast['tone'] = 'xp', ms = 2600) => {
     const id = Date.now() + Math.random();
@@ -118,7 +118,7 @@ export function useGame() {
       outdated: () => toast('Tu partida de la nube es de una versión más nueva. Recarga la página para actualizar la app.', 'info', 9000),
     });
     sync.ready
-      .catch(() => { sfx.error(); toast('No se pudo leer tu partida de la nube', 'info'); })
+      .catch(() => { sfx.error(); toast(navigator.onLine === false ? 'Sin internet: juegas con la copia de este dispositivo y se sube al volver la conexión' : 'No se pudo leer tu partida de la nube', 'info', 4500); })
       .finally(() => setCloudChecked(true));
     return () => {
       sync.stop();

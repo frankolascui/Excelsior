@@ -494,19 +494,19 @@
 @keyframes star-pop { from { transform: scale(0.2); opacity: 0; } 70% { transform: scale(1.25); } to { transform: none; opacity: 1; } }
 .victory-stars-note { margin: -4px 0 0; }
 .arena .log-tag { white-space: nowrap; }
-.arena .trophy-shelf { margin: 4px 0 12px; border: 1px solid var(--line); border-radius: 12px; padding: 8px 12px; background: rgba(255, 255, 255, 0.02); }
-.arena .trophy-shelf summary { cursor: pointer; font-family: var(--display); display: flex; gap: 6px; align-items: center; }
-.arena .trophy-shelf summary .icon { color: #fbbf24; }
-.arena .trophies { list-style: none; margin: 10px 0 6px; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(78px, 1fr)); gap: 10px 8px; }
-.arena .trophy { display: flex; flex-direction: column; align-items: center; gap: 3px; text-align: center; }
-.arena .trophy-plinth {
-  display: grid; place-items: end center; width: 66px; height: 70px; padding-bottom: 6px; border-radius: 10px 10px 4px 4px;
-  background: linear-gradient(180deg, transparent 55%, color-mix(in srgb, var(--tier) 22%, transparent)), rgba(0, 0, 0, 0.25);
-  border-bottom: 3px solid color-mix(in srgb, var(--tier) 60%, #000);
-}
-.arena .trophy-plinth .pixel-boss, .arena .trophy-plinth .boss-art { max-width: 60px; max-height: 62px; }
-.arena .trophy:not(.won) { opacity: 0.55; }
-.arena .trophy-name { font-size: 12px; line-height: 1.15; }
+.arena .tpl-relic { display: flex; align-items: center; justify-content: center; gap: 5px; margin: 0; color: var(--muted); }
+.arena .tpl-relic.got { color: var(--gold); }
+.arena .boss-move { display: flex; gap: 10px; align-items: flex-start; padding: 9px 12px; border-radius: 10px; text-align: left; border: 1px solid rgba(251, 113, 133, 0.35); background: rgba(225, 29, 72, 0.1); }
+.arena .boss-move > div { flex: 1; min-width: 0; }
+.arena .boss-move > .ico { font-size: 24px; color: #fb7185; flex: none; margin-top: 2px; }
+.arena .boss-move p { margin: 0; }
+.arena .boss-move.soon { border-color: #fb7185; }
+.arena .boss-move.parried { border-color: color-mix(in srgb, var(--ok) 45%, transparent); background: color-mix(in srgb, var(--ok) 9%, transparent); }
+.arena .boss-move.parried > .ico { color: var(--ok); }
+.arena .boss-move .move-bar { display: flex; align-items: center; gap: 8px; margin-top: 5px; }
+.arena .move-bar .path-req-bar { flex: 1; }
+.victory-relic { display: flex; align-items: center; gap: 12px; text-align: left; margin: 0 auto; }
+.victory-relic .ico { font-size: 38px; color: var(--gold); filter: drop-shadow(0 0 10px var(--gold)); }
 @media (prefers-reduced-motion: reduce) { .stars-lg .star.on { animation: none; } }
 
 /* Invocar siempre a la vista; sagas plegables (2026-11-17). */

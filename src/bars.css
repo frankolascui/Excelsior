@@ -1,0 +1,58 @@
+/* Barras de progreso (nivel, medidas, requisitos, gremio, logros…): un solo acabado en toda la app.
+   Carril hundido + relleno del tema sin cortes, con brillo arriba, y luz en la punta de la barra de nivel. */
+:root {
+  --bar-track: #15151f;
+  --bar-edge: #323246;
+  --bar-sink: inset 0 1px 3px rgba(0, 0, 0, 0.7);
+  --bar-a: var(--c3);
+  --bar-b: var(--c2);
+  --bar-c: var(--c1);
+  --bar-notch: rgba(0, 0, 0, 0.38);
+  --bar-glow: color-mix(in srgb, var(--c1) 60%, transparent);
+}
+:root[data-mode='light'] {
+  --bar-track: color-mix(in srgb, var(--c3) 13%, #f0edf7);
+  --bar-edge: color-mix(in srgb, var(--c3) 24%, #ddd8ea);
+  --bar-sink: inset 0 1px 2px color-mix(in srgb, var(--c3) 34%, transparent);
+  --bar-c: color-mix(in srgb, var(--c1) 78%, var(--c2)); /* los temas de punta pálida se perdían sobre blanco */
+  --bar-notch: rgba(255, 255, 255, 0.5);
+  --bar-glow: color-mix(in srgb, var(--c2) 45%, transparent);
+}
+
+:is(.xpbar, .attr-bar, .g-bar, .today-bar, .kingdom-next-bar, .path-req-bar, .goal-bar, .achv-bar, .lb-bar),
+.arena .afford-bar {
+  background: var(--bar-track); border: 0; border-radius: 99px;
+  box-shadow: var(--bar-sink), inset 0 0 0 1px var(--bar-edge);
+}
+:is(.xpbar-fill, .attr-bar > div, .g-fill, .today-bar > span, .kingdom-next-bar > span, .path-req-bar > span, .goal-bar > i, .achv-bar > span),
+.lb-row:not(.podium) .lb-bar > span, .arena .afford-bar > div {
+  border-radius: 99px;
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.34), rgba(255, 255, 255, 0) 52%, rgba(0, 0, 0, 0.14)),
+    linear-gradient(90deg, var(--bar-a), var(--bar-b) 55%, var(--bar-c));
+}
+:is(.today-bar, .kingdom-next-bar, .path-req-bar, .achv-bar) { height: 6px; }
+.attr-bar { height: 8px; }
+
+/* ---------- Barra de nivel ---------- */
+.xpbar { position: relative; height: 16px; padding: 3px; overflow: visible; }
+.xpbar-fill { position: relative; min-width: 10px; box-shadow: 0 0 10px var(--bar-glow); }
+/* Diez tramos: se ve de un vistazo cuánto llevas del nivel */
+.xpbar::after {
+  content: ''; position: absolute; inset: 3px; border-radius: 99px; pointer-events: none;
+  background: repeating-linear-gradient(90deg, transparent 0 calc(10% - 2px), var(--bar-notch) calc(10% - 2px) 10%);
+  -webkit-mask: linear-gradient(90deg, #000 98%, transparent 98%); mask: linear-gradient(90deg, #000 98%, transparent 98%);
+}
+/* Punta encendida */
+.xpbar-fill::after {
+  content: ''; position: absolute; z-index: 1; right: -3px; top: 50%; width: 16px; height: 16px; margin-top: -8px; border-radius: 50%;
+  background: radial-gradient(circle, #fff 0 26%, color-mix(in srgb, var(--bar-c) 85%, #fff) 34% 48%, transparent 52%);
+  filter: drop-shadow(0 0 5px var(--bar-c)); animation: bar-tip 2.8s ease-in-out infinite;
+}
+@keyframes bar-tip { 50% { filter: drop-shadow(0 0 10px var(--bar-c)); } }
+.hero-line .xpbar { height: 12px; }
+.hero-line .xpbar-fill::after { width: 13px; height: 13px; margin-top: -6.5px; }
+
+.levelbar-foot { display: flex; justify-content: space-between; gap: 4px 12px; flex-wrap: wrap; }
+.levelbar-foot b { color: var(--fg); font-weight: 700; }
+@media (prefers-reduced-motion: reduce) { .xpbar-fill::after { animation: none; } }

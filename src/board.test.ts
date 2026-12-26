@@ -34,3 +34,19 @@ describe('descripción', () => {
     expect(st.quests[0].description).toBeUndefined();
   });
 });
+
+import { boardBands } from './board';
+describe('orden por fecha', () => {
+  it('cada franja va por la fecha más cercana, también la de sus submisiones', () => {
+    let st = createProfile(emptyState(), 'N', [], now);
+    st = addQuest(st, 'Sin fecha', 'main', now, { impact: 'alto' });
+    st = addQuest(st, 'Lejos', 'main', now + 1, { impact: 'alto', deadline: '2027-01-30' });
+    st = addQuest(st, 'Padre', 'main', now + 2, { impact: 'alto' });
+    const padre = st.quests.find((q) => q.title === 'Padre')!;
+    st = addQuest(st, 'Hija', 'main', now + 3, { parentId: padre.id, deadline: '2026-12-19' });
+    const roots = st.quests.filter((q) => !q.parentId);
+    const b = boardBands(st, roots, now);
+    expect(b.alto.map((c) => c.quest.title)).toEqual(['Padre', 'Lejos', 'Sin fecha']);
+    expect(b.alto[0].seal?.tone).toBe('rose');
+  });
+});

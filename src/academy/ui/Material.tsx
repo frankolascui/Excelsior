@@ -151,7 +151,7 @@ export function MaterialPanel({ topicId, topicTitle }: { topicId: string; topicT
     <div className="stack">
       {!items ? <p className="muted">Cargando material…</p> : (
         <ul className="pages">
-          {items.length === 0 && !error && <li className="empty-state">Aquí va lo tuyo y lo del profesor: sube sus PDF, fotos de la pizarra o Word, o escribe tus apuntes en un documento. Luego «Descargar todo» y me lo pasas para hacerte las hojas.</li>}
+          {items.length === 0 && !error && <li className="empty-state">Aquí va lo tuyo y lo del profesor: sube sus PDF, fotos de la pizarra o Word, o escribe tus apuntes en un documento. Luego pulsa «Descargar todo» y dáselo a tu IA para que te haga las hojas.</li>}
           {byPosition(items).map((m) => {
             const k = kindOf(m);
             return (

@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Icon } from './icons';
 import type { IconName } from './icon-data';
 import { sfx } from './sfx';
+import { useBackClose } from './back';
 
 interface SureReq { title: string; message?: string; confirmLabel?: string; /** Para algo que no es borrar: otro símbolo y botón normal. */ icon?: IconName; resolve: (ok: boolean) => void }
 let show: ((r: SureReq) => void) | null = null;
@@ -21,6 +22,7 @@ export function sureThen(o: Omit<SureReq, 'resolve'>, fn: () => void) {
 export function SureHost() {
   const [req, setReq] = useState<SureReq | null>(null);
   const okRef = useRef<HTMLButtonElement>(null);
+  useBackClose(!!req, () => close(false));
   useEffect(() => {
     show = (r) => setReq(r);
     return () => { show = null; };

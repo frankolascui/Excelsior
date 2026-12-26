@@ -6,7 +6,7 @@ import { avatarInfo, formatNum } from './avatars';
 import { measures } from './measures';
 import type { IconName } from './icon-data';
 import {
-  daysUntil, CUSTOM_LIMITS, dayKey, deepWorkMinutesOnDay, FOCUS_HABIT_RULES, habitAtRisk, habitPausedOn, impactOf, TYPE_IMPACT, habitDayCount, habitStreak, habitWeekCount, habitXp, isHabitDone, levelInfo, QUEST_LABEL, repeatLabel, questXp, shiftDay, totalXp, XP_RULES,
+  addQuest, sameName, daysUntil, CUSTOM_LIMITS, dayKey, deepWorkMinutesOnDay, FOCUS_HABIT_RULES, habitAtRisk, habitPausedOn, impactOf, TYPE_IMPACT, habitDayCount, habitStreak, habitWeekCount, habitXp, isHabitDone, levelInfo, QUEST_LABEL, repeatLabel, questXp, shiftDay, totalXp, XP_RULES,
 } from './game';
 import { CustomizeToggle, InlineEdit, XpEditor, type CustomValue } from './customize';
 import { DatePicker, dayWords, ImpactPicker, RepeatPicker } from './pickers';
@@ -81,7 +81,8 @@ export function LevelBar({ state, compact = false }: { state: GameState; compact
           <div className="xpbar-fill" style={{ width: `${Math.min(100, info.progress * 100)}%` }} />
         </div>
         <div className="levelbar-foot mono">
-          Nivel global · {info.current} / {info.needed} XP · faltan {info.needed - info.current} para nivel {info.level + 1}
+          <span><b>{info.current} / {info.needed}</b> XP</span>
+          <span>Faltan {info.needed - info.current} para el nivel {info.level + 1}</span>
         </div>
       </div>
     </div>
@@ -253,6 +254,16 @@ export function QuestItem({
 }
 
 const TYPES: QuestType[] = ['main', 'daily', 'side'];
+
+/** Crea la misión y, si ya tenías otra pendiente con el mismo nombre, lo dice (sin impedirlo). */
+export function addQuestTold(
+  game: { state: GameState; act: (fn: (s: GameState) => GameState) => unknown; toast: (text: string, tone?: 'xp' | 'info' | 'level', ms?: number) => void },
+  title: string, type: QuestType, opts?: Parameters<typeof addQuest>[4],
+) {
+  const twin = game.state.quests.find((q) => !q.completedAt && sameName(q.title, title));
+  game.act((s) => addQuest(s, title, type, Date.now(), opts));
+  if (twin) game.toast(`Ya tenías «${twin.title}» pendiente: ahora hay dos.`, 'info', 4500);
+}
 
 export function QuickAddQuest({
   onAdd, autoFocus = false, fixedDeadline, compact = false,
@@ -459,7 +470,7 @@ export function HabitItem({
     ? <button type="button" className="habit-open" aria-expanded={open} onClick={() => setOpen(!open)} title="Ver historial"><span className="item-title">{habit.name}</span><Icon name="chevron-down" /></button>
     : <span className="item-title">{habit.name}</span>;
   const pipsEl = perDay > 1 && <DayPips name={habit.name} count={todayCount} max={perDay} onSet={onSetCount} />;
-  const pausedEl = !done && habitPausedOn(state, habit.id, today) && <span className="freq-tag paused-tag" title="Las tarjetas están en pausa: hoy no cuenta como fallado"><Icon name="pause" /> En pausa</span>;
+  const pausedEl = !done && habitPausedOn(state, habit.id, today) && <span className="freq-tag paused-tag" title="Hoy está en pausa: no cuenta como fallado"><Icon name="pause" /> En pausa</span>;
   const freqEl = weekly && <span className={weekDone ? 'freq-tag done' : 'freq-tag'}>{weekCount}/{habit.perWeek} esta semana</span>;
   const weekEl = (
     <span className="week" aria-label="Últimos 7 días">

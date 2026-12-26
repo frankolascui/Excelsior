@@ -4,7 +4,9 @@ import { useFold } from './fold';
 import type { Game } from './screens';
 import { Chest } from './arena';
 import { returnPurchase, shieldsLeft, SHIELD, UNDO_USE_MS, unusedPurchases, usedPurchases } from './economy';
-import { equipTitle, TROPHY_KIND, trophies, unlockedTitles } from './trophies';
+import { TROPHY_KIND, trophies } from './trophies';
+import { TitleTag } from './duel-ui';
+import { navState } from './nav-state';
 import { Glyph, Icon } from './icons';
 import './guilds.css';
 
@@ -19,14 +21,13 @@ export function Inventory({ game }: { game: Game }) {
   const used = usedPurchases(state).slice(0, 12);
   const now = Date.now();
   const list = [...trophies(state)].sort((a, b) => b.at - a.at);
-  const titles = unlockedTitles(state);
   const [tab, setTab] = useState<Tab>(unused === 0 && list.length > 0 ? 'trofeos' : 'cofre');
   return (
     <section className={`panel inventory${fold.cls}`} aria-labelledby="inv-h">
       <header className="panel-head chart-head">
         <div>
           <h3 id="inv-h"><Icon name="chest" /> Inventario</h3>
-          {state.title && <p className="hero-title-tag">«{state.title}»</p>}
+          {state.title && <TitleTag name={state.title} />}
         </div>
         <div className="segmented inv-tabs" role="radiogroup" aria-label="Qué ver">
           <button type="button" role="radio" aria-checked={tab === 'cofre'} className={tab === 'cofre' ? 'seg on' : 'seg'} onClick={() => setTab('cofre')}>
@@ -74,17 +75,7 @@ export function Inventory({ game }: { game: Game }) {
       {tab === 'trofeos' && (
         <>
           <p className="muted small-text">Lo que ganas con otros: tus primeros aliados (1, 3 y 8 amigos), el estandarte de cada encargo de gremio, ser el MVP de un encargo y la corona de la semana entre amigos. Se quedan aunque cambies de gremio.</p>
-          {titles.length > 0 && (
-            <>
-              <p className="eyebrow">Tu título</p>
-              <div className="title-pick" role="radiogroup" aria-label="Título que ven tus amigos">
-                <button type="button" role="radio" aria-checked={!state.title} className={!state.title ? 'title-opt on' : 'title-opt'} onClick={() => act((s) => equipTitle(s, null))}>Sin título</button>
-                {titles.map((t) => (
-                  <button key={t} type="button" role="radio" aria-checked={state.title === t} className={state.title === t ? 'title-opt on' : 'title-opt'} onClick={() => act((s) => equipTitle(s, t))}>{t}</button>
-                ))}
-              </div>
-            </>
-          )}
+          <p className="small-text"><button type="button" className="link" onClick={() => { navState.arenaView = 'equipo'; location.hash = '#arena'; }}>Cambiar tu título</button> <span className="muted">en Arena → Equipo.</span></p>
           {list.length === 0 ? (
             <p className="empty">Aún no tienes trofeos. Añade a tu primer amigo, gana un encargo con tu gremio o termina primero la semana entre tus amigos.</p>
           ) : (

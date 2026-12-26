@@ -269,6 +269,6 @@
 
 /* Profundidad de la vista frontal: cara lateral oscura y máscara de luz. */
 .extrude * { fill: #17141d !important; stroke: none !important; filter: none !important; animation: none !important; }
-.extrude .c-ghost, .mask-shape .c-ghost, .extrude .c-crown, .extrude .smoke, .extrude .embers, .extrude .torch, .extrude .banner, .extrude .shadow, .extrude .light-pool, .extrude .pole, .extrude .dust { display: none; }
+.extrude .c-ghost, .mask-shape .c-ghost, .extrude .c-crown, .extrude .c-sparkles, .extrude .c-spark, .extrude .smoke, .extrude .embers, .extrude .torch, .extrude .banner, .extrude .shadow, .extrude .light-pool, .extrude .pole, .extrude .dust { display: none; }
 .mask-shape * { fill: #fff !important; stroke: none !important; filter: none !important; animation: none !important; }
 .mask-shape .window, .mask-shape .forge, .mask-shape .torch, .mask-shape .smoke, .mask-shape .embers, .mask-shape .shadow, .mask-shape .light-pool, .mask-shape .banner, .mask-shape .sign-mug, .mask-shape .pole { display: none; }

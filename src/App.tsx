@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { SureHost } from './confirm';
+import { onLayer, useBackClose } from './back';
 import { HealthHandoff, hasHealthHandoff } from './health-handoff';
 import { APP_VERSION, APP_VERSION_LABEL } from './version';
 import { AchievementPopup } from './achievements-ui';
@@ -11,6 +12,7 @@ import { addHabit, deleteHabit, hasSeenTour, levelInfo, markTour, totalXp, xpFor
 import { avatarInfo } from './avatars';
 import { isMuted, setMuted, sfx } from './sfx';
 import { Arena, CoinBadge } from './arena';
+import { useDuelWatch } from './duel-ui';
 import { AmbientDock } from './ambient-ui';
 import { NewsGate, VersionButton } from './news-ui';
 import { latestVersion, loadNewsSeen, markNewsSeen } from './news';
@@ -83,6 +85,7 @@ export default function App() {
   const [ritual, setRitual] = useState(false);
   const [sheet, setSheet] = useState<'more' | null>(null);
   const [folded, setFolded] = useState(loadFolded);
+  useBackClose(!!sheet, () => setSheet(null));
   // Cerrada, la barra asoma al llevar el cursor al borde izquierdo y se esconde poco después de quitarlo.
   const [peek, setPeek] = useState(false);
   const peekTimer = useRef<number>(0);
@@ -112,6 +115,8 @@ export default function App() {
   useEffect(() => onReviewRequest(() => setReview(true)), []);
   const avatar = avatarInfo(state, Date.now());
   const alerts = useSocialAlerts(game);
+  useDuelWatch(game, !!state.profile && (!cloud.email || game.cloudChecked));
+  useBackClose(!!game.levelUp, game.dismissLevelUp);
 
   const closeBlocked = !!tour || ritual || review || !!game.levelUp || !!game.conflict || handoff || !introSeen || !!(cloud.email && !game.cloudChecked) || !state.profile;
 
@@ -174,14 +179,17 @@ export default function App() {
   useEffect(() => {
     const onHash = () => setTab(tabFromHash());
     window.addEventListener('hashchange', onHash);
-    return () => window.removeEventListener('hashchange', onHash);
+    window.addEventListener('popstate', onHash);
+    return () => { window.removeEventListener('hashchange', onHash); window.removeEventListener('popstate', onHash); };
   }, []);
 
   function go(to: Tab) {
     const t = alias(to);
     setTab(t);
     try {
-      history.replaceState(null, '', `#${t}`);
+      // Cada sección es una entrada del historial: «atrás» vuelve a la anterior. Desde una ventana, ocupa la suya.
+      // Ya estás en esa sección con una ventana encima: al cerrarse, la ventana retira su entrada.
+      if (!(onLayer() && location.hash === `#${t}`)) history[onLayer() || location.hash === `#${t}` ? 'replaceState' : 'pushState'](null, '', `#${t}`);
     } catch {
       /* sin historial disponible */
     }
@@ -257,7 +265,7 @@ export default function App() {
     return (
       <button
         key={t.id} className={`nav-item${extra}${tab === t.id ? ' on' : ''}${open ? '' : ' locked'}`} aria-current={tab === t.id ? 'page' : undefined}
-        onClick={() => { go(t.id); setSheet(null); }} title={open ? `${t.label} · Ctrl + ↑ / ↓ para cambiar de sección` : `Se desbloquea en el nivel ${unlockLevel(t.id)}`}
+        onClick={() => { if (t.id === tab) dispatchEvent(new CustomEvent('excelsior:tab-again', { detail: t.id })); go(t.id); setSheet(null); }} title={open ? `${t.label} · Ctrl + ↑ / ↓ para cambiar de sección` : `Se desbloquea en el nivel ${unlockLevel(t.id)}`}
       >
         <span className="nav-glyph" aria-hidden="true"><Icon name={open ? t.glyph : 'lock'} /></span>
         <span className="nav-label">{t.label}</span>
@@ -421,6 +429,7 @@ export default function App() {
             ) : (
               <button className="primary big" onClick={game.dismissLevelUp} autoFocus>Seguir</button>
             )}
+            {(newlyUnlocked.length > 0 || avatar.ready) && <button className="ghost" onClick={game.dismissLevelUp}>Luego</button>}
           </div>
         </div>
       )}

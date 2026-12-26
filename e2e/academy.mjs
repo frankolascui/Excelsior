@@ -185,6 +185,7 @@ await page.click('[data-testid="open-health"]');
 await page.click('[data-testid="found-health"]');
 await page.fill('#night-cama', '23:00');
 await page.fill('#night-levantado', '07:00');
+await page.evaluate(() => { document.querySelector('[data-testid="night-clock"]').open = true; });
 await page.fill('#night-h', '7');
 await page.click('button:has-text("Apuntar la noche")');
 await page.waitForTimeout(2500);

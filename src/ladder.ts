@@ -2,7 +2,7 @@
 // semana de consolidar o de auditoría, sin nada nuevo. Regla del 80 %: si al acabar la semana algún hábito
 // queda por debajo, no se sube y la semana se repite; el calendario se corre solo en vez de hundirse.
 import type { GameState, Habit, HabitLadder, LadderStep } from './types';
-import { addHabit, dayKey, studyPausedOn, habitDayCount, isHabitDone, MINIMUM_MAX, shiftDay, uid, weekStart } from './game';
+import { addHabit, dayKey, restingOn, studyPausedOn, habitDayCount, isHabitDone, MINIMUM_MAX, shiftDay, uid, weekStart } from './game';
 
 export const LADDER_RULES = {
   pct: 0.8, // mínimo de cada hábito en la semana para subir
@@ -74,8 +74,8 @@ function enterStep(s: GameState, step: LadderStep, now: number): GameState {
  * Cuánto cumpliste cada hábito en la semana que empieza en `monday` (hasta `until`, sin incluir ese día,
  * para medir la semana en curso). Diarios: días hechos / días; semanales: veces / meta (proporcional si
  * el hábito nació a mitad de semana). Se saltan los que nacieron el viernes o después: aún no cuentan.
- * `from`: la semana en que creaste la escalera solo cuenta desde ese día. Los días de vacaciones de las
- * tarjetas no cuentan para el hábito de Academy (ni suman ni fallan).
+ * `from`: la semana en que creaste la escalera solo cuenta desde ese día. Los días en pausa o de descanso
+ * no cuentan (ni suman ni fallan).
  */
 export function weekPcts(s: GameState, monday: string, until?: string, from?: string): { habit: Habit; pct: number; done: number; need: number }[] {
   const start = noon(monday);
@@ -85,7 +85,7 @@ export function weekPcts(s: GameState, monday: string, until?: string, from?: st
   for (const h of s.habits) {
     const born = dayKey(h.createdAt);
     if (born > dayKey(shiftDay(noon(first), 3))) continue;
-    const counted = days.filter((d) => d >= born && !(h.system === 'academy' && studyPausedOn(s, d)));
+    const counted = days.filter((d) => d >= born && !(restingOn(s, d) || (h.system === 'academy' && studyPausedOn(s, d))));
     if (counted.length === 0) continue;
     if (h.frequency === 'weekly') {
       const need = Math.max(1, Math.ceil(((h.perWeek ?? 1) * counted.length) / 7));
@@ -120,6 +120,8 @@ export function advanceLadder(s: GameState, now: number): GameState {
     const week = L.week!;
     const pcts = weekPcts(st, week, undefined, week === L.startedOn ? L.createdOn : undefined);
     const below = pcts.filter((x) => x.pct < LADDER_RULES.pct).map((x) => x.habit.name);
+    // semana entera de descanso o pausa: ni sube ni repite
+    if (!pcts.length && Array.from({ length: 7 }, (_, i) => dayKey(shiftDay(noon(week), i))).some((d) => restingOn(st, d))) { L.week = nextMonday(week); continue; }
     const step = L.steps[L.current];
     const next = L.steps[L.current + 1];
     let result: 'up' | 'repeat' | 'full' = below.length ? 'repeat' : 'up';

@@ -1,6 +1,6 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { createCards, deleteExam, getExam, listSubjects, listTopics, updateExam } from '../study/api';
-import { generateCards, type AiCard } from '../study/ai';
+import { AI_ON, generateCards, type AiCard } from '../study/ai';
 import { correctionPrompt, examStatus, formatClock, formatGrade, gradeFromCorrection } from '../study/exams';
 import { routeToHash } from '../study/logic';
 import type { Exam, Subject, Topic } from '../study/types';
@@ -191,7 +191,7 @@ function Correct({ exam, subjectName, onSave }: { exam: Exam; subjectName: strin
           </div>
         </li>
       </ol>
-      <textarea className="correction-input" rows={8} value={correction} placeholder="Pega la corrección de Claude…"
+      <textarea className="correction-input" rows={8} value={correction} placeholder="Pega la corrección de tu IA…"
         onChange={(e) => {
           setCorrection(e.target.value);
           const g = gradeFromCorrection(e.target.value);
@@ -217,7 +217,7 @@ function Result({ exam }: { exam: Exam }) {
       {exam.correction.trim()
         ? <article className="paper"><Md text={exam.correction} /></article>
         : <p className="empty-state">Guardaste solo la nota.</p>}
-      {exam.correction.trim() && <FailCards exam={exam} />}
+      {AI_ON && exam.correction.trim() && <FailCards exam={exam} />}
       <Details exam={exam} />
     </div>
   );

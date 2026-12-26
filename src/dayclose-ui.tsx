@@ -1,7 +1,7 @@
 // Panel de cierre del día: se abre solo en la franja que elijas (por defecto 20–23) y cierra todo de una pasada.
-import { useEffect, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { Game } from './screens';
-import { completeQuest, dayKey, isHabitDone, shiftDay, stopTimer, toggleHabit } from './game';
+import { restingOn, completeQuest, dayKey, isHabitDone, shiftDay, stopTimer, toggleHabit } from './game';
 import { sfx } from './sfx';
 import { Icon } from './icons';
 import { addBlockFor } from './life';
@@ -15,6 +15,7 @@ import { SleepClockCard } from './health-diary-ui';
 import { openSystemHabit } from './nav-state';
 import { TimeGrid } from './agenda-ui';
 import { shortDate, useNow } from './ui';
+import { useBackClose } from './back';
 
 const STEPS = ['Hoy', 'Mañana', 'Tú', 'Sueño'] as const;
 
@@ -34,6 +35,9 @@ export function DayClosePanel({ game, auto, onClose, onDismiss }: { game: Game; 
   const [picking, setPicking] = useState(false);
   const [times, setTimes] = useState<Record<string, string>>({});
   const last = step === steps.length - 1;
+  const card = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => { card.current?.scrollTo({ top: 0 }); }, [step]); // cada paso empieza por su título
+  useBackClose(!auto, onDismiss);
 
   const pending = pendingToday(state, now);
   const habits = habitsToClose(state, now);
@@ -61,7 +65,7 @@ export function DayClosePanel({ game, auto, onClose, onDismiss }: { game: Game; 
 
   return (
     <div className="dc-overlay" role="dialog" aria-modal="true" aria-labelledby="dc-h" data-testid="dayclose-panel">
-      <div className={`overlay-card dc-card${step === 1 ? ' wide' : ''}`}>
+      <div ref={card} className={`overlay-card dc-card${step === 1 ? ' wide' : ''}`}>
         <div className="dc-bars" aria-hidden="true">
           {steps.map((s, i) => <span key={s} className={i < step ? 'on done' : i === step ? 'on' : ''} />)}
         </div>
@@ -239,7 +243,7 @@ export function DayCloseGate({ game, blocked }: { game: Game; blocked: boolean }
   }, [closing, now, timer]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (closing || blocked) return;
-    const check = () => { if (shouldAutoOpen(game.state, Date.now(), loadWindow(), loadDismissed(), healthSettings())) { setAuto(true); setClosing(true); } };
+    const check = () => { if (!restingOn(game.state, dayKey(Date.now())) && shouldAutoOpen(game.state, Date.now(), loadWindow(), loadDismissed(), healthSettings())) { setAuto(true); setClosing(true); } };
     check();
     const id = setInterval(check, 60_000);
     return () => clearInterval(id);

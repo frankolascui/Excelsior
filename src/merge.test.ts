@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { addHabit, emptyState, toggleHabit, addQuest } from './game';
+import { addHabit, emptyState, toggleHabit, addQuest, completeQuest, totalXp } from './game';
 import { deepEq, mergeStates } from './merge';
 import type { GameState } from './types';
 
@@ -74,5 +74,45 @@ describe('unir partidas de dos dispositivos', () => {
     const a = mergeStates({ ...base, newsSeen: '3.0' }, { ...base, newsSeen: '3.1' }, { ...base, newsSeen: '3.0.1' });
     expect(a.conflicts).toEqual([]);
     expect(a.state.newsSeen).toBe('3.1');
+  });
+
+  it('la misma misión hecha en los dos dispositivos (uno sin internet) no pregunta ni da el XP dos veces', () => {
+    const base = addQuest(addQuest(base0(), 'Informe', 'main', NOW), 'Pan', 'daily', NOW);
+    const [a, b] = base.quests;
+    const local = completeQuest(base, a.id, NOW + 1000).state;
+    const remote = completeQuest(completeQuest(base, a.id, NOW + 5000).state, b.id, NOW + 6000).state;
+    for (const r of [mergeStates(base, local, remote), mergeStates(base, remote, local)]) {
+      expect(r.conflicts).toEqual([]);
+      expect(r.state.quests.map((q) => q.completedAt)).toEqual([NOW + 1000, NOW + 6000]);
+      expect(totalXp(r.state)).toBe(totalXp(remote));
+    }
+  });
+
+  it('si esa misión se repite, sale una sola copia para la próxima vez', () => {
+    const base = addQuest(base0(), 'Regar', 'daily', NOW, { repeat: [0, 1, 2, 3, 4, 5, 6] });
+    const id = base.quests[0].id;
+    const local = completeQuest(base, id, NOW + 1000).state;
+    const remote = completeQuest(base, id, NOW + 5000).state;
+    const r = mergeStates(base, local, remote);
+    expect(r.conflicts).toEqual([]);
+    expect(r.state.quests.filter((q) => !q.completedAt)).toHaveLength(1);
+    expect(r.state.quests.some((q) => q.id === r.state.quests.find((x) => x.id === id)!.spawnedId)).toBe(true);
+    expect(totalXp(r.state)).toBe(totalXp(local));
+  });
+
+  it('hecha en días distintos, con otro XP o con la copia ya cambiada: pregunta, no elige por ti', () => {
+    const base = addQuest(base0(), 'Regar', 'daily', NOW, { repeat: [0, 1, 2, 3, 4, 5, 6] });
+    const id = base.quests[0].id;
+    const local = completeQuest(base, id, NOW + 1000).state;
+    const otherDay = completeQuest(base, id, NOW + 86_400_000).state;
+    const done = completeQuest(base, id, NOW + 5000).state;
+    const copy = done.quests.find((q) => q.id === id)!.spawnedId!;
+    const edited = { ...done, quests: done.quests.map((q) => (q.id === copy ? { ...q, title: 'Regar el balcón' } : q)) };
+    const copyDone = completeQuest(done, copy, NOW + 9000).state;
+    const richer = { ...done, xp: done.xp.map((t) => ({ ...t, amount: t.amount + 5 })) };
+    for (const other of [otherDay, edited, copyDone, richer]) {
+      expect(mergeStates(base, local, other).conflicts.length).toBeGreaterThan(0);
+      expect(mergeStates(base, other, local).conflicts.length).toBeGreaterThan(0);
+    }
   });
 });

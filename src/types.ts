@@ -48,8 +48,9 @@ export interface Quest {
   /**
    * Camino de Project Zero (ver sss-paths.ts). Sin `stepId` es la misión del camino; con `stepId`, la submisión
    * del paso actual. `practiceId` = fila de sss_today que guardó esta repetición al completarse.
+   * `repeat` (solo en la del camino) = repetición del último paso, para el siguiente que aceptes.
    */
-  sss?: { goalId: string; stepId?: string; practiceId?: string };
+  sss?: { goalId: string; stepId?: string; practiceId?: string; repeat?: number[] };
 }
 
 /**
@@ -230,6 +231,11 @@ export interface Kingdom {
   closedAt?: number;
   /** Si tiene, es una ciudad de ese reino (p. ej. «Calculadora» dentro de «Programación»). Sin él, es un reino. */
   parentId?: string;
+  /**
+   * Crece solo con los caminos de Project Zero (sss-paths.ts): `block` = uno de los 6 reinos de la vida; `area` = uno
+   * de sus subreinos, con `left` pasos por superar. `goalId` = reino por camino (formato del 20-dic, se convierte solo).
+   */
+  sss?: { block?: string; area?: string; left?: number; goalId?: string };
 }
 
 /** Meta personal medible (dinero, peso, personas…) que se exige para desbloquear un avatar. */
@@ -285,13 +291,61 @@ export interface Boss {
   reward: number; // monedas al derrotarlo
   /** Plantilla de la escalera de bosses (hidra, medusa…). Sin ella (partidas antiguas o bosses propios) se busca por nombre. */
   templateId?: string;
-  /** Reglas de combate: 2 = habilidades, puntos débiles y críticos. Sin él (bosses antiguos), solo suma daño. */
-  rules?: 2;
+  /**
+   * Reglas de combate: 3 = ataca cada 2 días y tú lo paras (2026-12-25); 2 = habilidad pasiva. Las dos con punto
+   * débil y críticos. Sin él (bosses antiguos), solo suma daño.
+   */
+  rules?: 2 | 3;
+  /** Con qué se para cada ataque (rota en este orden). Se fija al invocarlo. */
+  moves?: DuelStat[];
+}
+
+export type DuelStat = 'foco' | 'habitos' | 'misiones';
+
+export interface DuelResult {
+  won: boolean;
+  /** Día (YYYY-MM-DD) en que se decidió. */
+  day: string;
+  coins: number;
+  cups: number;
+}
+
+/** Un golpe del rival: qué día del duelo, a qué hora y con qué. */
+export interface DuelStrike { id: string; day: number; min: number; kind: DuelStat; value: number; label: string }
+
+/** Duelo de la Arena (duel.ts): contra tu Reflejo o contra el fantasma de un amigo. */
+export interface Duel {
+  id: string;
+  kind: 'reflejo' | 'fantasma';
+  createdAt: number;
+  startDay: string;
+  /** Lo que hará el rival, fijado al empezar. Sin guion = duelo de las reglas antiguas. */
+  script?: DuelStrike[];
+  /** Los días tuyos que repite el Reflejo (null = día suave de inicio). */
+  mirror?: (string | null)[];
+  hp?: number;
+  /** Los golpes que has lanzado y cuándo (deeds.ts da sus ids). */
+  plays?: { id: string; at: number }[];
+  /** Fuerza de tus reinos al empezar (%). */
+  army: number;
+  /** Fuerza de tu Daimon y tu título al empezar (%). */
+  boost?: Record<DuelStat, number>;
+  /** Boss cuya reliquia llevas equipada. */
+  relic?: string;
+  /** Reflejo: título que lleva puesto y forma (1–3; 4 = Más allá). */
+  avatarId?: string;
+  form?: number;
+  formName?: string;
+  friend?: { id: string; name: string; tier: number; cups: number };
+  /** Tus copas al empezar (solo contra amigos). */
+  myCups?: number;
+  result?: DuelResult;
 }
 
 /**
  * Una pausa de las tarjetas (vacaciones). Cubre del día `from` al `until` (incluidos; null = hasta reanudarla).
  * `endedOn`: día en que la reanudaste antes de tiempo (ese día ya no está en pausa).
+ * `all`: «Modo descanso»: además de las tarjetas, no cuentan el resto de hábitos, la racha de días ni el desgaste.
  * `shifted`: días que se movieron las fechas de repaso al terminar (sin campo = aún sin mover).
  */
 export interface StudyPause {
@@ -300,6 +354,7 @@ export interface StudyPause {
   until: string | null;
   endedOn?: string;
   shifted?: number;
+  all?: boolean;
 }
 
 export interface GameState {
@@ -318,12 +373,22 @@ export interface GameState {
   kingdoms: Kingdom[];
   /** Reino de la Salud (V3): obras levantadas por constancia. Las noches viven aparte (health.ts). */
   health?: { works: { id: string; kind: 'templo' | 'reloj' | 'palestra' | 'balanza'; week: string; at: number }[] };
+  /** Área que elegiste para un camino de Project Zero (goalId → área, ver areas.ts). Sin entrada, la propuesta. */
+  pathAreas?: Record<string, string>;
   goals: Goal[];
   /** Plantillas de misión propias (las prehechas viven en el código). */
   questTemplates?: QuestTemplate[];
   rewards: Reward[];
   purchases: Purchase[];
   bosses: Boss[];
+  /** Duelos de la Arena, en orden (2026-12-25). */
+  duels?: Duel[];
+  /** El Daimon (id 'daimon') y su nombre. Los demás ids son mascotas antiguas, que ya no se usan. */
+  pets?: { id: string; day: string; name?: string }[];
+  /** Lo que llevas equipado para el próximo duelo. El título va en `title`. */
+  loadout?: { relic?: string; pet?: string };
+  /** Reliquias conseguidas (una por boss vencido): se apuntan para no perderlas si borras el boss. */
+  relicsSeen?: { id: string }[];
   /** Tutoriales ya vistos ('intro', 'reinos', 'arena', 'gremios'). Viaja con la partida, no con el dispositivo. */
   tours?: string[];
   /** Última versión cuyo aviso de novedades ya viste. Viaja con la partida. */
