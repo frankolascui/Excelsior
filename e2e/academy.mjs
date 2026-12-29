@@ -114,17 +114,17 @@ const game = (page) => page.evaluate(() => JSON.parse(localStorage.getItem('exce
 const page = await login({ width: 1280, height: 900 });
 await page.evaluate(() => { location.hash = '#deepwork'; });
 await page.click('[data-testid="tab-academy"]');
-await page.waitForSelector('[data-testid="academy-panel"] .shelf', { timeout: 8000 });
+await page.waitForSelector('[data-testid="academy-panel"] .home', { timeout: 8000 });
 check((await page.locator('[data-testid="academy-panel"]').boundingBox()).width > 900, 'Academy usa todo el ancho en escritorio');
 check(page.url().includes('#academy'), 'la pestaña Academy tiene su dirección (#academy)');
 check(await page.isVisible('[data-testid="study-strip"]'), 'encima, la franja del juego: racha y hábito');
 await page.waitForSelector('.today-num:has-text("3 tarjetas")', { timeout: 8000 });
-check(true, 'la estantería dice cuántas tocan hoy (repaso y nuevas)');
-// Al volver a la estantería, «Hoy» sale al instante con lo último calculado (sin esperar a la base de datos).
+check(true, 'Hoy de Academy dice cuántas tocan hoy (repaso y nuevas)');
+// Al volver, «Hoy» sale al instante con lo último calculado (sin esperar a la base de datos).
 await page.evaluate(() => { location.hash = '#hoy'; });
 await page.waitForSelector('.nav');
 await page.evaluate(() => { location.hash = '#academy/'; });
-await page.waitForSelector('[data-testid="academy-panel"] .shelf', { timeout: 8000 });
+await page.waitForSelector('[data-testid="academy-panel"] .home', { timeout: 8000 });
 check(await page.isVisible('.today-num:has-text("3 tarjetas")') && await page.locator('[data-testid="today-loading"]').count() === 0, '«Hoy» de Academy sale sin retraso al volver');
 let g = await game(page);
 check(g.habits.some((h) => h.system === 'academy'), 'abrir Academy con cuenta crea el hábito «Estudiar»');
@@ -149,11 +149,12 @@ const s = g.sessions.find((x) => x.study);
 check(s && s.study.cards === 3 && s.study.cleared, 'el repaso se guarda como Deep Work de estudio');
 check(g.habitCompletions.some((c) => c.habitId === 'sys-academy'), 'vaciar la cola marca el hábito del día');
 check(g.xp.some((t) => t.sourceId.startsWith('study-clear:')), 'y da el bonus de cola vacía');
-check(await page.isVisible('[data-testid="study-strip"]:has-text("Hábito de hoy cumplido")'), 'la franja lo celebra');
 await page.screenshot({ path: `${out}/academy-03-hecho.png` });
 
 // La carpeta de la asignatura, las estadísticas y el ajuste de FSRS: Academy entera, sin salir del juego.
 await page.click('.review-done a:has-text("Volver")');
+check(await page.waitForSelector('[data-testid="study-strip"]:has-text("Hábito cumplido")', { timeout: 5000 }).then(() => true, () => false), 'la franja lo celebra');
+await page.click('.acad-nav-tabs a:has-text("Asignaturas")');
 await page.click('.binder-cover:has-text("Matemáticas")');
 await page.waitForSelector('text=Derivadas', { timeout: 5000 });
 check(page.url().includes('#academy/a/s1'), 'la carpeta de la asignatura se abre dentro de Deep Work');
@@ -168,9 +169,9 @@ await page.waitForSelector('.review-cta strong:text-is("0")', { timeout: 5000 })
 check(db.study_cards.filter((c) => c.topic_id === 't1').length === 0, '«Borrar todas las tarjetas» vacía el tema');
 await page.goBack();
 await page.waitForSelector('.shelf', { timeout: 5000 });
-check(true, '«atrás» del navegador vuelve a la estantería');
+check(true, '«atrás» del navegador vuelve a las asignaturas');
 await page.evaluate(() => { location.hash = '#academy/estadisticas'; });
-await page.waitForSelector('.acad h1:has-text("Estadísticas"), .acad .section-title', { timeout: 5000 });
+await page.waitForSelector('.acad h1:has-text("Progreso"), .acad .section-title', { timeout: 5000 });
 await page.screenshot({ path: `${out}/academy-06-estadisticas.png` });
 await page.evaluate(() => { location.hash = '#academy/ajustar'; });
 await page.waitForSelector('.tune', { timeout: 5000 });

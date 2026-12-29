@@ -10,6 +10,7 @@ import { clearGuild } from './guilds';
 import { clearInvite } from './invite';
 import { sfx } from './sfx';
 import { Icon } from './icons';
+import { clearMentor } from './academy/study/mentor';
 import { clearDraft, clearHealthLocal } from './health-store';
 
 export const DELETE_WORD = 'BORRAR';
@@ -44,6 +45,7 @@ export function DeleteAccount({ game }: { game: Game }) {
     clearSocial();
     clearGuild();
     clearInvite();
+    clearMentor();
     clearHealthLocal(); // las noches de este navegador (las de la nube se van con la cuenta)
     clearDraft();
     game.reset(); // y la partida de este dispositivo

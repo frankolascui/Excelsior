@@ -18,7 +18,8 @@ export const STATUS_LABEL: Record<ExamStatus, string> = {
 };
 
 /** La pestaña Simulacros de una asignatura: la lista, la evolución de notas e importar. */
-export function ExamsPanel({ subjectId, topics }: { subjectId: string; topics: Topic[] }) {
+export function ExamsPanel({ subjectId, topics, topicId }: { subjectId: string; topics: Topic[]; /** Solo los que entran en este tema. */ topicId?: string }) {
+  const covers = (e: ExamSummary) => !topicId || !e.topic_ids.length || e.topic_ids.includes(topicId);
   const [exams, setExams] = useState<ExamSummary[] | null>(null);
   const [importing, setImporting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -27,12 +28,13 @@ export function ExamsPanel({ subjectId, topics }: { subjectId: string; topics: T
   useEffect(() => { reload(); }, [subjectId]);
 
   const topicName = new Map(topics.map((t, i) => [t.id, `${i + 1}`]));
-  const trend = exams ? gradeTrend(exams) : [];
+  const shown = exams?.filter(covers) ?? null;
+  const trend = shown ? gradeTrend(shown) : [];
 
   return (
     <div className="stack">
       <header className="topic-head">
-        <h2>Simulacros</h2>
+        {topicId ? <span className="muted small">Los que entran en este tema</span> : <h2>Simulacros</h2>}
         <button className="ghost" onClick={() => { setImporting(true); sfx.open(); }}><Icon name="download" /> Importar simulacro</button>
       </header>
 
@@ -48,16 +50,16 @@ export function ExamsPanel({ subjectId, topics }: { subjectId: string; topics: T
         </div>
       )}
 
-      {!exams ? (
+      {!shown ? (
         <p className="muted">{error ?? 'Cargando simulacros…'}</p>
       ) : (
         <ul className="pages">
-          {exams.length === 0 && (
+          {shown.length === 0 && (
             <li className="empty-state">
               Aún no hay simulacros. Pide uno a tu IA («hazme un simulacro de…») y pega aquí el texto o suelta el archivo .md.
             </li>
           )}
-          {exams.map((e) => {
+          {shown.map((e) => {
             const st = examStatus(e);
             const ts = e.topic_ids.map((id) => topicName.get(id)).filter(Boolean);
             return (
@@ -87,7 +89,7 @@ export function ExamsPanel({ subjectId, topics }: { subjectId: string; topics: T
       )}
 
       {importing && (
-        <ImportExam subjectId={subjectId} topics={topics} onClose={() => setImporting(false)}
+        <ImportExam subjectId={subjectId} topics={topics} initial={topicId ? [topicId] : []} onClose={() => setImporting(false)}
           onDone={(id) => { setImporting(false); location.hash = routeToHash({ view: 'simulacro', subjectId, examId: id }); }} />
       )}
       {error && <p className="error">{error}</p>}
@@ -96,12 +98,12 @@ export function ExamsPanel({ subjectId, topics }: { subjectId: string; topics: T
 }
 
 /** Ventana para meter un simulacro: soltar el .md o pegar el texto, y elegir qué temas entran. */
-function ImportExam({ subjectId, topics, onClose, onDone }: { subjectId: string; topics: Topic[]; onClose: () => void; onDone: (id: string) => void }) {
+function ImportExam({ subjectId, topics, initial, onClose, onDone }: { subjectId: string; topics: Topic[]; initial: string[]; onClose: () => void; onDone: (id: string) => void }) {
   const [text, setText] = useState('');
   const [fileName, setFileName] = useState('');
   const [title, setTitle] = useState('');
   const [minutes, setMinutes] = useState('');
-  const [picked, setPicked] = useState<Set<string>>(new Set());
+  const [picked, setPicked] = useState<Set<string>>(new Set(initial));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const ready = text.trim().length > 0;

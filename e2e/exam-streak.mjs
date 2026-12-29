@@ -111,9 +111,11 @@ db.study_exams.push(exam('e1'), exam('e2'));
 const studied = (g) => g.habitCompletions.filter((c) => c.habitId === 'sys-academy');
 
 const page = await login({ width: 1280, height: 900 });
+await page.evaluate(() => { location.hash = '#academy/'; });
+await page.waitForSelector('[data-testid="study-strip"]', { timeout: 8000 });
+check(await page.isVisible('[data-testid="study-strip"]:has-text("simulacro")'), 'la franja dice que un simulacro también vale para el hábito');
 await page.evaluate(() => { location.hash = '#academy/a/s1/simulacros/e1'; });
 await page.waitForSelector('.exam-start', { timeout: 8000 });
-check(await page.isVisible('[data-testid="study-strip"]:has-text("simulacro")'), 'la franja dice que un simulacro también vale para el hábito');
 let g = await game(page);
 check(studied(g).length === 0 && g.habits.find((h) => h.id === 'sys-academy')?.name === 'Estudiar', 'el hábito se llama «Estudiar» y hoy aún no está');
 await page.click('button:has-text("Empezar")');
@@ -124,6 +126,8 @@ await page.click('.overlay button:has-text("Entregar"), [role=dialog] button:has
 await page.waitForTimeout(1500);
 g = await game(page);
 check(studied(g).length === 1, 'entregar el simulacro marca «Estudiar» (y la racha)');
+await page.evaluate(() => { location.hash = '#academy/'; });
+await page.waitForSelector('[data-testid="study-strip"]');
 check(await page.isVisible('[data-testid="study-strip"] .study-streak.on'), 'la racha de Academy se enciende');
 await page.screenshot({ path: `${out}/exam-01-racha.png` });
 

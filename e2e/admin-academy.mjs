@@ -125,7 +125,7 @@ for (let i = 0; i < 4; i++) {
 }
 await page.evaluate(() => { location.hash = '#deepwork'; });
 await page.click('[data-testid="tab-academy"]');
-await page.waitForSelector('[data-testid="academy-panel"] .shelf', { timeout: 8000 });
+await page.waitForSelector('[data-testid="academy-panel"] .home', { timeout: 8000 });
 if (process.env.TEST_ACCOUNT) {
   // Con una cuenta de pruebas el modo admin sí guarda: es otra cuenta, no la real.
   check(!(await page.isVisible('[data-testid="academy-panel"] .admin-note')), 'cuenta de pruebas: sin aviso de solo lectura');

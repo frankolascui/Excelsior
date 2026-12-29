@@ -9,6 +9,7 @@ import { askConfirm } from './Dialog';
 import { Icon } from './Icon';
 import { DropZone, Menu, Modal, Toggle } from './Kit';
 import { WriteBoard } from './WriteBoard';
+import { forMentor, useMentorContext } from '../study/mentor';
 
 const Markdown = lazy(() => import('./Markdown').then((m) => ({ default: m.Markdown })));
 const Md = ({ text }: { text: string }) => <Suspense fallback={<p className="muted">Cargando…</p>}><Markdown text={text} /></Suspense>;
@@ -152,6 +153,11 @@ function ExerciseRun({ sheet, onBack, onChange, onError, error }: {
   const [onlyFails, setOnlyFails] = useState(false);
   const [board, setBoard] = useState(false);
   const t = tally(items, sheet.marks);
+  useMentorContext(2, {
+    label: sheet.title, thread: `tema:${sheet.topic_id}`, topicId: sheet.topic_id,
+    text: () => `Hace la hoja de ejercicios «${sheet.title}». Marca lo que acierta y lo que falla.\n\n${items.map((i) => `${i.n}. [${sheet.marks[i.key] === 'ok' ? 'bien' : sheet.marks[i.key] === 'fail' ? 'mal' : 'sin hacer'}] ${forMentor(i.question, 1200)}${i.answer && sheet.marks[i.key] ? `\nSolución: ${forMentor(i.answer, 800)}` : ''}`).join('\n').slice(0, 18_000)}`,
+    chips: t.fail ? ['Explícame lo que fallé', 'Dame una pista', 'Ponme uno parecido'] : ['Dame una pista', 'Ponme uno parecido'],
+  });
 
   async function save(p: Partial<Pick<ExerciseSheet, 'marks' | 'attempts'>>) {
     onChange(p);

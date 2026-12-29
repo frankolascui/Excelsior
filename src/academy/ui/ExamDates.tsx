@@ -192,6 +192,7 @@ function ExamCard({ exam, allExams, everyDate, topics, level, perDay, daysLeft, 
   const [data, setData] = useState<Awaited<ReturnType<typeof loadPlanData>> | null>(null);
   const [blockFor, setBlockFor] = useState<string | null>(null);
   const [allDays, setAllDays] = useState(false);
+  const [reasons, setReasons] = useState(false);
   const [simsTick, setSimsTick] = useState(0);
   useEffect(() => { const on = () => setSimsTick((n) => n + 1); addEventListener(SIMS_CHANGED, on); return () => removeEventListener(SIMS_CHANGED, on); }, []);
   const [, setTasksTick] = useState(0);
@@ -261,7 +262,7 @@ function ExamCard({ exam, allExams, everyDate, topics, level, perDay, daysLeft, 
         <div className="warn-note" role="status" data-testid="plan-more-minutes">
           <Icon name="clock" />
           <p>{more.to
-            ? <><strong>{more.why}</strong> Sube de {more.cur} a {more.to} min{more.inPeriod ? ' en periodo de exámenes' : ' en días normales'} (en Repaso, «Cambiar»).</>
+            ? <><strong>{more.why}</strong> Sube de {more.cur} a {more.to} min{more.inPeriod ? ' en periodo de exámenes' : ' en días normales'} (en Hoy, «Cambiar»).</>
             : <><strong>{more.why}</strong> Ni con el máximo de minutos llegas a tu objetivo. Pasa la asignatura a un nivel más bajo o deja fuera algún tema.</>}</p>
         </div>
       )}
@@ -296,7 +297,7 @@ function ExamCard({ exam, allExams, everyDate, topics, level, perDay, daysLeft, 
                     </button>
                   )}
                 </span>
-                {(() => {
+                {reasons && (() => {
                   // El porqué solo cuando cambia respecto al día anterior: no repetir la misma línea cada día.
                   const byWhy = new Map<string, string[]>();
                   for (const x of d.items) if (x.why) { const ns = byWhy.get(x.why) ?? []; const nm = x.topicId ? nameOf(x.topicId) : ''; if (nm && !ns.includes(nm)) ns.push(nm); byWhy.set(x.why, ns); }
@@ -320,7 +321,7 @@ function ExamCard({ exam, allExams, everyDate, topics, level, perDay, daysLeft, 
           )}
         </ol>
       )}
-      <p className="muted small plan-note">Pulsa una tarea para hacerla. Las tarjetas de estos temas salen primero en tus repasos{daysLeft <= 3 ? ' y ya está activo el repaso final' : ''}.</p>
+      <p className="muted small plan-note">{busy?.some((d) => d.items.some((x) => x.why)) && <><button type="button" className="link" aria-expanded={reasons} onClick={() => { setReasons(!reasons); sfx.tick(); }}>{reasons ? 'Ocultar el porqué' : 'Ver el porqué de cada día'}</button>{' · '}</>}Pulsa una tarea para hacerla. Las tarjetas de estos temas salen primero en tus repasos{daysLeft <= 3 ? ' y ya está activo el repaso final' : ''}.</p>
     </details>
   );
 }
@@ -359,16 +360,16 @@ function Progress({ v, prog, tr, ad }: { v: Verdict; prog: TopicProgress[]; tr: 
         </ul>
       )}
       {ad.notes.length > 0 && (
-        <div className="voy-changes">
-          <strong className="small">Cambios en tu plan y por qué</strong>
+        <details className="voy-changes">
+          <summary className="small">Cambios en tu plan y por qué ({ad.notes.length})</summary>
           <ul>{ad.notes.map((n, i) => <li key={i}><b>{n.text}.</b> <span className="muted">{n.why}</span></li>)}</ul>
-        </div>
+        </details>
       )}
     </section>
   );
 }
 
-function ExamDateForm({ subjectId, topics, exam, onClose, onDone }: { subjectId: string; topics: Topic[]; exam: ExamDate | null; onClose: () => void; onDone: () => void }) {
+export function ExamDateForm({ subjectId, topics, exam, onClose, onDone }: { subjectId: string; topics: Topic[]; exam: ExamDate | null; onClose: () => void; onDone: () => void }) {
   const [title, setTitle] = useState(exam?.title ?? '');
   const [date, setDate] = useState(exam?.date ?? '');
   const [picked, setPicked] = useState<Set<string>>(new Set(exam?.topic_ids ?? []));

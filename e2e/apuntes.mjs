@@ -534,7 +534,7 @@ check(await page.locator('.wb-host').count() === 0 && !(await page.evaluate(() =
 // ---------- Material: archivos del profesor y documento tipo Docs ----------
 await page.evaluate(() => { location.hash = '#academy/a/s1/t/t1'; });
 await page.waitForSelector('.mode-tabs');
-await page.click('.mode-tabs button:has-text("Material")');
+await page.click('.sub-tabs button:has-text("Material")');
 await page.waitForSelector('text=Aquí va lo tuyo');
 check(true, 'pestaña «Material»');
 await page.click('button:has-text("Subir archivos")');

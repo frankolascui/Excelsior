@@ -64,12 +64,9 @@ export function Stats({ subjectId }: { subjectId?: string }) {
 
   return (
     <section className="stack stats-page" style={{ '--spine': subject?.color ?? 'var(--c2)' } as React.CSSProperties}>
-      <nav className="crumbs">
-        <a className="back-btn" href="#academy/" onClick={() => sfx.page()}><Icon name="left" size={16} /> Estantería</a>
-      </nav>
       <div>
         <p className="eyebrow">Últimos 30 días</p>
-        <h1 className="section-title">Estadísticas</h1>
+        <h1 className="section-title">Progreso</h1>
       </div>
 
       <div className="chips stats-filter" role="radiogroup" aria-label="Asignatura">

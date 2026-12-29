@@ -4,11 +4,13 @@ import { byPosition, nextPosition, routeToHash, swapWithNeighbour, SUBJECT_COLOR
 import type { Subject } from '../study/types';
 import { sfx } from '../sfx';
 import { askConfirm, askText } from './Dialog';
-import { prefetchToday, TodayPanel } from './Review';
 import { Icon } from './Icon';
 import { Menu, Modal } from './Kit';
 import { GroupsShelf } from './Groups';
 import { sharedOwnSubjects } from '../study/groups';
+import { subjectScore, useOverview, type Overview } from '../study/overview';
+import { lightOf } from '../study/progress';
+import { inDays } from './ExamDates';
 
 /** La estantería: una carpeta por asignatura. */
 let shelfMem: Subject[] | null = null; // la estantería de la última vez, para no enseñar «Cargando…» al volver
@@ -19,11 +21,11 @@ export function Shelf() {
   const [color, setColor] = useState(SUBJECT_COLORS[0]);
   const [error, setError] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
+  const ov = useOverview();
   const [shared, setShared] = useState<Set<string>>(new Set());
 
   const reload = () => listSubjects().then((s) => { shelfMem = s; setSubjects(s); }).catch((e) => setError(e.message));
   useEffect(() => {
-    prefetchToday().catch(() => { /* el panel enseña su error */ });
     reload();
     sharedOwnSubjects().then(setShared).catch(() => { /* sin grupos todavía */ });
   }, []);
@@ -45,25 +47,19 @@ export function Shelf() {
     try { await fn(); sound(); reload(); } catch (err) { setError((err as Error).message); sfx.error(); }
   }
 
-  if (!subjects) return <p className="muted">{error ?? 'Cargando estantería…'}</p>;
+  if (!subjects) return <p className="muted">{error ?? 'Cargando asignaturas…'}</p>;
 
   return (
     <section className="stack">
-      <div className="shelf-head">
-        <div>
-          <p className="eyebrow">Tu archivo de apuntes</p>
-          <h1 className="section-title">Mi estantería</h1>
-        </div>
-        {subjects.length > 0 && <a className="secondary" href={routeToHash({ view: 'estadisticas' })} onClick={() => sfx.open()}><Icon name="chart" /> Estadísticas</a>}
-      </div>
-      {subjects.length > 0 && <TodayPanel />}
-      {subjects.length === 0 && <p className="empty-state">Todavía no tienes asignaturas. Crea la primera: cada una será una carpeta.</p>}
+      <header className="home-head"><h1 className="section-title">Asignaturas</h1></header>
+      {subjects.length === 0 && <p className="empty-state">Todavía no tienes asignaturas. Crea la primera.</p>}
       <ul className="shelf">
         {byPosition(subjects).map((s) => (
           <li key={s.id} className="binder" style={{ '--spine': s.color } as React.CSSProperties}>
             <a href={routeToHash({ view: 'asignatura', subjectId: s.id })} className="binder-cover" onClick={() => sfx.open()}>
               <span className="binder-label" title={shared.has(s.id) ? 'Compartida en un grupo de estudio' : undefined}>{shared.has(s.id) ? 'Compartida' : 'Asignatura'}</span>
               <span className="binder-name">{s.name}</span>
+              {ov && <CoverFoot ov={ov} id={s.id} />}
             </a>
             <Menu label={`Opciones de ${s.name}`} items={[
               { icon: 'edit', label: 'Renombrar', onSelect: async () => {
@@ -106,5 +102,28 @@ export function Shelf() {
       )}
       {error && <p className="error">{error}</p>}
     </section>
+  );
+}
+
+/** Al pie de la carpeta: dominio, tarjetas de hoy y el próximo examen. */
+function CoverFoot({ ov, id }: { ov: Overview; id: string }) {
+  const score = subjectScore(ov, id);
+  const due = [...ov.topics.values()].reduce((a, t) => a + (t.topic.subject_id === id ? t.facts.due : 0), 0);
+  const exam = ov.exams.find((e) => e.exam.subject_id === id);
+  return (
+    <span className="cover-foot">
+      <span className="cover-meta">{due ? `${due} para hoy` : 'Al día'}{exam && ` · examen ${inDays(exam.daysLeft)}`}</span>
+      <span className="cover-bar"><Mastery score={score} label={`Dominio de ${ov.subjects.find((s) => s.id === id)?.name ?? ''}`} /></span>
+    </span>
+  );
+}
+
+/** Barra de dominio con su porcentaje (la misma cuenta que «¿Voy bien?»). */
+export function Mastery({ score, label }: { score: number | null; label: string }) {
+  return (
+    <span className="topic-mastery" role="img" aria-label={score === null ? `${label}: sin datos` : `${label}: ${score} %`}>
+      <span className="voy-bar"><i className={`l-${lightOf(score)}`} style={{ width: `${score ?? 0}%` }} /></span>
+      <span className="voy-pct">{score === null ? '—' : `${score} %`}</span>
+    </span>
   );
 }

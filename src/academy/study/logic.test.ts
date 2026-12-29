@@ -56,7 +56,10 @@ describe('rutas', () => {
     { view: 'ajustar' },
     { view: 'estadisticas', subjectId: 's1' },
     { view: 'simulacro', subjectId: 's1', examId: 'e1' },
+    { view: 'hoy' },
     { view: 'estanteria' },
+    { view: 'examenes' },
+    { view: 'asignatura', subjectId: 'x', topicId: 'y', step: 'practicar' },
     { view: 'asignatura', subjectId: 's1' },
     { view: 'asignatura', subjectId: 's1', topicId: 't1' },
     { view: 'hoja', subjectId: 's1', topicId: 't1', pageId: 'p1', edit: false },
@@ -71,9 +74,9 @@ describe('rutas', () => {
   it.each(casos)('ida y vuelta: %o', (r) => {
     expect(parseRoute(routeToHash(r))).toEqual(r);
   });
-  it('una dirección rara vuelve a la estantería', () => {
-    expect(parseRoute('#/cosas/raras')).toEqual({ view: 'estanteria' });
-    expect(parseRoute('')).toEqual({ view: 'estanteria' });
+  it('una dirección rara vuelve a Hoy', () => {
+    expect(parseRoute('#/cosas/raras')).toEqual({ view: 'hoy' });
+    expect(parseRoute('')).toEqual({ view: 'hoy' });
   });
 });
 

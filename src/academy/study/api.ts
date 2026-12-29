@@ -17,6 +17,13 @@ function check<T>(res: { data: T | null; error: { message: string } | null }): T
   return res.data as T;
 }
 
+/** Aviso de «tus datos de estudio han cambiado aquí»: Hoy, los temas y su siguiente paso se rehacen sin recargar. */
+export const STUDY_CHANGED = 'academy:changed';
+function touched<T>(x: T): T {
+  try { window.dispatchEvent(new Event(STUDY_CHANGED)); } catch { /* sin ventana (tests) */ }
+  return x;
+}
+
 /**
  * Supabase devuelve como mucho 1000 filas por consulta (ajuste «Max rows» del proyecto).
  * Para listas largas (historial, todas las tarjetas) se piden de 1000 en 1000 con range().
@@ -56,13 +63,15 @@ export async function getSubject(id: string): Promise<(Subject & { user_id: stri
   return check(res) as (Subject & { user_id: string }) | null;
 }
 export async function createSubject(s: Omit<Subject, 'id' | 'level'>): Promise<Subject> {
-  return check(await sb().from('study_subjects').insert(s).select(SUBJECT_COLS).single());
+  return touched(check(await sb().from('study_subjects').insert(s).select(SUBJECT_COLS).single()));
 }
 export async function updateSubject(id: string, patch: Partial<Omit<Subject, 'id'>>) {
   check(await sb().from('study_subjects').update(patch).eq('id', id));
+  touched(null);
 }
 export async function deleteSubject(id: string) {
   check(await sb().from('study_subjects').delete().eq('id', id));
+  touched(null);
 }
 
 // ---------- Temas (separadores) ----------
@@ -71,15 +80,17 @@ export async function listTopics(subjectId: string): Promise<Topic[]> {
   return check(await sb().from('study_topics').select(TOPIC_COLS).eq('subject_id', subjectId).order('position'));
 }
 export async function createTopic(t: Omit<Topic, 'id'>): Promise<Topic> {
-  return check(await sb().from('study_topics').insert(t).select(TOPIC_COLS).single());
+  return touched(check(await sb().from('study_topics').insert(t).select(TOPIC_COLS).single()));
 }
 export async function updateTopic(id: string, patch: Partial<Omit<Topic, 'id' | 'subject_id'>>) {
   check(await sb().from('study_topics').update(patch).eq('id', id));
+  touched(null);
 }
 export async function deleteTopic(id: string) {
   // Antes, las imágenes de sus hojas (si no se borrasen, se quedarían ocupando espacio).
   try { for (const p of await listPages(id)) await deletePageImages(p.id); } catch { /* sin imágenes o sin permiso */ }
   check(await sb().from('study_topics').delete().eq('id', id));
+  touched(null);
 }
 
 // ---------- Hojas ----------
@@ -116,7 +127,7 @@ export async function replacePageContent(id: string, patch: { title?: string; co
   return false;
 }
 export async function createPage(p: Pick<Page, 'topic_id' | 'title' | 'content' | 'position'>): Promise<PageSummary> {
-  return check(await sb().from('study_pages').insert(p).select('id, topic_id, title, position, updated_at').single());
+  return touched(check(await sb().from('study_pages').insert(p).select('id, topic_id, title, position, updated_at').single()));
 }
 export async function updatePage(id: string, patch: Partial<Pick<Page, 'title' | 'content' | 'position'>>) {
   check(await sb().from('study_pages').update(patch).eq('id', id));
@@ -124,6 +135,7 @@ export async function updatePage(id: string, patch: Partial<Pick<Page, 'title' |
 export async function deletePage(id: string) {
   await deletePageImages(id);
   check(await sb().from('study_pages').delete().eq('id', id));
+  touched(null);
 }
 
 // ---------- Imágenes de las hojas (Supabase Storage, supabase/09-imagenes.sql) ----------
@@ -177,6 +189,7 @@ export async function deletePageImages(pageId: string): Promise<void> {
 /** Guarda varias posiciones nuevas (al mover arriba o abajo). */
 export async function savePositions(table: 'study_subjects' | 'study_topics' | 'study_pages', moves: { id: string; position: number }[]) {
   await Promise.all(moves.map((m) => sb().from(table).update({ position: m.position }).eq('id', m.id).then(check)));
+  touched(null);
 }
 
 // ---------- Flashcards ----------
@@ -215,6 +228,7 @@ export async function createCards(cards: NewCard[], onProgress?: (done: number) 
     } else check(res);
     onProgress?.(Math.min(i + 500, cards.length));
   }
+  touched(null);
 }
 const stripExtras = <T extends object>(c: T) => { const { suspended: _s, note_key: _n, ...rest } = c as T & { suspended?: unknown; note_key?: unknown }; return rest; };
 
@@ -224,13 +238,16 @@ export async function updateCard(id: string, patch: Partial<Omit<CardRow, 'id' |
     patch = stripExtras(patch);
   }
   check(await sb().from('study_cards').update(patch).eq('id', id));
+  touched(null);
 }
 export async function deleteCard(id: string) {
   check(await sb().from('study_cards').delete().eq('id', id));
+  touched(null);
 }
 /** Borra todas TUS tarjetas de un tema (con su historial de repasos). */
 export async function deleteTopicCards(topicId: string) {
   check(await sb().from('study_cards').delete().eq('topic_id', topicId).eq('user_id', me()));
+  touched(null);
 }
 
 /** Medianoche de hoy en tu hora local: el «día» de estudio empieza ahí. */
@@ -312,7 +329,7 @@ export async function getExam(id: string): Promise<Exam> {
 }
 /** Aviso de «los simulacros han cambiado»: el plan y «¿Voy bien?» se recalculan sin recargar (Nicolas, 2026-12-11). */
 export const SIMS_CHANGED = 'academy:sims-changed';
-const simsChanged = () => { try { window.dispatchEvent(new Event(SIMS_CHANGED)); } catch { /* sin ventana (tests) */ } };
+const simsChanged = () => { touched(null); try { window.dispatchEvent(new Event(SIMS_CHANGED)); } catch { /* sin ventana (tests) */ } };
 export async function createExam(e: Pick<Exam, 'subject_id' | 'title' | 'statement' | 'topic_ids' | 'time_limit_min'>): Promise<ExamSummary> {
   const row = check(await sb().from('study_exams').insert(e).select(EXAM_SUMMARY).single()) as ExamSummary;
   simsChanged();
@@ -333,13 +350,15 @@ export async function listExamDates(): Promise<ExamDate[]> {
   return check(await sb().from('study_exam_dates').select(DATE_COLS).order('date'));
 }
 export async function createExamDate(e: Pick<ExamDate, 'subject_id' | 'title' | 'date' | 'topic_ids'>): Promise<ExamDate> {
-  return check(await sb().from('study_exam_dates').insert(e).select(DATE_COLS).single());
+  return touched(check(await sb().from('study_exam_dates').insert(e).select(DATE_COLS).single()));
 }
 export async function updateExamDate(id: string, patch: Partial<Pick<ExamDate, 'title' | 'date' | 'topic_ids'>>) {
   check(await sb().from('study_exam_dates').update(patch).eq('id', id));
+  touched(null);
 }
 export async function deleteExamDate(id: string) {
   check(await sb().from('study_exam_dates').delete().eq('id', id));
+  touched(null);
 }
 
 /** Cuántas tarjetas nuevas (sin empezar) quedan en cada tema. */
@@ -433,13 +452,32 @@ export async function listExercises(topicId: string): Promise<ExerciseSheet[]> {
   return check(await sb().from('study_exercises').select('*').eq('topic_id', topicId).eq('user_id', me()).order('position').order('created_at'));
 }
 export async function createExercise(e: Pick<ExerciseSheet, 'topic_id' | 'title' | 'content' | 'position'>): Promise<ExerciseSheet> {
-  return check(await sb().from('study_exercises').insert(e).select('*').single());
+  return touched(check(await sb().from('study_exercises').insert(e).select('*').single()));
 }
 export async function updateExercise(id: string, patch: Partial<Pick<ExerciseSheet, 'title' | 'content' | 'marks' | 'attempts' | 'position'>>) {
   check(await sb().from('study_exercises').update({ ...patch, updated_at: new Date().toISOString() }).eq('id', id));
+  touched(null);
 }
 export async function deleteExercise(id: string) {
   check(await sb().from('study_exercises').delete().eq('id', id));
+  touched(null);
+}
+
+/** Marcas de todos tus ejercicios, sin el texto de las hojas (para el progreso de cada tema). */
+export async function listExerciseMarks(): Promise<Pick<ExerciseSheet, 'id' | 'topic_id' | 'marks' | 'attempts'>[]> {
+  return check(await paged(() => sb().from('study_exercises').select('id, topic_id, marks, attempts').eq('user_id', me()).order('id'))) as never;
+}
+/** De qué tema es cada una de tus hojas (para saber si un tema tiene apuntes). */
+export async function listPageTopics(): Promise<{ id: string; topic_id: string }[]> {
+  return check(await paged(() => sb().from('study_pages').select('id, topic_id').eq('user_id', me()).order('id'))) as never;
+}
+/** De qué tema es cada archivo o documento de Material. */
+export async function listMaterialTopics(): Promise<{ id: string; topic_id: string }[]> {
+  return check(await paged(() => sb().from('study_materials').select('id, topic_id').eq('user_id', me()).order('id'))) as never;
+}
+/** Las hojas de un tema con su texto (lo que lee el mentor). */
+export async function listPageTexts(topicId: string): Promise<{ title: string; content: string }[]> {
+  return check(await sb().from('study_pages').select('title, content').eq('topic_id', topicId).order('position'));
 }
 
 // ---------- Material del tema (supabase/11-material.sql) ----------

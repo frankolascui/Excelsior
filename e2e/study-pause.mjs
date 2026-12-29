@@ -125,7 +125,7 @@ const page = await login({ width: 1280, height: 900 });
 const dueBefore = Object.fromEntries(db.study_cards.map((c) => [c.id, c.due]));
 await page.evaluate(() => { location.hash = '#deepwork'; });
 await page.click('[data-testid="tab-academy"]');
-await page.waitForSelector('[data-testid="academy-panel"] .shelf', { timeout: 10000 });
+await page.waitForSelector('[data-testid="academy-panel"] .home', { timeout: 10000 });
 await page.waitForTimeout(800);
 check(upserts === 1, 'al volver de la pausa se mueven las fechas en una sola petición');
 check(db.study_cards.filter((c) => c.state !== 0).every((c) => new Date(c.due).getTime() - new Date(dueBefore[c.id]).getTime() === 5 * DAY), 'las tarjetas empezadas se mueven los 5 días de pausa');
@@ -136,13 +136,14 @@ check((await page.locator('.study-streak').innerText()).includes('3'), 'la racha
 check(await page.waitForSelector('.today-num:has-text("1 tarjetas"), .today-num:has-text("1 tarjeta")', { timeout: 8000 }).then(() => true, () => false), 'Hoy solo enseña la nueva: los repasos ya no están atrasados');
 await page.screenshot({ path: OUT + '/pausa-0-vuelta.png' });
 // Programar una pausa nueva desde hoy hasta dentro de una semana.
+await page.click('[data-testid="study-settings"] > summary');
 await page.click('.study-pause .link:has-text("Pausar las tarjetas")');
 await page.click('.study-pause-fields label:has-text("Hasta") .pick-btn');
 await page.click('.pop-chip:has-text("En una semana")');
 await page.screenshot({ path: OUT + '/pausa-1-form.png' });
 await page.click('.study-pause-actions .primary');
 await page.waitForTimeout(400);
-check(await page.isVisible('.study-pause-on'), 'la pausa en curso se ve en la franja');
+check(await page.isVisible('.study-pause-on'), 'la pausa en curso se ve en Ajustes de estudio, que queda abierto');
 check(await page.isVisible('[data-testid="today-paused"]'), 'Hoy dice que las tarjetas están en pausa');
 await page.screenshot({ path: OUT + '/pausa-2-activa.png' });
 // En Hoy, el hábito sale en pausa.
@@ -163,6 +164,6 @@ await page.evaluate(() => { location.hash = '#deepwork'; });
 await page.click('[data-testid="tab-academy"]');
 await page.click('.study-pause .link:has-text("Reanudar hoy")');
 await page.waitForTimeout(400);
-check(await page.isVisible('.study-pause .link:has-text("Pausar las tarjetas")'), 'reanudar hoy quita la pausa');
+check(await page.locator('.study-pause-on').count() === 0 && await page.locator('.study-pause .link:has-text("Pausar las tarjetas")').count() === 1, 'reanudar hoy quita la pausa');
 check(errors.length === 0, `sin errores de página ${errors.join(' | ')}`);
 await browser.close();

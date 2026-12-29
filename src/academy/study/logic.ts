@@ -57,12 +57,17 @@ export function daysUntil(examDate: string | null, today: Date = new Date()): nu
   return Math.round((exam - now) / 86_400_000);
 }
 
+type StepId = import('./path').StepId;
+const STEP_IDS: readonly string[] = ['entender', 'recordar', 'practicar', 'comprobar'];
+
 // ---------- Rutas (la parte de la dirección después de #) ----------
 // Con # la web funciona en GitHub Pages y el botón "atrás" del navegador va donde esperas.
 
 export type Route =
+  | { view: 'hoy' }
   | { view: 'estanteria' }
-  | { view: 'asignatura'; subjectId: string; topicId?: string }
+  | { view: 'examenes' }
+  | { view: 'asignatura'; subjectId: string; topicId?: string; step?: StepId }
   | { view: 'estadisticas'; subjectId?: string }
   | { view: 'ajustar' }
   | { view: 'simulacros'; subjectId: string }
@@ -91,13 +96,17 @@ export function parseRoute(hash: string): Route {
     if (parts[2] === 't' && parts[3] && parts[4] === 'h' && parts[5]) {
       return { view: 'hoja', subjectId: parts[1], topicId: parts[3], pageId: parts[5], edit: parts[6] === 'editar' };
     }
-    return { view: 'asignatura', subjectId: parts[1], topicId: parts[2] === 't' ? parts[3] : undefined };
+    const topicId = parts[2] === 't' ? parts[3] : undefined;
+    // El paso del camino va en la dirección: así «atrás» y los enlaces de «Siguiente paso» abren donde toca.
+    return topicId && STEP_IDS.includes(parts[4]) ? { view: 'asignatura', subjectId: parts[1], topicId, step: parts[4] as StepId } : { view: 'asignatura', subjectId: parts[1], topicId };
   }
-  return { view: 'estanteria' };
+  if (parts[0] === 'asignaturas') return { view: 'estanteria' };
+  if (parts[0] === 'examenes') return { view: 'examenes' };
+  return { view: 'hoy' };
 }
 
 export function routeToHash(r: Route): string {
-  if (r.view === 'asignatura') return `#academy/a/${r.subjectId}${r.topicId ? `/t/${r.topicId}` : ''}`;
+  if (r.view === 'asignatura') return `#academy/a/${r.subjectId}${r.topicId ? `/t/${r.topicId}${r.step ? `/${r.step}` : ''}` : ''}`;
   if (r.view === 'repasar') return `#academy/repasar${r.subjectId ? `/a/${r.subjectId}` : ''}${r.subjectId && r.topicIds?.length ? `/t/${r.topicIds.join(',')}` : ''}${r.extra ? '/extra' : ''}`;
   if (r.view === 'ajustar') return '#academy/ajustar';
   if (r.view === 'grupo') return `#academy/g/${r.groupId}`;
@@ -106,6 +115,8 @@ export function routeToHash(r: Route): string {
   if (r.view === 'simulacros') return `#academy/a/${r.subjectId}/simulacros`;
   if (r.view === 'simulacro') return `#academy/a/${r.subjectId}/simulacros/${r.examId}`;
   if (r.view === 'hoja') return `#academy/a/${r.subjectId}/t/${r.topicId}/h/${r.pageId}${r.edit ? '/editar' : ''}`;
+  if (r.view === 'estanteria') return '#academy/asignaturas';
+  if (r.view === 'examenes') return '#academy/examenes';
   return '#academy/';
 }
 

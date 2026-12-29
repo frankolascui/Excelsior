@@ -74,6 +74,14 @@ const COMPONENTS: Components = {
   },
 };
 
+/** Para textos de la IA: nada se carga de fuera ni lleva fuera, y sin dibujos ni bloques de la hoja. */
+const SAFE: Components = {
+  table: COMPONENTS.table,
+  blockquote: COMPONENTS.blockquote,
+  img: ({ alt }) => <>{alt}</>,
+  a: ({ children }) => <>{children}</>,
+};
+
 const REMARK = [remarkGfm, remarkCallouts, remarkHighlight, remarkStarHeadings, remarkBreaks, remarkMath];
 const REHYPE = [rehypeSlug, rehypeKatex, rehypeFigureColumns];
 
@@ -88,10 +96,10 @@ const REHYPE = [rehypeSlug, rehypeKatex, rehypeFigureColumns];
  * - Bloques ```: sin lenguaje o «esquema» → esquema; «mermaid» → diagrama; con lenguaje → código.
  * - `checks`: las preguntas de «Compruébalo» que la hoja dejó como huecos ```compruebalo N.
  */
-export const Markdown = memo(function Markdown({ text, checks }: { text: string; checks?: CheckItem[][] }) {
+export const Markdown = memo(function Markdown({ text, checks, safe }: { text: string; checks?: CheckItem[][]; safe?: boolean }) {
   const md = (
     <div className="md">
-      <ReactMarkdown remarkPlugins={REMARK} rehypePlugins={REHYPE} components={COMPONENTS}>
+      <ReactMarkdown remarkPlugins={REMARK} rehypePlugins={REHYPE} components={safe ? SAFE : COMPONENTS}>
         {blockMath(text)}
       </ReactMarkdown>
     </div>

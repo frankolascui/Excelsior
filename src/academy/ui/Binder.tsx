@@ -1,5 +1,5 @@
 import { pickUpdateTargets } from '../study/insert';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   createPage, createTopic, getPage, replacePageContent, uploadImage, updateSubject, deletePage, deleteTopic, getSubject, listPages, listTopics,
   savePositions, updateTopic, type PageSummary,
@@ -14,8 +14,7 @@ import { askConfirm, askText } from './Dialog';
 import { CardsPanel } from './CardsPanel';
 import { ExamsPanel } from './Exams';
 import { ExercisesPanel } from './Exercises';
-import { AiBar, MaterialPanel } from './Material';
-import { AI_ON } from '../study/ai';
+import { MaterialPanel } from './Material';
 import { ExamDatesPanel } from './ExamDates';
 import { Icon } from './Icon';
 import { DropZone, Menu, Modal } from './Kit';
@@ -23,9 +22,16 @@ import { LEVELS } from '../study/srs';
 import type { Level } from '../study/types';
 import { canEdit, subjectAccess, type Access } from '../study/groups';
 import { copyToShelf } from './Groups';
+import { useMentorContext } from '../study/mentor';
+import { overviewText, topicText } from '../study/mentorText';
+import { useOverview, type TopicState } from '../study/overview';
+import { STEPS, stepsOf, type StepId } from '../study/path';
+import { stepHref } from './Home';
+import { Mastery } from './Shelf';
 
 /** El archivador de una asignatura: separadores (temas) a la izquierda y hojas a la derecha. */
-export function Binder({ subjectId, topicId, section }: { subjectId: string; topicId?: string; section?: 'simulacros' }) {
+export function Binder({ subjectId, topicId, step, section }: { subjectId: string; topicId?: string; step?: StepId; section?: 'simulacros' }) {
+  const ov = useOverview();
   const [subject, setSubject] = useState<Subject | null>(null);
   const [access, setAccess] = useState<Access | undefined>(undefined);
   const [topics, setTopics] = useState<Topic[] | null>(null);
@@ -44,6 +50,10 @@ export function Binder({ subjectId, topicId, section }: { subjectId: string; top
   const sorted = topics ? byPosition(topics) : [];
   // Si no has elegido tema, se abre el primero.
   const own = access === 'owner';
+  useMentorContext(1, section && own && subject ? {
+    label: `Exámenes de ${subject.name}`, thread: `asignatura:${subjectId}`, subjectId, text: () => overviewText(ov, subjectId),
+    chips: ['¿Llego al examen?', '¿Qué tema estudio primero?', 'Hazme un plan para esta semana'],
+  } : null);
   const current = section && own ? undefined : sorted.find((t) => t.id === topicId) ?? sorted[0];
 
   async function act(fn: () => Promise<unknown>, sound: () => void = sfx.drop) {
@@ -65,7 +75,7 @@ export function Binder({ subjectId, topicId, section }: { subjectId: string; top
   if (access === null) {
     return (
       <section className="stack">
-        <nav className="crumbs"><a className="back-btn" href="#academy/" onClick={() => sfx.page()}><Icon name="left" size={16} /> Estantería</a></nav>
+        <nav className="crumbs"><a className="back-btn" href="#academy/asignaturas" onClick={() => sfx.page()}><Icon name="left" size={16} /> Asignaturas</a></nav>
         <p className="empty-state">No puedes ver esta asignatura: puede que la hayan quitado del grupo.</p>
       </section>
     );
@@ -74,7 +84,7 @@ export function Binder({ subjectId, topicId, section }: { subjectId: string; top
   return (
     <section className="stack" style={{ '--spine': subject?.color ?? '#a54dff' } as React.CSSProperties}>
       <nav className="crumbs">
-        <a className="back-btn" href="#academy/" onClick={() => sfx.page()}><Icon name="left" size={16} /> Estantería</a>
+        <a className="back-btn" href="#academy/asignaturas" onClick={() => sfx.page()}><Icon name="left" size={16} /> Asignaturas</a>
         <span className="sep">›</span> <span>{subject?.name ?? '…'}</span>
       </nav>
       <div className="binder-head">
@@ -86,8 +96,8 @@ export function Binder({ subjectId, topicId, section }: { subjectId: string; top
           <Icon name="users" />
           <span className="grow">{access === 'editor'
             ? 'Compartida contigo: apuntes y tarjetas. Puedes cambiarlos; para repasarla a tu ritmo, cópiala.'
-            : 'Compartida contigo: apuntes y tarjetas para leer. Para repasarlas, cópiala a tu estantería.'}</span>
-          <button className="secondary small" onClick={() => copyToShelf(subject, setError)}><Icon name="copy" size={16} /> Copiar la asignatura a mi estantería</button>
+            : 'Compartida contigo: apuntes y tarjetas para leer. Para repasarlas, cópiala a tus asignaturas.'}</span>
+          <button className="secondary small" onClick={() => copyToShelf(subject, setError)}><Icon name="copy" size={16} /> Copiar a mis asignaturas</button>
         </div>
       )}
 
@@ -99,7 +109,7 @@ export function Binder({ subjectId, topicId, section }: { subjectId: string; top
                 <li key={t.id} className={t.id === current?.id ? 'tab active' : 'tab'}>
                   <a href={routeToHash({ view: 'asignatura', subjectId, topicId: t.id })} onClick={() => t.id !== current?.id && sfx.page()}>
                     <span className="tab-num">{i + 1}</span>
-                    <span className="tab-title">{t.title}</span>
+                    <span className="tab-title">{t.title}{own && ov?.topics.get(t.id) && <Mastery score={ov.topics.get(t.id)!.progress.score} label={`Dominio de ${t.title}`} />}</span>
                   </a>
                   {own && sorted.length > 1 && (
                     <span className="tab-move">
@@ -134,6 +144,9 @@ export function Binder({ subjectId, topicId, section }: { subjectId: string; top
               key={current.id}
               subjectId={subjectId}
               topic={current}
+              topics={sorted}
+              step={step}
+              state={own ? ov?.topics.get(current.id) : undefined}
               subject={subject}
               access={access}
               onMove={(dir) => act(() => savePositions('study_topics', swapWithNeighbour(topics, current.id, dir)))}
@@ -164,6 +177,10 @@ export function Binder({ subjectId, topicId, section }: { subjectId: string; top
 interface PanelProps {
   subjectId: string;
   topic: Topic;
+  topics: Topic[];
+  /** Paso pedido en la dirección; si no, el último que usaste. */
+  step?: StepId;
+  state?: TopicState;
   subject: Subject | null;
   access: Access;
   onMove: (dir: -1 | 1) => void;
@@ -172,16 +189,36 @@ interface PanelProps {
   onTopicsChanged: () => void;
 }
 
-/** Las hojas de un tema, con las acciones del tema arriba. */
-function TopicPanel({ subjectId, topic, subject, access, onMove, onRename, onDelete, onTopicsChanged }: PanelProps) {
+/** El paso que se abre si la dirección no dice ninguno: el último que usaste en esta pestaña del navegador. */
+const lastStep = (): StepId => { try { const v = sessionStorage.getItem('modo'); return STEPS.find((s) => s.id === v)?.id ?? 'entender'; } catch { return 'entender'; } };
+const KIND: Record<StepId, string> = { entender: 'Hojas', recordar: 'Tarjetas', practicar: 'Ejercicios', comprobar: 'Simulacros' };
+
+/** Un tema es un camino de cuatro pasos: entender (hojas y material), recordar (tarjetas), practicar (ejercicios) y comprobar (simulacros). */
+function TopicPanel({ subjectId, topic, topics, step, state, subject, access, onMove, onRename, onDelete, onTopicsChanged }: PanelProps) {
   const [pages, setPages] = useState<PageSummary[] | null>(null);
-  const [bump, setBump] = useState(0); // al crear con IA, las pestañas se recargan
-  // Pestaña elegida (hojas o tarjetas); se recuerda en este navegador.
-  type Mode = 'hojas' | 'tarjetas' | 'ejercicios' | 'material' | 'ia';
-  const [saved, setMode] = useState<Mode>(() => { try { const v = sessionStorage.getItem('modo'); return v === 'tarjetas' || v === 'ejercicios' || v === 'material' || v === 'ia' ? v : 'hojas'; } catch { return 'hojas'; } });
-  // Los ejercicios son solo tuyos: en asignaturas compartidas por un grupo no salen.
-  const mode: Mode = ((saved === 'ejercicios' || saved === 'material' || saved === 'ia') && access !== 'owner') || (saved === 'ia' && !AI_ON) ? 'hojas' : saved;
-  const pick = (m: Mode) => { setMode(m); sfx.page(); try { sessionStorage.setItem('modo', m); } catch { /* sin almacenamiento */ } };
+  const own = access === 'owner';
+  // Ejercicios y simulacros son solo tuyos: en asignaturas compartidas por un grupo no salen.
+  const allowed = (id: StepId) => own || id === 'entender' || id === 'recordar';
+  const wanted = step ?? lastStep();
+  const at: StepId = allowed(wanted) ? wanted : 'entender';
+  useEffect(() => { try { sessionStorage.setItem('modo', at); } catch { /* sin almacenamiento */ } }, [at]);
+  const pick = (id: StepId) => { sfx.page(); location.replace(routeToHash({ view: 'asignatura', subjectId, topicId: topic.id, step: id })); };
+  const [showMaterial, setMaterial] = useState(false);
+  const material = own && showMaterial;
+  // Si ya estás en ese paso, el botón te lleva a lo que hay que pulsar.
+  const work = useRef<HTMLDivElement>(null);
+  const toWork = () => {
+    const el = work.current?.querySelector<HTMLElement>('.primary:not(:disabled), .secondary:not(:disabled), button:not(:disabled):not([role]), a[href]') ?? work.current;
+    el?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    el?.focus({ preventScroll: true });
+  };
+  const steps = state ? stepsOf(state.facts) : null;
+  useMentorContext(1, {
+    label: topic.title, thread: `tema:${topic.id}`, topicId: own ? topic.id : undefined, shared: !own, subjectId,
+    text: () => topicText(topic.title, topic.id, subject?.name ?? '', state, own),
+    chips: { entender: ['Explícame este tema', 'Pregúntame sobre el tema', 'Resume lo importante'], recordar: ['Crea tarjetas de mis apuntes', 'Pregúntame sobre el tema'],
+      practicar: ['Dame una pista de lo que fallé', 'Ponme un ejercicio nuevo'], comprobar: ['¿Qué repaso antes del simulacro?', 'Ponme una pregunta de examen'] }[at],
+  });
   const [error, setError] = useState<string | null>(null);
   const [importing, setImporting] = useState(false);
   const reload = () => listPages(topic.id).then(setPages).catch((e) => setError(e.message));
@@ -266,22 +303,42 @@ function TopicPanel({ subjectId, topic, subject, access, onMove, onRename, onDel
         ]} />}
       </header>
 
-      <div className="mode-tabs" role="tablist">
-        <button role="tab" aria-selected={mode === 'hojas'} onClick={() => pick('hojas')}><Icon name="page" size={16} /> Hojas{pages ? ` (${pages.length})` : ''}</button>
-        <button role="tab" aria-selected={mode === 'tarjetas'} onClick={() => pick('tarjetas')}><Icon name="cards" size={16} /> Tarjetas</button>
-        {access === 'owner' && <button role="tab" aria-selected={mode === 'ejercicios'} onClick={() => pick('ejercicios')}><Icon name="pen" size={16} /> Ejercicios</button>}
-        {access === 'owner' && <button role="tab" aria-selected={mode === 'material'} onClick={() => pick('material')}><Icon name="book" size={16} /> Material</button>}
-        {AI_ON && access === 'owner' && <button role="tab" aria-selected={mode === 'ia'} onClick={() => pick('ia')}><Icon name="sparkles" size={16} /> IA</button>}
+      {state && (
+        <a className={state.next.done ? 'next-step done' : 'next-step'} data-testid="next-step" href={stepHref(state)} onClick={(e) => { sfx.open(); if (state.next.go === 'pestaña' && at === state.next.step) { e.preventDefault(); toWork(); } }}>
+          <Icon name={state.next.done ? 'check' : 'play'} size={18} />
+          <span><span className="eyebrow">{state.next.done ? 'Al día' : 'Siguiente paso'}</span><strong>{state.next.text}</strong></span>
+          <span className="muted small">{state.next.why}</span>
+        </a>
+      )}
+
+      <div className="mode-tabs path" role="tablist" aria-label="Camino del tema">
+        {STEPS.filter((s) => allowed(s.id)).map((s) => {
+          const st = steps?.find((x) => x.id === s.id);
+          return (
+            <button key={s.id} role="tab" aria-selected={at === s.id} className={`is-${st?.state ?? 'vacio'}${state && !state.next.done && state.next.step === s.id ? ' is-next' : ''}`} onClick={() => at !== s.id && pick(s.id)}>
+              <span className="path-dot">{st?.state === 'hecho' ? <Icon name="check" size={13} /> : STEPS.findIndex((x) => x.id === s.id) + 1}</span>
+              <span className="path-text"><strong>{s.label}</strong><small><span className="path-kind">{KIND[s.id]}</span>{st && <span className="path-note">{st.note}</span>}</small></span>
+            </button>
+          );
+        })}
       </div>
 
-      {mode === 'ia' ? (
-        <AiBar topicId={topic.id} onCreated={(m) => { setBump((n) => n + 1); if (m === 'notes') reload(); }} />
-      ) : mode === 'material' ? (
+      {at === 'entender' && own && (
+        <div className="segmented sub-tabs" role="radiogroup" aria-label="Qué ver">
+          <button type="button" role="radio" aria-checked={!material} onClick={() => { setMaterial(false); sfx.tick(); }}>Hojas{pages ? ` (${pages.length})` : ''}</button>
+          <button type="button" role="radio" aria-checked={material} onClick={() => { setMaterial(true); sfx.tick(); }}>Material</button>
+        </div>
+      )}
+
+      <div className="stack step-work" ref={work} tabIndex={-1}>
+      {at === 'comprobar' ? (
+        <ExamsPanel subjectId={subjectId} topics={topics} topicId={topic.id} />
+      ) : at === 'practicar' ? (
+        <ExercisesPanel topicId={topic.id} />
+      ) : at === 'recordar' ? (
+        <CardsPanel subjectId={subjectId} topicId={topic.id} onTopicsChanged={onTopicsChanged} access={access} source={{ subject, topic }} />
+      ) : material ? (
         <MaterialPanel topicId={topic.id} topicTitle={topic.title} />
-      ) : mode === 'ejercicios' ? (
-        <ExercisesPanel key={bump} topicId={topic.id} />
-      ) : mode === 'tarjetas' ? (
-        <CardsPanel key={bump} subjectId={subjectId} topicId={topic.id} onTopicsChanged={onTopicsChanged} access={access} source={{ subject, topic }} />
       ) : !pages ? (
         <p className="muted">Cargando hojas…</p>
       ) : (
@@ -306,10 +363,11 @@ function TopicPanel({ subjectId, topic, subject, access, onMove, onRename, onDel
         </ul>
       )}
 
-      {mode === 'hojas' && canEdit(access) && <div className="row">
+      {at === 'entender' && !material && canEdit(access) && <div className="row">
         <button className="primary" onClick={newPage}><Icon name="plus" /> Hoja nueva</button>
         <button className="ghost" onClick={() => { setImporting(true); sfx.open(); }}><Icon name="download" /> Importar</button>
       </div>}
+      </div>
       {importing && (
         <Modal title="Importar resúmenes" onClose={() => setImporting(false)}>
           <DropZone accept=".md,.markdown,.txt,text/markdown,.png,.jpg,.jpeg,.webp,.gif,.svg,image/*" multiple hint="uno o varios .md o .txt (cada archivo será una hoja) y, si quieres, las imágenes que nombran"

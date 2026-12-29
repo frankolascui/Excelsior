@@ -118,7 +118,7 @@ const game = (page) => page.evaluate(() => JSON.parse(localStorage.getItem('exce
 const page = await login({ width: 1280, height: 900 });
 await page.evaluate(() => { location.hash = '#deepwork'; });
 await page.click('[data-testid="tab-academy"]');
-await page.waitForSelector('[data-testid="academy-panel"] .shelf', { timeout: 8000 });
+await page.waitForSelector('[data-testid="academy-panel"] .home', { timeout: 8000 });
 await page.waitForTimeout(1200);
 check(await page.evaluate(() => getComputedStyle(document.querySelector('.acad')).getPropertyValue('--c1').trim()) === (await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--c1').trim())), `Academy usa el color del tema (${THEME})`);
 await page.screenshot({ path: `${out}/v31-academy-tema.png` });
@@ -148,7 +148,7 @@ await page.waitForTimeout(400);
 check(await page.isVisible('.grades'), 'vuelve a la tarjeta anterior con la respuesta a la vista');
 await page.keyboard.press('4');
 
-// Minutos al día: se eligen en «Hoy» de la estantería y se guardan en la partida.
+// Minutos al día: se eligen en «Hoy» de Academy y se guardan en la partida.
 await page.evaluate(() => { location.hash = '#academy/'; });
 await page.waitForSelector('[data-testid="academy-budget"]', { timeout: 8000 });
 await page.click('[data-testid="academy-budget"] button:has-text("Ponte minutos al día")');

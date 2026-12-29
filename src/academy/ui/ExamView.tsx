@@ -1,15 +1,16 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
-import { createCards, deleteExam, getExam, listSubjects, listTopics, updateExam } from '../study/api';
-import { AI_ON, generateCards, type AiCard } from '../study/ai';
+import { deleteExam, getExam, listSubjects, listTopics, updateExam } from '../study/api';
 import { correctionPrompt, examStatus, formatClock, formatGrade, gradeFromCorrection } from '../study/exams';
-import { routeToHash } from '../study/logic';
-import type { Exam, Subject, Topic } from '../study/types';
+import { byPosition, routeToHash } from '../study/logic';
+import type { Exam, Subject } from '../study/types';
 import { sfx } from '../sfx';
 import { studyBridge } from '../bridge';
 import { askConfirm, askText } from './Dialog';
 import { friendlyExam, gradeClass, STATUS_LABEL } from './Exams';
 import { Icon } from './Icon';
 import { Menu } from './Kit';
+import { MentorButton } from './Mentor';
+import { askMentor, forMentor, MentorError, openMentor, useMentorContext } from '../study/mentor';
 
 const Markdown = lazy(() => import('./Markdown').then((m) => ({ default: m.Markdown })));
 const Md = ({ text }: { text: string }) => <Suspense fallback={<p className="muted">Cargando…</p>}><Markdown text={text} /></Suspense>;
@@ -23,11 +24,13 @@ const Md = ({ text }: { text: string }) => <Suspense fallback={<p className="mut
 export function ExamView({ subjectId, examId }: { subjectId: string; examId: string }) {
   const [exam, setExam] = useState<Exam | null>(null);
   const [subject, setSubject] = useState<Subject | null>(null);
+  const [topics, setTopics] = useState<{ id: string; title: string }[]>([]);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     getExam(examId).then(setExam).catch((e) => setError(friendlyExam(e.message)));
     listSubjects().then((ss) => setSubject(ss.find((s) => s.id === subjectId) ?? null)).catch(() => {});
+    listTopics(subjectId).then((t) => setTopics(byPosition(t).map(({ id, title }) => ({ id, title })))).catch(() => {});
   }, [examId, subjectId]);
 
   /** Cambia el simulacro en pantalla y en la base de datos. */
@@ -45,6 +48,18 @@ export function ExamView({ subjectId, examId }: { subjectId: string; examId: str
   }
   const examLabel = () => (subject ? `${subject.name} · ${exam?.title ?? ''}` : exam?.title ?? 'Simulacro');
 
+  const fixed = !!exam && examStatus(exam) === 'corregido';
+  useMentorContext(2, exam ? {
+    label: exam.title, thread: `simulacro:${examId}`, subjectId,
+    // Con un solo tema, las tarjetas van a él; con varios (o ninguno marcado), eliges tú.
+    topicId: exam.topic_ids.length === 1 ? exam.topic_ids[0] : undefined,
+    topics: exam.topic_ids.length ? topics.filter((t) => exam.topic_ids.includes(t.id)) : topics,
+    text: () => fixed ? examText(exam, 9000) : `Simulacro «${exam.title}».`,
+    chips: ['Explícame mis fallos', CARDS_OF_FAILS, 'Ponme una pregunta parecida'],
+    // Antes de tener la nota no hay ayuda: un simulacro con ayuda no mide nada.
+    blocked: fixed ? undefined : 'El mentor no ayuda con un simulacro hasta que tenga nota: si no, no mediría lo que sabes.',
+  } : null);
+
   const back = routeToHash({ view: 'simulacros', subjectId });
   if (!exam) return <p className="muted">{error ?? 'Abriendo simulacro…'}</p>;
   const st = examStatus(exam);
@@ -53,7 +68,7 @@ export function ExamView({ subjectId, examId }: { subjectId: string; examId: str
     <section className="stack" style={{ '--spine': subject?.color ?? 'var(--c2)' } as React.CSSProperties}>
       <nav className="crumbs">
         <a className="back-btn" href={back} onClick={() => sfx.page()}><Icon name="left" size={16} /> Simulacros</a>
-        <a href="#academy/">Estantería</a> <span>›</span>
+        <a href="#academy/asignaturas">Asignaturas</a> <span>›</span>
         <a href={routeToHash({ view: 'asignatura', subjectId })}>{subject?.name ?? '…'}</a>
       </nav>
 
@@ -93,6 +108,11 @@ export function ExamView({ subjectId, examId }: { subjectId: string; examId: str
     </section>
   );
 }
+
+const CARDS_OF_FAILS = 'Crea tarjetas de mis fallos';
+const examText = (e: Exam, max: number) => [`Simulacro «${e.title}»${e.grade !== null ? `, nota ${formatGrade(e.grade)}` : ''}.`, `# Enunciado\n${forMentor(e.statement, max)}`, `# Respuestas del estudiante\n${forMentor(e.answers || '(en papel)', max)}`, e.correction.trim() ? `# Corrección\n${forMentor(e.correction, 5000)}` : ''].filter(Boolean).join('\n\n');
+/** Tope de lo que lee el mentor al corregir (igual que MAX_CONTEXT en la función). */
+const MAX_FIX = 23_000;
 
 function Start({ exam, onStart, onPaper }: { exam: Exam; onStart: () => void; onPaper: () => void }) {
   return (
@@ -162,6 +182,37 @@ function Correct({ exam, subjectName, onSave }: { exam: Exam; subjectName: strin
   const n = Number(grade.replace(',', '.'));
   const valid = grade.trim() !== '' && n >= 0 && n <= 10;
 
+  const [fixing, setFixing] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
+  const abort = useRef<AbortController | null>(null);
+  useEffect(() => () => abort.current?.abort(), []);
+  const fill = (text: string) => {
+    setCorrection(text);
+    const g = gradeFromCorrection(text);
+    if (g !== null) setGrade(String(g).replace('.', ','));
+  };
+  const typed = exam.answers.trim().length > 0;
+  const paper = `# Enunciado\n${exam.statement}\n\n# Respuestas del estudiante\n${exam.answers}`;
+  /** El mentor corrige aquí mismo; tú revisas la nota y la guardas. */
+  async function fix() {
+    if (paper.length > MAX_FIX) { setProblem('Es demasiado largo para el mentor. Cópialo y corrígelo en tu IA.'); return; }
+    if (correction.trim() && !(await askConfirm({ title: '¿Cambiar la corrección que hay escrita?', message: 'El mentor la sustituye por la suya.', confirmLabel: 'Cambiarla' }))) return;
+    abort.current = new AbortController();
+    setFixing(true); setProblem(null);
+    const before = correction;
+    try {
+      const r = await askMentor({ mode: 'corregir', context: `Asignatura: ${subjectName}\n\n${paper}`, signal: abort.current.signal, onText: setCorrection });
+      fill(r.text);
+      if (r.cut) setProblem('La corrección ha llegado cortada. Pídela otra vez o revísala a mano.');
+      sfx.confirm();
+    } catch (e) {
+      setCorrection(before);
+      if (e instanceof MentorError && e.kind === 'locked') openMentor();
+      if ((e as Error).name !== 'AbortError') { setProblem((e as Error).message); sfx.error(); }
+    }
+    setFixing(false);
+  }
+
   async function copy() {
     const text = correctionPrompt(exam, subjectName);
     try { await navigator.clipboard.writeText(text); } catch {
@@ -176,13 +227,22 @@ function Correct({ exam, subjectName, onSave }: { exam: Exam; subjectName: strin
 
   return (
     <div className="stack">
+      <div className="mentor-fix">
+        <div>
+          <strong>Que lo corrija el mentor <span className="pro-tag">Pro</span></strong>
+          <p className="muted small">{typed ? 'Puntúa cada pregunta. Tú revisas la nota antes de guardarla: puede equivocarse.' : 'Solo lee respuestas escritas aquí. Si lo hiciste en papel, usa los pasos de abajo.'}</p>
+        </div>
+        <button type="button" className="primary" disabled={!typed || fixing} onClick={() => void fix()}><Icon name="sparkles" /> {fixing ? 'Corrigiendo…' : 'Corregir con el mentor'}</button>
+      </div>
+      {problem && <p className="error" role="alert">{problem}</p>}
+      <p className="muted small">O corrígelo con tu IA de siempre:</p>
       <ol className="steps">
         <li className={copied ? 'done' : ''}>
           <div>
             <strong>Copia el simulacro con tus respuestas</strong>
             <p className="muted small">{exam.answers.trim() ? 'Pégalo en el proyecto Protocolo Excelsior.' : 'Pégalo en el proyecto Protocolo Excelsior y añade las fotos de tus respuestas.'}</p>
           </div>
-          <button className={copied ? 'ghost' : 'primary'} onClick={copy}><Icon name={copied ? 'check' : 'copy'} /> {copied ? 'Copiado' : 'Copiar para corregir'}</button>
+          <button className={copied ? 'ghost' : 'secondary'} onClick={copy}><Icon name={copied ? 'check' : 'copy'} /> {copied ? 'Copiado' : 'Copiar para corregir'}</button>
         </li>
         <li>
           <div>
@@ -191,15 +251,11 @@ function Correct({ exam, subjectName, onSave }: { exam: Exam; subjectName: strin
           </div>
         </li>
       </ol>
-      <textarea className="correction-input" rows={8} value={correction} placeholder="Pega la corrección de tu IA…"
-        onChange={(e) => {
-          setCorrection(e.target.value);
-          const g = gradeFromCorrection(e.target.value);
-          if (g !== null) setGrade(String(g).replace('.', ','));
-        }} />
+      <textarea className="correction-input" rows={8} value={correction} readOnly={fixing} placeholder="Aquí va la corrección…"
+        onChange={(e) => fill(e.target.value)} />
       <div className="row correction-foot">
         <label className="grade-field">Nota <input value={grade} onChange={(e) => setGrade(e.target.value)} inputMode="decimal" placeholder="—" aria-label="Nota sobre 10" /> / 10</label>
-        <button className="primary" disabled={!valid} onClick={() => onSave(correction.trim(), Math.round(n * 100) / 100)}><Icon name="check" /> Guardar corrección</button>
+        <button className="primary" disabled={!valid || fixing} onClick={() => onSave(correction.trim(), Math.round(n * 100) / 100)}><Icon name="check" /> Guardar corrección</button>
       </div>
       <Details exam={exam} />
     </div>
@@ -217,7 +273,7 @@ function Result({ exam }: { exam: Exam }) {
       {exam.correction.trim()
         ? <article className="paper"><Md text={exam.correction} /></article>
         : <p className="empty-state">Guardaste solo la nota.</p>}
-      {AI_ON && exam.correction.trim() && <FailCards exam={exam} />}
+      {exam.correction.trim() && <div className="row"><MentorButton small /><button type="button" className="ghost small" onClick={() => { openMentor(CARDS_OF_FAILS); sfx.open(); }}><Icon name="cards" size={16} /> {CARDS_OF_FAILS}</button></div>}
       <Details exam={exam} />
     </div>
   );
@@ -237,76 +293,5 @@ function Details({ exam }: { exam: Exam }) {
         </details>
       )}
     </>
-  );
-}
-
-/**
- * Tarjetas de tus fallos (Nicolas, 2026-12-11): la IA lee la corrección y propone tarjetas solo de lo que fallaste.
- * Las revisas, eliges el tema y se guardan como nuevas. Sin IA disponible, se dice y no pasa nada.
- */
-function FailCards({ exam }: { exam: Exam }) {
-  const [topics, setTopics] = useState<Topic[]>([]);
-  const [topicId, setTopicId] = useState('');
-  const [cards, setCards] = useState<(AiCard & { on: boolean })[] | null>(null);
-  const [busy, setBusy] = useState<string | null>(null);
-  const [done, setDone] = useState<number | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  useEffect(() => {
-    listTopics(exam.subject_id).then((ts) => {
-      setTopics(ts);
-      setTopicId((exam.topic_ids.find((id) => ts.some((t) => t.id === id)) ?? ts[0]?.id) ?? '');
-    }).catch(() => setTopics([]));
-  }, [exam.subject_id, exam.topic_ids.join(',')]);
-
-  async function make() {
-    setError(null); setDone(null); setBusy('La IA está leyendo tus fallos…');
-    try {
-      const text = `Corrección de un simulacro. Crea tarjetas SOLO de los errores y de lo que faltó, con la respuesta correcta en el reverso. Ignora lo que está bien.\n\n${exam.correction}`;
-      setCards((await generateCards(text, 8)).map((c) => ({ ...c, on: true })));
-      sfx.open();
-    } catch (e) { setError((e as Error).message); sfx.error(); }
-    setBusy(null);
-  }
-  async function save() {
-    if (!cards || !topicId) return;
-    const rows = cards.filter((c) => c.on).map((c) => ({ topic_id: topicId, front: c.front, back: c.back }));
-    if (!rows.length) return;
-    setBusy('Guardando…');
-    try { await createCards(rows); setDone(rows.length); setCards(null); sfx.saved(); } catch (e) { setError((e as Error).message); sfx.error(); }
-    setBusy(null);
-  }
-
-  return (
-    <details className="fold fail-cards" data-testid="fail-cards">
-      <summary><Icon name="cards" size={16} /> Tarjetas de tus fallos</summary>
-      <div className="stack">
-        {!cards && <p className="muted small">La IA lee la corrección y propone tarjetas de lo que fallaste. Tú eliges cuáles guardar.</p>}
-        {!cards && <button className="primary" onClick={() => void make()} disabled={!!busy}><Icon name="bulb" /> Crear tarjetas de los fallos</button>}
-        {cards && (
-          <>
-            <ul className="fail-list">
-              {cards.map((c, i) => (
-                <li key={i}>
-                  <label>
-                    <input type="checkbox" checked={c.on} onChange={() => setCards(cards.map((x, k) => (k === i ? { ...x, on: !x.on } : x)))} />
-                    <span className="fail-card"><Md text={c.front} /><span className="muted small"><Md text={c.back} /></span></span>
-                  </label>
-                </li>
-              ))}
-            </ul>
-            <div className="row">
-              <label className="small">Tema <select value={topicId} onChange={(e) => setTopicId(e.target.value)}>
-                {topics.map((t) => <option key={t.id} value={t.id}>{t.title}</option>)}
-              </select></label>
-              <button className="primary" onClick={() => void save()} disabled={!!busy || !topicId || !cards.some((c) => c.on)}><Icon name="check" /> Guardar {cards.filter((c) => c.on).length}</button>
-              <button className="ghost" onClick={() => setCards(null)}>Descartar</button>
-            </div>
-          </>
-        )}
-        {busy && <p className="muted small">{busy}</p>}
-        {done !== null && <p className="small">Guardadas {done} tarjetas nuevas. Saldrán en tus repasos.</p>}
-        {error && <p className="error">{error}</p>}
-      </div>
-    </details>
   );
 }

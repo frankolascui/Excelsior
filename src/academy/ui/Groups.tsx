@@ -89,7 +89,7 @@ export function GroupView({ groupId }: { groupId: string }) {
   if (!group) {
     return (
       <section className="stack">
-        <nav className="crumbs"><a className="back-btn" href="#academy/" onClick={() => sfx.page()}><Icon name="left" size={16} /> Estantería</a></nav>
+        <nav className="crumbs"><a className="back-btn" href="#academy/asignaturas" onClick={() => sfx.page()}><Icon name="left" size={16} /> Asignaturas</a></nav>
         <p className="empty-state">{error ?? 'Este grupo ya no existe o ya no estás en él.'}</p>
       </section>
     );
@@ -106,14 +106,14 @@ export function GroupView({ groupId }: { groupId: string }) {
         } },
         { icon: 'trash' as const, label: 'Borrar grupo', danger: true, onSelect: async () => {
           if (await askConfirm({ title: `¿Borrar «${group.name}»?`, message: 'Todos salen del grupo. Las asignaturas no se borran: vuelven a ser solo de su dueño.', confirmLabel: 'Borrar grupo', danger: true })) {
-            act(async () => { await deleteGroup(group.id); location.hash = '#academy/'; }, sfx.remove);
+            act(async () => { await deleteGroup(group.id); location.hash = '#academy/asignaturas'; }, sfx.remove);
           }
         } },
       ]
     : [
         { icon: 'exit' as const, label: 'Salir del grupo', danger: true, onSelect: async () => {
           if (await askConfirm({ title: `¿Salir de «${group.name}»?`, message: 'Dejarás de ver sus asignaturas, y las tuyas dejarán de estar compartidas aquí. Tus copias se quedan.', confirmLabel: 'Salir', danger: true })) {
-            act(async () => { await leaveGroup(group.id); location.hash = '#academy/'; }, sfx.remove);
+            act(async () => { await leaveGroup(group.id); location.hash = '#academy/asignaturas'; }, sfx.remove);
           }
         } },
       ];
@@ -121,7 +121,7 @@ export function GroupView({ groupId }: { groupId: string }) {
   return (
     <section className="stack group-page" data-testid="group-page">
       <nav className="crumbs">
-        <a className="back-btn" href="#academy/" onClick={() => sfx.page()}><Icon name="left" size={16} /> Estantería</a>
+        <a className="back-btn" href="#academy/asignaturas" onClick={() => sfx.page()}><Icon name="left" size={16} /> Asignaturas</a>
         <span className="sep">›</span> <span>{group.name}</span>
       </nav>
       <div className="binder-head">
@@ -149,9 +149,9 @@ export function GroupView({ groupId }: { groupId: string }) {
                   <span className="binder-name">{s.name}</span>
                 </a>
                 <Menu label={`Opciones de ${s.name}`} items={[
-                  ...(s.user_id !== me ? [{ icon: 'copy' as const, label: 'Copiar a mi estantería', onSelect: () => copyToShelf(s, setError) }] : []),
+                  ...(s.user_id !== me ? [{ icon: 'copy' as const, label: 'Copiar a mis asignaturas', onSelect: () => copyToShelf(s, setError) }] : []),
                   ...(s.shared_by === me || canManage(myRole) ? [{ icon: 'close' as const, label: 'Quitar del grupo', danger: true, onSelect: async () => {
-                    if (await askConfirm({ title: `¿Quitar «${s.name}» del grupo?`, message: 'No se borra nada: la asignatura sigue en la estantería de su dueño.', confirmLabel: 'Quitar', danger: true })) act(() => unshareSubject(group.id, s.id), sfx.remove);
+                    if (await askConfirm({ title: `¿Quitar «${s.name}» del grupo?`, message: 'No se borra nada: la asignatura sigue en las asignaturas de su dueño.', confirmLabel: 'Quitar', danger: true })) act(() => unshareSubject(group.id, s.id), sfx.remove);
                   } }] : []),
                 ]} />
               </li>
@@ -199,7 +199,7 @@ export function GroupView({ groupId }: { groupId: string }) {
 }
 
 export async function copyToShelf(s: { id: string; name: string }, onError: (m: string) => void) {
-  if (!(await askConfirm({ title: `¿Copiar «${s.name}» a tu estantería?`, message: 'Tendrás tu propia copia de temas, hojas y tarjetas (sin empezar), para repasar a tu ritmo. Los cambios del grupo no llegan a tu copia.', confirmLabel: 'Copiar' }))) return;
+  if (!(await askConfirm({ title: `¿Copiar «${s.name}» a tus asignaturas?`, message: 'Tendrás tu propia copia de temas, hojas y tarjetas (sin empezar), para repasar a tu ritmo. Los cambios del grupo no llegan a tu copia.', confirmLabel: 'Copiar' }))) return;
   try {
     const id = await copySubject(s.id);
     sfx.reward();
@@ -386,7 +386,7 @@ export function JoinView({ token }: { token: string }) {
           <>
             <h2 className="section-title small-title"><Icon name="link" /> Enlace no válido</h2>
             <p className="muted">{error ?? 'Este enlace ya no sirve: puede que lo hayan cambiado o desactivado. Pide uno nuevo a quien te lo pasó.'}</p>
-            <div className="row"><a className="secondary" href="#academy/" onClick={() => forgetLink()}>Ir a mi estantería</a></div>
+            <div className="row"><a className="secondary" href="#academy/asignaturas" onClick={() => forgetLink()}>Ir a mis asignaturas</a></div>
           </>
         ) : (
           <>
@@ -395,7 +395,7 @@ export function JoinView({ token }: { token: string }) {
             <p>{peek.owner_name ? `${peek.owner_name} te invita` : 'Te invitan'} como <strong>{ROLE_LABEL[peek.role].toLowerCase()}</strong>: {ROLE_HINT[peek.role].toLowerCase()}. Sois {peek.members} {peek.members === 1 ? 'persona' : 'personas'}.</p>
             <div className="row">
               <button className="primary" disabled={busy} onClick={join} data-testid="join-group"><Icon name="users" /> {peek.already ? 'Pasar a editor' : 'Unirme al grupo'}</button>
-              <a className="ghost" href="#academy/" onClick={() => forgetLink()}>Ahora no</a>
+              <a className="ghost" href="#academy/asignaturas" onClick={() => forgetLink()}>Ahora no</a>
             </div>
             {error && <p className="error">{error}</p>}
           </>
@@ -439,7 +439,7 @@ export function CopyCards({ cards, subjectName, subjectColor, topicTitle, onClos
   }
 
   return (
-    <Modal title={`Copiar ${cards.length} ${cards.length === 1 ? 'tarjeta' : 'tarjetas'} a tu estantería`} onClose={onClose}>
+    <Modal title={`Copiar ${cards.length} ${cards.length === 1 ? 'tarjeta' : 'tarjetas'} a tus asignaturas`} onClose={onClose}>
       <div className="stack tight" data-testid="copy-cards-dialog">
         {done ? (
           <>

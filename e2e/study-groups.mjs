@@ -185,7 +185,7 @@ async function login(me, viewport, hash = '', ready = 'text=¿Qué hago ahora?')
 
 // ---------- Ana, propietaria (escritorio) ----------
 const ana = await login(ANA, { width: 1280, height: 900 });
-await ana.evaluate(() => { location.hash = '#academy/'; });
+await ana.evaluate(() => { location.hash = '#academy/asignaturas'; });
 await ana.waitForSelector('[data-testid="groups-shelf"] .group-tile:has-text("Bio y Quími")', { timeout: 8000 });
 check(await ana.locator('.shelf .binder-cover').count() === 3, 'la estantería solo tiene tus asignaturas (la de Bea no se cuela)');
 check(await ana.isVisible('.binder-cover:has-text("Biología") .binder-label:has-text("Compartida")'), 'tu asignatura compartida lleva la marca «Compartida»');

@@ -21,7 +21,7 @@ const asRow = (c: SharedCard): CardRow => ({
   ...c, due: c.created_at, stability: 0, difficulty: 0, elapsed_days: 0, scheduled_days: 0, learning_steps: 0,
   reps: 0, lapses: 0, state: 0, last_review: null, suspended: false,
 });
-import { addDrafts, draftFlags, FLAG_HINT, FLAG_LABEL, loadDrafts, saveDrafts, type Draft } from '../study/drafts';
+import { addDrafts, draftFlags, DRAFTS_CHANGED, FLAG_HINT, FLAG_LABEL, loadDrafts, saveDrafts, type Draft } from '../study/drafts';
 
 /** Las flashcards de un tema: crear, editar, borrar, importar y lanzar el repaso. */
 export function CardsPanel({ subjectId, topicId, onTopicsChanged, access = 'owner', source }: { subjectId: string; topicId: string; onTopicsChanged?: () => void; access?: Access; source?: { subject: Subject | null; topic: Topic } }) {
@@ -37,7 +37,12 @@ export function CardsPanel({ subjectId, topicId, onTopicsChanged, access = 'owne
   const [q, setQ] = useState('');
   const [filter, setFilter] = useState<'todas' | 'tocan' | 'nuevas' | 'apartadas' | 'dificiles'>('todas');
   const [drafts, setDrafts] = useState<Draft[]>(() => loadDrafts(topicId));
-  useEffect(() => { setDrafts(loadDrafts(topicId)); }, [topicId]);
+  useEffect(() => {
+    const read = () => setDrafts(loadDrafts(topicId));
+    read();
+    addEventListener(DRAFTS_CHANGED, read);
+    return () => removeEventListener(DRAFTS_CHANGED, read);
+  }, [topicId]);
   const keepDrafts = (next: Draft[]) => { saveDrafts(topicId, next); setDrafts(next); };
   const approving = useRef(false);
   async function approve(list: Draft[]) {

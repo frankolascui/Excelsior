@@ -3,7 +3,7 @@ import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import { dueToRestore, leechNow } from '../study/undodue';
 import { countNew, countReviews, getSettings, deleteCard, hasCardExtras, listAllTopics, listExamDates, listReviewsSince, listSubjects, loadDue, loadNew, loadStarted, newTopicsToday, saveReview, undoReview, updateCard } from '../study/api';
 import { ensureParams } from '../study/params';
-import { allocateNew, BUDGET_OPTIONS, dailyBudget, estimateMinutes, EXAM_BUDGET_OPTIONS, minutesFor, periodOn } from '../study/budget';
+import { allocateNew, dailyBudget, estimateMinutes, minutesFor, periodOn } from '../study/budget';
 import { secondsPerCard } from '../study/stats';
 import { examTopics, FINAL_DAYS, finalToday, holdFor, tasksToday, type DayTask, HORIZON_DAYS, loadDominated, newQuota, topicPriority, upcoming, type KeyValue } from '../study/plan';
 import { routeToHash } from '../study/logic';
@@ -15,6 +15,8 @@ import { sfx } from '../sfx';
 import { friendly } from './CardsPanel';
 import { Icon } from './Icon';
 import { studyBridge } from '../bridge';
+import { forMentor, useMentorContext } from '../study/mentor';
+import { MentorButton } from './Mentor';
 import { askConfirm } from './Dialog';
 import { adminReadOnly } from '../../cloud';
 import { ErrorBoundary } from '../../error-boundary';
@@ -297,6 +299,7 @@ export function Review({ subjectId, topicIds, extra }: { subjectId?: string; top
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.target instanceof HTMLElement && /INPUT|TEXTAREA/.test(e.target.tagName)) return;
+      if (e.target instanceof HTMLElement && e.target.closest('.mentor')) return; // las teclas del mentor son suyas
       if (editing) return;
       if (document.querySelector('.dialog-backdrop, [data-testid="sure-dialog"]')) return; // con una ventana abierta, las teclas son suyas
       if (pause) {
@@ -316,6 +319,14 @@ export function Review({ subjectId, topicIds, extra }: { subjectId?: string; top
     addEventListener('keydown', onKey);
     return () => removeEventListener('keydown', onKey);
   }, [reveal, rate, revealed, undo, pause, editing, card]);
+
+  const cardTopic = card && topics.get(card.topic_id);
+  useMentorContext(2, card && !pause ? {
+    label: `Tarjeta${cardTopic ? ` de ${cardTopic.title}` : ''}`, thread: `tarjeta:${card.id}`, topicId: card.topic_id, subjectId: cardTopic?.subject_id,
+    // La respuesta solo se le da cuando ya la has visto: si no, te la chivaría.
+    text: () => `Repasando una tarjeta${cardTopic ? ` del tema «${cardTopic.title}»` : ''}.\nPregunta: ${forMentor(card.front, 2000)}\n${revealed ? `Respuesta: ${forMentor(card.back, 2000)}` : 'Aún no ha visto la respuesta: ayúdale a recordarla con una pista, sin decírsela.'}`,
+    chips: revealed ? ['Explícamelo', 'Ponme un ejemplo', 'Dame un truco para recordarlo'] : ['Dame una pista'],
+  } : null);
 
   const back = subjectId
     ? routeToHash({ view: 'asignatura', subjectId, topicId: topicIds?.length === 1 ? topicIds[0] : undefined })
@@ -388,6 +399,7 @@ export function Review({ subjectId, topicIds, extra }: { subjectId?: string; top
         <button className="ghost small undo-btn" onClick={() => void undo()} disabled={!canUndo} title="Deshacer la última respuesta"><Icon name="undo" size={16} /> Deshacer</button>
         <button className="ghost small edit-card" onClick={() => card && setEditing({ front: card.front, back: card.back })} title="Corregir esta tarjeta (E)"><Icon name="edit" size={16} /> Editar</button>
         <button className="ghost small danger delete-card" onClick={() => void removeCard()} title="Borrar esta tarjeta para siempre"><Icon name="trash" size={16} /> Borrar tarjeta</button>
+        <MentorButton small />
         <span className="batch-dots" aria-label={`Tanda: ${ratings.length % BATCH} de ${BATCH}`} title="Tanda de 8">
           {Array.from({ length: BATCH }, (_, i) => <i key={i} className={i < ratings.length % BATCH ? 'on' : undefined} />)}
         </span>
@@ -459,8 +471,8 @@ function LeechNote({ card, onClose }: { card: CardRow; onClose: () => void }) {
   );
 }
 
-/** Panel «Hoy» de la estantería: cuántas tarjetas tocan, en total y por asignatura. */
-type TodayData = {
+/** Lo que toca hoy: cuántas tarjetas (en total y por asignatura) y las tareas del plan. Lo pinta Home.tsx. */
+export type TodayData = {
   total: ReturnType<typeof countsFor>; bySubject: { s: Subject; n: number }[];
   exams: { e: ExamDate; daysLeft: number; s?: Subject }[]; budget: Awaited<ReturnType<typeof loadQueue>>['budget'];
   period?: { from: string; until: string } | null;
@@ -479,8 +491,10 @@ const todayKey = () => `excelsior:acad-today:${getUserId() ?? 'anon'}`; // por c
 const localDay = () => { const d = new Date(); return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`; };
 let todayMem: { day: string; data: TodayData } | null = null;
 let todayLoad: Promise<TodayData> | null = null;
+/** La próxima cuenta se hace de cero aunque ya haya una en marcha (p. ej. al cambiar tus minutos). */
+export const restartToday = () => { todayLoad = null; };
 
-function cachedToday(): TodayData | null {
+export function cachedToday(): TodayData | null {
   if (!todayMem) {
     try { todayMem = JSON.parse(localStorage.getItem(todayKey()) ?? 'null'); } catch { todayMem = null; }
   }
@@ -526,199 +540,4 @@ export function prefetchToday(): Promise<TodayData> {
     })
     .finally(() => { todayLoad = null; });
   return todayLoad;
-}
-
-export function TodayPanel() {
-  const [data, setData] = useState<TodayData | null>(cachedToday);
-  const [error, setError] = useState<string | null>(null);
-  const [editBudget, setEditBudget] = useState(false);
-  const [budgetMin, setBudgetMin] = useState(studyBridge.budgetMin);
-  const [examBudget, setExamBudget] = useState(studyBridge.examBudgetMin);
-  const first = useRef(true);
-
-  useEffect(() => {
-    let alive = true;
-    // Al cambiar los minutos hay que recalcular aunque ya hubiera una cuenta en marcha.
-    if (!first.current) todayLoad = null;
-    first.current = false;
-    prefetchToday()
-      .then((d) => { if (alive) { setData(d); setError(null); } })
-      .catch((e) => { if (alive) setError(friendly(e.message)); });
-    return () => { alive = false; };
-  }, [budgetMin, examBudget]);
-
-  function pickBudget(min: number | null) {
-    studyBridge.setBudget?.(min);
-    studyBridge.budgetMin = min;
-    setBudgetMin(min);
-    setEditBudget(false);
-    sfx.tick();
-  }
-  function pickExamBudget(min: number | null) {
-    studyBridge.setExamBudget?.(min);
-    studyBridge.examBudgetMin = min;
-    setExamBudget(min);
-    setEditBudget(false);
-    sfx.tick();
-  }
-
-  const pause = studyBridge.pause;
-  if (pause) return (
-    <div className="today panel" data-testid="today-paused">
-      <div className="today-main">
-        <div>
-          <p className="eyebrow">Hoy</p>
-          <p className="today-num">Tarjetas en pausa</p>
-          <p className="small muted">{pause.until ? `Vuelven el ${new Date(new Date(`${pause.until}T12:00:00`).getTime() + 86_400_000).toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long' })}.` : 'Hasta que la reanudes.'} Al volver, las fechas de repaso se mueven los días de pausa.</p>
-        </div>
-        <a className="secondary" href={routeToHash({ view: 'repasar', extra: !data || data.total.nuevas + data.total.aprendiendo + data.total.repaso === 0 })} onClick={() => sfx.open()}><Icon name="play" /> Repasar igualmente</a>
-      </div>
-    </div>
-  );
-  if (error && !data) return <div className="today panel"><p className="eyebrow">Hoy</p><p className="muted small">{error}</p></div>;
-  if (!data) return (
-    <div className="today panel" aria-busy="true" data-testid="today-loading">
-      <div className="today-main"><div><p className="eyebrow">Hoy</p><p className="today-num muted">Contando tarjetas…</p></div></div>
-    </div>
-  );
-  const sum = data.total.nuevas + data.total.aprendiendo + data.total.repaso;
-  const tasks = data.tasks ?? [];
-  const taskHref = (t: DayTask) => t.kind === 'simulacro' && t.examId ? routeToHash({ view: 'simulacro', subjectId: t.subjectId, examId: t.examId })
-    : t.kind === 'simulacro' || t.kind === 'fallos' ? routeToHash({ view: 'simulacros', subjectId: t.subjectId })
-    : routeToHash({ view: 'asignatura', subjectId: t.subjectId, topicId: t.topicId });
-
-  return (
-    <div className="today panel">
-      <div className="today-main">
-        <div>
-          <p className="eyebrow">Hoy</p>
-          <p className="today-num">{sum === 0 ? (tasks.length ? `${tasks.length} ${tasks.length === 1 ? 'tarea' : 'tareas'} del plan` : 'Todo repasado') : `${sum} tarjetas`}</p>
-          {sum > 0 && (
-            <p className="small">
-              <span className="pill new">{data.total.nuevas} nuevas</span>{' '}
-              <span className="pill learn">{data.total.aprendiendo} aprendiendo</span>{' '}
-              <span className="pill due">{data.total.repaso} repaso</span>
-            </p>
-          )}
-        </div>
-        {sum > 0
-          ? <a className="primary" href={routeToHash({ view: 'repasar' })} onClick={() => sfx.open()}><Icon name="play" /> Repasar todo</a>
-          : <a className="secondary" href={routeToHash({ view: 'repasar', extra: true })} onClick={() => sfx.open()}><Icon name="play" /> Repasar igualmente</a>}
-      </div>
-      <BudgetLine budget={data.budget} budgetMin={budgetMin} examBudget={examBudget} period={data.period ?? null} editing={editBudget} onEdit={() => { setEditBudget(!editBudget); sfx.tick(); }} onPick={pickBudget} onPickExam={pickExamBudget} />
-      {tasks.length > 0 && (
-        <ul className="today-list" data-testid="today-tasks">
-          {tasks.map((t, i) => {
-            return (
-              <li key={i} style={{ '--spine': t.color ?? 'var(--c2)' } as React.CSSProperties}>
-                <a href={taskHref(t)} onClick={() => sfx.open()}>
-                  <span className="dot" /> {t.subjectName ? `${t.subjectName}: ` : ''}{t.text} <span className="muted small">· {t.minutes} min{t.kind === 'simulacro' ? ', aparte de tus minutos' : ''}</span>
-                </a>
-              </li>
-            );
-          })}
-        </ul>
-      )}
-      {data.week && data.week.length > 0 && (
-        <details className="today-week" data-testid="today-week">
-          <summary>Esta semana · {data.week.reduce((a, w) => a + w.tasks.length, 0)} tareas del plan</summary>
-          <ul>
-            {data.week.map((w) => (
-              <li key={w.day}>
-                <span className="today-week-day">{new Date(`${w.day}T12:00`).toLocaleDateString('es-ES', { weekday: 'short', day: 'numeric' })}</span>
-                <span className="today-week-tasks">
-                  {w.tasks.map((t, i) => (
-                    <a key={i} href={taskHref(t)} onClick={() => sfx.open()} style={{ '--spine': t.color ?? 'var(--c2)' } as React.CSSProperties}>
-                      <span className="dot" /> {t.subjectName ? `${t.subjectName}: ` : ''}{t.text}
-                    </a>
-                  ))}
-                </span>
-              </li>
-            ))}
-          </ul>
-        </details>
-      )}
-      {data.tune && (
-        <p className="small today-tune"><Icon name="chart" size={14} /> Ya tienes respuestas para ajustar las tarjetas a tu memoria. <a href={routeToHash({ view: 'ajustar' })} onClick={() => sfx.open()}>Ajustar FSRS</a></p>
-      )}
-      {data.exams.length > 0 && (
-        <ul className="today-exams">
-          {data.exams.map(({ e, daysLeft, s }) => (
-            <li key={e.id} style={{ '--spine': s?.color ?? 'var(--c2)' } as React.CSSProperties}>
-              <a href={routeToHash({ view: 'simulacros', subjectId: e.subject_id })} onClick={() => sfx.open()}>
-                <span className={daysLeft <= 3 ? 'countdown small hot' : 'countdown small'}><strong>{daysLeft}</strong><span>{daysLeft === 1 ? 'día' : 'días'}</span></span>
-                <span><strong>{s?.name ?? 'Examen'}</strong> · {e.title}</span>
-                <span className="muted small">{daysLeft <= FINAL_DAYS ? 'repaso final activo' : 'ver plan'}</span>
-              </a>
-            </li>
-          ))}
-        </ul>
-      )}
-      {data.bySubject.length > 1 && (
-        <ul className="today-list">
-          {data.bySubject.map(({ s, n }) => (
-            <li key={s.id} style={{ '--spine': s.color } as React.CSSProperties}>
-              <a href={routeToHash({ view: 'repasar', subjectId: s.id })} onClick={() => sfx.open()}>
-                <span className="dot" /> {s.name} <strong>{n}</strong>
-              </a>
-            </li>
-          ))}
-        </ul>
-      )}
-    </div>
-  );
-}
-
-/**
- * Minutos al día: estimación de lo que te espera hoy frente a tu tiempo, y aviso honesto si no cabe.
- * Lo que no cabe son las nuevas; los repasos que tocan nunca se esconden.
- */
-const shortDate = (ymd: string) => new Date(`${ymd}T12:00`).toLocaleDateString('es-ES', { day: 'numeric', month: 'short' });
-
-function BudgetLine({ budget, budgetMin, examBudget, period, editing, onEdit, onPick, onPickExam }: {
-  budget: Awaited<ReturnType<typeof loadQueue>>['budget']; budgetMin: number | null; examBudget: number | null;
-  period: { from: string; until: string } | null; editing: boolean;
-  onEdit: () => void; onPick: (min: number | null) => void; onPickExam: (min: number | null) => void;
-}) {
-  const examEff = examBudget ?? (budgetMin ? Math.max(budgetMin, 90) : null);
-  const todayMin = period ? examEff : budgetMin;
-  return (
-    <div className="budget" data-testid="academy-budget">
-      <p className="budget-line">
-        <Icon name="clock" />
-        {period && <span className="pill" data-testid="exam-period">Periodo de exámenes hasta el {shortDate(period.until)}</span>}
-        {!todayMin ? <span>Sin límite de tiempo al día.</span>
-          : budget ? <span>Hoy: unos <strong>{budget.estMin} min</strong> de tus <strong>{todayMin} min</strong>{budget.doneMin >= 1 ? ` · llevas ${Math.round(budget.doneMin)} min` : ''} <span className="muted">(estimación con tu tiempo real por tarjeta: {budget.secPerCard} s)</span></span>
-          : <span>Tu tiempo: {todayMin} min al día.</span>}
-        <button type="button" className="link" onClick={onEdit} aria-expanded={editing}>{budgetMin ? 'Cambiar' : 'Ponte minutos al día'}</button>
-      </p>
-      {editing && (
-        <>
-          <p className="muted small">Días normales</p>
-          <div className="budget-chips" role="radiogroup" aria-label="Minutos al día">
-            {BUDGET_OPTIONS.map((m) => (
-              <button key={m} type="button" role="radio" aria-checked={budgetMin === m} className={budgetMin === m ? 'chip-btn on' : 'chip-btn'} onClick={() => onPick(m)}>{m} min</button>
-            ))}
-            <button type="button" role="radio" aria-checked={!budgetMin} className={!budgetMin ? 'chip-btn on' : 'chip-btn'} onClick={() => onPick(null)}>Sin límite</button>
-          </div>
-          <p className="muted small">Periodo de exámenes (3 en 7 días o 5 en 14; empieza 14 días antes)</p>
-          <div className="budget-chips" role="radiogroup" aria-label="Minutos al día en periodo de exámenes">
-            {EXAM_BUDGET_OPTIONS.map((m) => (
-              <button key={m} type="button" role="radio" aria-checked={examEff === m} className={examEff === m ? 'chip-btn on' : 'chip-btn'} onClick={() => onPickExam(m)}>{m} min</button>
-            ))}
-          </div>
-        </>
-      )}
-      {budget && budget.deficitMin > 0 && (
-        <div className="warn-note" role="status" data-testid="budget-deficit">
-          <Icon name="clock" />
-          <p><strong>Hoy no te cabe todo:</strong> solo los repasos que tocan son unos {Math.round(budget.dueMin)} min{budget.doneMin >= 1 ? ` (y ya llevas ${Math.round(budget.doneMin)})` : ''}, y tu tiempo es {budget.budgetMin} min. Hoy no salen tarjetas nuevas.
-            Para salir de aquí: sube los minutos, pasa alguna asignatura a «Mínimo» o aparta las tarjetas que no necesites.{budget.examShort ? ' Ojo: a este ritmo no verás todas las nuevas de tu examen antes de la fecha.' : ''}</p>
-        </div>
-      )}
-      {budget && budget.deficitMin === 0 && budget.newCap < budget.wanted && budget.freshCount >= budget.newCap && (
-        <p className="muted small budget-note">Hoy salen {budget.freshCount} nuevas (sin límite de tiempo serían hasta {budget.wanted}) para no pasarte de tus minutos.{budget.examShort ? ' A este ritmo no verás todas las nuevas del examen antes de la fecha: sube los minutos si puedes.' : ''}</p>
-      )}
-    </div>
-  );
 }

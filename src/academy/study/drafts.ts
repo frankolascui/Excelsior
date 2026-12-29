@@ -77,9 +77,12 @@ export function saveDrafts(topicId: string, drafts: readonly Draft[]) {
     /* sin almacenamiento: los borradores viven mientras la página esté abierta */
   }
 }
+/** Aviso de «hay borradores nuevos»: la bandeja abierta los enseña sin recargar (los que trae el mentor). */
+export const DRAFTS_CHANGED = 'academy:drafts-changed';
 /** Añade tarjetas pegadas o importadas a la bandeja del tema. */
 export function addDrafts(topicId: string, cards: readonly { front: string; back: string }[], source: string, now = Date.now()): Draft[] {
   const next = [...loadDrafts(topicId), ...cards.map((c) => ({ id: crypto.randomUUID(), front: c.front, back: c.back, source, at: now }))];
   saveDrafts(topicId, next);
+  try { window.dispatchEvent(new Event(DRAFTS_CHANGED)); } catch { /* sin ventana (tests) */ }
   return next;
 }

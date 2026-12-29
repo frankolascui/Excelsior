@@ -15,6 +15,8 @@ import { pastedMarkdown } from '../study/paste';
 import type { Page, Subject } from '../study/types';
 import { sfx } from '../sfx';
 import { Icon } from './Icon';
+import { MentorButton } from './Mentor';
+import { forMentor, useMentorContext } from '../study/mentor';
 import { askConfirm } from './Dialog';
 import { FloatingList, Menu } from './Kit';
 import { WriteBoard } from './WriteBoard';
@@ -158,6 +160,12 @@ export function PageView({ subjectId, topicId, pageId, edit: wantEdit }: Props) 
     } catch (err) { setError((err as Error).message); sfx.error(); }
   }
 
+  useMentorContext(2, page && access !== undefined && !edit ? {
+    label: page.title, thread: `tema:${topicId}`, topicId: access === 'owner' ? topicId : undefined, shared: access !== 'owner', subjectId,
+    text: () => `Asignatura: ${subject?.name ?? ''}. Tema: ${topicName}. Tiene abierta la hoja «${page.title}»:\n\n${forMentor(page.content, 18_000)}`,
+    chips: ['Explícamela más fácil', 'Pregúntame sobre esta hoja', 'Crea tarjetas de esta hoja', 'Ponme un ejemplo'],
+  } : null);
+
   const go = async (editMode: boolean) => {
     if (!editMode && dirty && !(await askConfirm({ title: 'Tienes cambios sin guardar', message: 'Si sales ahora, se perderán.', confirmLabel: 'Salir sin guardar', danger: true }))) return;
     if (!editMode && dirty && page) { setTitle(page.title); setContent(page.content); }
@@ -176,7 +184,7 @@ export function PageView({ subjectId, topicId, pageId, edit: wantEdit }: Props) 
     <section className="stack" style={spine}>
       <nav className="crumbs">
         <a className="back-btn" href={routeToHash({ view: 'asignatura', subjectId, topicId })} onClick={() => sfx.page()}><Icon name="left" size={16} /> Volver al tema</a>
-        <a href="#academy/">Estantería</a> <span>›</span>
+        <a href="#academy/asignaturas">Asignaturas</a> <span>›</span>
         <a href={routeToHash({ view: 'asignatura', subjectId })}>{subject?.name ?? '…'}</a> <span>›</span>
         <a href={routeToHash({ view: 'asignatura', subjectId, topicId })}>{topicName}</a>
       </nav>
@@ -238,6 +246,7 @@ export function PageView({ subjectId, topicId, pageId, edit: wantEdit }: Props) 
               <p className="eyebrow">{topicName}</p>
               <h1 className="page-title">{page.title}</h1>
               <div className="paper-actions">
+                <MentorButton small />
                 <button className={`ghost small${board ? ' on' : ''}`} aria-pressed={board} onClick={() => { setBoard((v) => !v); sfx.open(); }}><Icon name="pen" size={16} /> Pizarra</button>
                 {editable && <button className="ghost small" onClick={() => go(true)}><Icon name="edit" size={16} /> Editar</button>}
                 {editable && page.prev_content != null && <Menu label="Más opciones de la hoja" items={[

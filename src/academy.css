@@ -4,7 +4,7 @@
 .acad .study-strip { display: flex; flex-direction: row; text-align: left; justify-items: start; align-items: center; gap: 12px; flex-wrap: wrap; padding: 10px 14px; }
 .study-today-line { flex: 1; min-width: 0; color: var(--muted); font-size: 15px; }
 .study-today-line .ico:first-child { color: var(--ok, #34d399); }
-.study-streak { display: inline-flex; align-items: center; gap: 5px; padding: 4px 10px; border-radius: 99px; border: 1px solid var(--line); font-size: 14px; color: var(--muted); }
+.study-streak { display: inline-flex; align-items: center; gap: 5px; padding: 4px 10px; border-radius: 99px; border: 1px solid var(--line); font-size: 14px; color: var(--muted); white-space: nowrap; flex: none; }
 .study-streak.on { color: var(--fg, #fff); border-color: var(--c2); box-shadow: 0 0 12px color-mix(in srgb, var(--c2) 40%, transparent); }
 
 /* El texto sobre el color del tema sigue al tema (oscuro en temas claros como Olimpo o Hades).

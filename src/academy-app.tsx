@@ -13,7 +13,7 @@ import { currentStudyPause, dayKey, habitStreak, markPauseShifted, pauseSinceIso
 import { StudyPauseControl } from './study-pause-ui';
 import { shiftDueForPause } from './academy/study/api';
 import { resetTodayCache } from './academy/ui/Review';
-import { parseRoute, type Route } from './academy/study/logic';
+import { parseRoute, routeToHash, type Route } from './academy/study/logic';
 import { studyBridge } from './academy/bridge';
 import { loadQueue, Review } from './academy/ui/Review';
 import { Binder } from './academy/ui/Binder';
@@ -21,12 +21,20 @@ import { PageView } from './academy/ui/PageView';
 import { DialogHost } from './academy/ui/Dialog';
 import { ExamView } from './academy/ui/ExamView';
 import { Shelf } from './academy/ui/Shelf';
+import { Home } from './academy/ui/Home';
+import { ExamsHome } from './academy/ui/ExamsHome';
+import { Mentor, MentorButton } from './academy/ui/Mentor';
+import { useMentorContext } from './academy/study/mentor';
+import { overviewText } from './academy/study/mentorText';
+import { cachedOverview, loadOverview } from './academy/study/overview';
+import { sfx } from './academy/sfx';
 import { Stats } from './academy/ui/Stats';
 import { Tune } from './academy/ui/Tune';
 import { GroupView, JoinView } from './academy/ui/Groups';
 import { pendingLink, rememberLink } from './academy/study/groups';
 import './academy/academy.css';
 import './academy.css';
+import './academy/rework.css';
 
 /** Evita mover las fechas dos veces a la vez (la pestaña puede volver a montarse a mitad). */
 let shiftLock = false;
@@ -42,7 +50,7 @@ function useAcademyRoute(): Route {
   return route;
 }
 
-/** La franja del juego encima de Academy: racha, tarjetas de hoy y qué falta para el hábito. */
+/** El juego en la portada de Academy: racha y qué falta hoy para el hábito. */
 function StudyStrip({ game }: { game: Game }) {
   const { state } = game;
   const now = Date.now();
@@ -53,20 +61,40 @@ function StudyStrip({ game }: { game: Game }) {
   const left = Math.max(0, STUDY_RULES.habitCards - today);
   const paused = studyPausedOn(state, dayKey(now));
   return (
-    <section className="panel study-strip" data-testid="study-strip" aria-label="Tu estudio en el juego">
+    <div className="study-strip" data-testid="study-strip" aria-label="Tu estudio en el juego">
       <span className={`study-streak${doneToday ? ' on' : ''}`} title="Días seguidos estudiando"><Icon name="flame" /> {streak} {streak === 1 ? 'día' : 'días'}</span>
       <span className="study-today-line">
         {doneToday
-          ? <><Icon name="check" /> Hábito de hoy cumplido · {today} {today === 1 ? 'tarjeta' : 'tarjetas'}</>
+          ? <><Icon name="check" /> Hábito cumplido · {today} {today === 1 ? 'tarjeta' : 'tarjetas'}</>
           : paused
             ? <>Hoy descansas: el hábito no cuenta como fallado</>
-            : <>Hábito de hoy: vacía la cola, repasa {left} {left === 1 ? 'tarjeta' : 'tarjetas'} más o haz un simulacro</>}
+            : <>Hábito: {left} {left === 1 ? 'tarjeta' : 'tarjetas'} más, vaciar la cola o un simulacro</>}
       </span>
       <InfoTip label="Cómo da XP Academy">
         <p>Repasar cuenta como Deep Work de estudio: 1 XP por minuto de repaso real (como mucho 2 min por tarjeta). Vaciar la cola del día da +{STUDY_RULES.clearBonus} XP una vez al día. Tu hábito «Estudiar» (y la racha) se marca solo al vaciar la cola, al repasar {STUDY_RULES.habitCards} tarjetas o al entregar un simulacro. El tiempo de un simulacro hecho aquí también cuenta como Deep Work de estudio.</p>
       </InfoTip>
-      <StudyPauseControl game={game} />
-    </section>
+    </div>
+  );
+}
+
+const TABS = [
+  { label: 'Hoy', to: { view: 'hoy' }, on: ['hoy'] },
+  { label: 'Asignaturas', to: { view: 'estanteria' }, on: ['estanteria', 'asignatura', 'grupo', 'unirse'] },
+  { label: 'Exámenes', to: { view: 'examenes' }, on: ['examenes', 'simulacros'] },
+  { label: 'Progreso', to: { view: 'estadisticas' }, on: ['estadisticas', 'ajustar'] },
+] as const;
+
+/** Las cuatro partes de Academy y el mentor. No sale al leer, repasar o hacer un simulacro: ahí solo importa eso. */
+function AcademyNav({ route }: { route: Route }) {
+  const at = TABS.find((t) => (t.on as readonly string[]).includes(route.view));
+  if (!at) return null;
+  return (
+    <nav className="acad-nav" aria-label="Academy">
+      <div className="acad-nav-tabs">
+        {TABS.map((t) => <a key={t.label} href={routeToHash(t.to)} aria-current={t === at ? 'page' : undefined} onClick={() => t !== at && sfx.page()}>{t.label}</a>)}
+      </div>
+      <MentorButton />
+    </nav>
   );
 }
 
@@ -132,8 +160,14 @@ export default function AcademyApp({ game }: { game: Game }) {
   useEffect(() => { if (joinToken) rememberLink(joinToken); }, [joinToken]); // en un efecto: no escribir al renderizar
   const waitingLink = pendingLink();
   useEffect(() => {
-    if (cloud.userId && waitingLink && route.view === 'estanteria') location.replace(`#academy/unirse/${waitingLink}`);
+    if (cloud.userId && waitingLink && (route.view === 'hoy' || route.view === 'estanteria')) location.replace(`#academy/unirse/${waitingLink}`);
   }, [cloud.userId, waitingLink, route.view]);
+
+  useMentorContext(0, cloud.userId ? {
+    label: 'cómo vas en todo', thread: 'general',
+    text: async () => overviewText(cachedOverview() ?? await loadOverview().catch(() => null)),
+    chips: ['¿Qué estudio ahora?', '¿Cómo voy para mis exámenes?', '¿Cómo estudio mejor?'],
+  } : null);
 
   if (!cloud.userId) {
     return (
@@ -152,7 +186,7 @@ export default function AcademyApp({ game }: { game: Game }) {
           <p className="hint"><Icon name="wrench" /> <strong>Modo admin:</strong> ves tus apuntes y tarjetas reales y puedes repasar para probar, pero nada se guarda en tu cuenta: tus tarjetas siguen con sus fechas de siempre. El XP del repaso va a la partida de pruebas.</p>
         </section>
       )}
-      <StudyStrip game={game} />
+      <AcademyNav route={route} />
       {blocked ? (
         <section className="panel" data-testid="pause-shifting" role="status">
           {blocked.error
@@ -160,8 +194,10 @@ export default function AcademyApp({ game }: { game: Game }) {
             : <p><Icon name="palm" /> Bienvenido de vuelta. Moviendo las fechas de repaso los días de pausa{blocked.total ? ` (${blocked.done} de ${blocked.total} tarjetas)` : ''}…</p>}
         </section>
       ) : <>
+      {route.view === 'hoy' && <Home strip={<StudyStrip game={game} />} settings={<StudyPauseControl game={game} />} />}
       {route.view === 'estanteria' && <Shelf />}
-      {route.view === 'asignatura' && <Binder subjectId={route.subjectId} topicId={route.topicId} />}
+      {route.view === 'examenes' && <ExamsHome />}
+      {route.view === 'asignatura' && <Binder subjectId={route.subjectId} topicId={route.topicId} step={route.step} />}
       {route.view === 'ajustar' && <Tune />}
       {route.view === 'grupo' && <GroupView key={route.groupId} groupId={route.groupId} />}
       {route.view === 'unirse' && <JoinView key={route.token} token={route.token} />}
@@ -172,6 +208,7 @@ export default function AcademyApp({ game }: { game: Game }) {
       {route.view === 'hoja' && <PageView subjectId={route.subjectId} topicId={route.topicId} pageId={route.pageId} edit={route.edit} />}
       </>}
       <DialogHost />
+      <Mentor />
     </div>
   );
 }
