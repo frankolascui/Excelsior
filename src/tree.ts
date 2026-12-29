@@ -41,6 +41,12 @@ export function effectiveDeadline(s: GameState, q: Quest): string | undefined {
   return [q, ...ancestors(s, q)].map((x) => x.deadline).filter((d): d is string => !!d).sort()[0];
 }
 
+/** Sin las que ya salen dentro de otra misión de la misma lista. */
+export function withoutNested(s: GameState, list: Quest[]): Quest[] {
+  const ids = new Set(list.map((q) => q.id));
+  return list.filter((q) => !ancestors(s, q).some((a) => ids.has(a.id)));
+}
+
 /** Todas las submisiones, a cualquier profundidad. */
 export function descendants(s: GameState, id: string): Quest[] {
   const out: Quest[] = [];

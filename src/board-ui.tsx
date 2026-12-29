@@ -6,6 +6,7 @@ import { setQuestImpact } from './priorities';
 import { completeQuest } from './game';
 import { kingdomName } from './kingdoms';
 import { pathLabel } from './tree';
+import { nextLeafOf } from './tree-actions';
 import { Icon } from './icons';
 import { QuestScroll } from './board-scroll';
 import './board.css';
@@ -29,7 +30,7 @@ interface Props {
 
 /** Tablón de encargos: tres franjas por impacto; arrastrar (o los botones ▲▼) cambia el impacto. */
 export function QuestBoard({ game, roots, now, focusQuest, capNote, questOpts, renderOpen, stepOf }: Props) {
-  const { state, act } = game;
+  const { state, act, toast } = game;
   const bands = boardBands(state, roots, now, stepOf);
   const [drag, setDrag] = useState<string | null>(null);
   const [over, setOver] = useState<Impact | null>(null);
@@ -126,8 +127,12 @@ export function QuestBoard({ game, roots, now, focusQuest, capNote, questOpts, r
                   onDragStart={() => setDrag(c.quest.id)}
                   onDragEnd={() => { setDrag(null); setOver(null); }}
                   onMove={(step) => { const to = shiftBand(band, step); if (to) move(c.quest.id, to); }}
-                  onDone={() => act((st) => completeQuest(st, (c.step ?? c.quest).id, Date.now()), capNote, questOpts(c.step ?? c.quest))}
-                  onStart={() => focusQuest(c.step ?? c.quest)}
+                  onDone={() => {
+                    // con submisiones pendientes no se cierra: se abre para verlas en vez de no hacer nada
+                    if (c.subs > 0) { setOpen(c.quest.id); toast('Primero cierra sus submisiones.', 'info'); return; }
+                    act((st) => completeQuest(st, (c.step ?? c.quest).id, Date.now()), capNote, questOpts(c.step ?? c.quest));
+                  }}
+                  onStart={() => focusQuest(c.step ?? nextLeafOf(state, c.quest, now))}
                 />
               ))}
               {ghost && dragging && impactNow(dragging) !== band && <div className="board-drop">Suelta aquí</div>}

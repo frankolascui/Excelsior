@@ -521,6 +521,8 @@ button.mode-card:hover { transform: translateY(-2px); box-shadow: 0 0 0 1px colo
   .main > .screen > :is(.title-row, .arena-top):first-child > :last-child { flex: 1 0 100%; }
   .main > .screen > .arena-top:first-child > .arena-top-right { justify-content: flex-end; }
   .main > .screen > :first-child:not(.screen-title, .with-info, .title-row, .arena-top) { margin-top: 46px; }
+  /* Academy va bajo las pestañas Foco | Academy, que ya dejan sitio a ⚙ */
+  .main > .deep-tabs-row + .screen.screen-wide > :first-child { margin-top: 0; }
 }
 
 .phase-pill { color: #fff; }

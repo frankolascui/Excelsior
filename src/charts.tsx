@@ -158,7 +158,7 @@ export function XpChart({ state, now }: { state: GameState; now: number }) {
   const avg = total / days;
   const best = data.reduce((m, d) => (d.xp > m.xp ? d : m), data[0]);
   const year = activityByDay(state, now, 365);
-  const activeDays = data.filter((d) => d.xp > 0).length;
+  const activeDays = data.filter((d) => d.active).length;
 
   const STRIP = 0;
   const H = 170 + STRIP;

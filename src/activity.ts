@@ -1,5 +1,7 @@
 // Actividad diaria derivada del historial: alimenta la gráfica de XP y el mapa de cuadraditos.
-import type { GameState } from './types';
+import type { GameState, Quest } from './types';
+import { isPathBuilding } from './areas';
+import { activeDays } from './decay';
 import { dayKey, restingOn, shiftDay } from './game';
 
 export interface DayActivity {
@@ -9,8 +11,26 @@ export interface DayActivity {
   quests: number;
   habits: number;
   deepWork: number; // minutos de foco
+  active?: boolean; // hiciste algo, aunque no diera XP (tope del día)
   rest?: boolean; // «Modo descanso»: sin XP, ni suma ni rompe la racha
 }
+
+/** Las que se cierran solas (el camino que sale de «Ahora», la obra de un paso superado) no son misiones que hayas hecho. */
+export const closedAlone = (q: Quest) => (!!q.sss && !q.sss.stepId) || isPathBuilding(q);
+
+/**
+ * Cuándo hiciste cada misión. Por la misión y no solo por su XP: con el tope diario lleno se hacen sin XP,
+ * y el bonus de «Las 3» da XP sin ser una misión. Las borradas cuentan por el XP que dejaron.
+ */
+export function questsDoneAt(s: GameState): number[] {
+  const at = new Map<string, number>();
+  for (const t of s.xp) if (t.source === 'quest' && !t.sourceId.startsWith('prio:')) at.set(t.sourceId, t.at);
+  for (const q of s.quests) if (q.completedAt && !closedAlone(q)) at.set(q.id, q.completedAt);
+  return [...at.values()];
+}
+
+/** Hizo algo ese día: con XP o sin él. */
+const didSomething = (d: DayActivity) => d.active || d.xp > 0;
 
 function noon(ts: number): number {
   const d = new Date(ts);
@@ -21,9 +41,11 @@ function noon(ts: number): number {
 export function activityByDay(s: GameState, now: number, days: number): DayActivity[] {
   const byDay = new Map<string, DayActivity>();
   const out: DayActivity[] = [];
+  const active = activeDays(s);
   for (let i = days - 1; i >= 0; i--) {
     const ts = noon(shiftDay(now, -i));
     const a = { day: dayKey(ts), ts, xp: 0, quests: 0, habits: 0, deepWork: 0 };
+    if (active.has(a.day)) Object.assign(a, { active: true });
     if (restingOn(s, a.day)) Object.assign(a, { rest: true });
     byDay.set(a.day, a);
     out.push(a);
@@ -32,8 +54,14 @@ export function activityByDay(s: GameState, now: number, days: number): DayActiv
     const a = byDay.get(dayKey(t.at));
     if (!a) continue;
     a.xp += t.amount;
-    if (t.source === 'quest') a.quests++;
-    if (t.source === 'habit') a.habits++;
+  }
+  for (const at of questsDoneAt(s)) {
+    const a = byDay.get(dayKey(at));
+    if (a) a.quests++;
+  }
+  for (const c of s.habitCompletions) {
+    const a = byDay.get(c.day);
+    if (a) a.habits++;
   }
   for (const x of s.sessions) {
     const a = byDay.get(dayKey(x.endedAt));
@@ -48,13 +76,13 @@ export function heatLevel(xp: number, max: number): 0 | 1 | 2 | 3 | 4 {
   return Math.min(4, Math.max(1, Math.ceil((xp / max) * 4))) as 1 | 2 | 3 | 4;
 }
 
-/** Días seguidos con XP terminando hoy (si hoy aún no hay XP, cuenta hasta ayer). El descanso se salta. */
+/** Días seguidos haciendo algo, hasta hoy (si hoy aún no hay nada, cuenta hasta ayer). El descanso se salta. */
 export function activeDayStreak(days: DayActivity[]): number {
   let i = days.length - 1;
-  if (i >= 0 && days[i].xp <= 0) i--;
+  if (i >= 0 && !didSomething(days[i])) i--;
   let n = 0;
   for (; i >= 0; i--) {
-    if (days[i].xp > 0) n++;
+    if (didSomething(days[i])) n++;
     else if (!days[i].rest) break;
   }
   return n;
@@ -64,7 +92,7 @@ export function bestDayStreak(days: DayActivity[]): number {
   let best = 0;
   let run = 0;
   for (const d of days) {
-    if (d.xp > 0) run++;
+    if (didSomething(d)) run++;
     else if (!d.rest) run = 0;
     best = Math.max(best, run);
   }

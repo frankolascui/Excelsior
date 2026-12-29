@@ -3,9 +3,9 @@
 import type { CalendarEvent, GameState, Habit, Quest } from './types';
 import { DEFAULT_SETTINGS, type HealthSettings } from './health';
 import { dayLog, eventsOn, saveDayLog } from './life';
-import { priorityQuests } from './priorities';
-import { hasOpenChildren } from './tree';
-import { dayKey, habitSatisfied, isHabitDone, shiftDay } from './game';
+import { priorityIds, priorityQuests } from './priorities';
+import { effectiveDeadline, hasOpenChildren } from './tree';
+import { dayKey, habitsDue, pendingQuests, shiftDay } from './game';
 
 /** `sleep`: por defecto, desde 1 h antes de dormir hasta 1 h antes de levantarte. Si no, las horas `from`–`to` que elijas. */
 export interface CloseWindow { auto: boolean; sleep: boolean; from: number; to: number }
@@ -50,7 +50,15 @@ export function closingRef(now: number, w: CloseWindow, hs?: Pick<HealthSettings
   const d = new Date(now);
   const t = d.getHours() * 60 + d.getMinutes();
   const [from, to] = windowMinutes(w, hs);
-  return from > to && t < to ? now - 86_400_000 : now;
+  return from > to && t < to ? shiftDay(now, -1) : now;
+}
+
+/**
+ * Con qué hora se apunta lo que completas al cerrar: ahora mismo o, si ya es otro día, el final del día que cierras.
+ * Así cuenta para ese día (XP, informe, Las 3) y una misión que se repite vuelve cuando toca.
+ */
+export function closeStamp(ref: number, now: number): number {
+  return dayKey(ref) === dayKey(now) ? now : new Date(ref).setHours(23, 59, 0, 0);
 }
 
 export const dayClosed = (s: GameState, day: string) => !!dayLog(s, day)?.closedAt;
@@ -61,12 +69,12 @@ export function shouldAutoOpen(s: GameState, now: number, w: CloseWindow, dismis
   return w.auto && inWindow(now, w, hs) && !dayClosed(s, day) && dismissed !== day;
 }
 
-/** Misiones que quedan abiertas hoy: Las 3 de hoy sin hacer y lo que vence hoy o antes. Solo hojas. */
+/** Misiones que quedan abiertas hoy: Las 3 de hoy sin hacer y lo que vence hoy o antes (con su fecha o la de la misión de la que cuelga). Solo hojas. */
 export function pendingToday(s: GameState, now: number): Quest[] {
   const day = dayKey(now);
-  const ids = new Set<string>();
+  const ids = new Set(priorityIds(s, dayKey(shiftDay(now, 1)))); // lo que ya pasaste a mañana no se vuelve a pedir
   const out: Quest[] = [];
-  for (const q of [...priorityQuests(s, day), ...s.quests.filter((x) => x.deadline && x.deadline <= day)]) {
+  for (const q of [...priorityQuests(s, day), ...pendingQuests(s, now).filter((x) => (effectiveDeadline(s, x) ?? '9999') <= day)]) {
     if (q.completedAt || ids.has(q.id) || hasOpenChildren(s, q.id)) continue;
     ids.add(q.id);
     out.push(q);
@@ -76,8 +84,7 @@ export function pendingToday(s: GameState, now: number): Quest[] {
 
 /** Hábitos de hoy que se marcan a mano: los diarios y los semanales aún sin cumplir (o marcados hoy). */
 export function habitsToClose(s: GameState, now: number): Habit[] {
-  const day = dayKey(now);
-  return s.habits.filter((h) => !h.system && (h.frequency !== 'weekly' || isHabitDone(s, h.id, day) || !habitSatisfied(s, h, now)));
+  return habitsDue(s, now).filter((h) => !h.system);
 }
 
 /** Calendario de mañana. */

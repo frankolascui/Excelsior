@@ -1,7 +1,7 @@
 // Barra de Hoy: lo que llevas hoy de un vistazo (XP, foco, misiones, hábitos) y tu racha de días activos.
 import { useState } from 'react';
 import type { GameState } from './types';
-import { currentStudyPause, dailyCap, dayKey, deepWorkMinutesOnDay, habitSatisfied, isHabitDone, xpOnDay } from './game';
+import { currentStudyPause, dailyCap, dayKey, deepWorkMinutesOnDay, habitsDue, isHabitDone, xpOnDay } from './game';
 import { activeDayStreak } from './core';
 import { academyFounded, cardsToday, ACADEMY_HABIT_ID } from './academy-game';
 import { decayWarning, recentDecay } from './decay';
@@ -31,8 +31,7 @@ export function TodayStrip({ state, now }: { state: GameState; now: number }) {
   const capQ = dailyCap(state, 'quest', now);
   const capH = dailyCap(state, 'habit', now);
   const minutes = deepWorkMinutesOnDay(state, today);
-  // hábitos de hoy: los diarios y los semanales que aún no has cumplido esta semana (o que marcaste hoy)
-  const due = state.habits.filter((h) => h.frequency !== 'weekly' || isHabitDone(state, h.id, today) || !habitSatisfied(state, h, now));
+  const due = habitsDue(state, now);
   const habitsDone = due.filter((h) => isHabitDone(state, h.id, today)).length;
   const streak = activeDayStreak(state, now);
   const capped = questXp >= capQ || habitXp >= capH;
@@ -60,7 +59,7 @@ export function TodayStrip({ state, now }: { state: GameState; now: number }) {
     {dw && (
       <p className="dw-base muted small-text" data-testid="dw-base">
         <Icon name="hourglass" />
-        <span>Deep Work esta semana <b>{formatMinutes(dw.week)}</b> · base {formatMinutes(dw.base)}</span>
+        <span>Deep Work esta semana <b>{formatMinutes(dw.week)}</b> · tu media {formatMinutes(dw.base)}</span>
       </p>
     )}
     {(warn || (lost > 0 && xp === 0)) && hideDay !== today && (

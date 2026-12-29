@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { createProfile, emptyState } from './game';
-import { addEvent } from './life';
-import { blockStart, blockToTomorrow, cancelBlock, checkBlocks, delayBlock, delayedTime, delayRest, onTimeWeek } from './on-time';
+import { addQuest, completeQuest, createProfile, emptyState } from './game';
+import { addBlockTask, addEvent } from './life';
+import { blockStart, blockToTomorrow, cancelBlock, checkBlocks, currentBlock, pendingBlocks, delayBlock, delayedTime, delayRest, onTimeWeek } from './on-time';
 import type { DeepWorkSession, GameState } from './types';
 
 const NOW = new Date(2026, 11, 20, 9, 0).getTime();
@@ -62,5 +62,28 @@ describe('ajustar hoy', () => {
   it('el bloque con la sesión en marcha no sale tarde', () => {
     const s = { ...base(), activeTimer: { startedAt: at('10:02') } as GameState['activeTimer'] };
     expect(checkBlocks(s, day, at('10:40'))[0].status).toBe('on-time');
+  });
+});
+
+describe('qué bloque enseña Hoy', () => {
+  const day = '2026-12-20';
+  const at = (t: string) => blockStart(day, t);
+  const two = () => addEvent(base(), { title: 'Física', day, time: '16:00', end: '17:00', kind: 'bloque' }, NOW);
+  const shown = (t: string) => currentBlock(checkBlocks(two(), day, at(t)), at(t))?.event.title;
+  it('el de ahora gana al que se pasó por la mañana', () => {
+    expect(shown('09:00')).toBe('Mates');
+    expect(shown('10:30')).toBe('Mates'); // tarde, pero aún dentro de su hora
+    expect(shown('12:00')).toBe('Física'); // el primero ya terminó: el próximo
+    expect(shown('16:00')).toBe('Física');
+    expect(shown('18:00')).toBe('Física');
+  });
+  it('un bloque con todo lo suyo hecho no está pendiente ni cuenta como tarde', () => {
+    let s = addQuest(base(), 'Ejercicios', 'daily', NOW);
+    s = addBlockTask(s, s.events![0].id, { kind: 'quest', id: s.quests[0].id });
+    expect(checkBlocks(s, day, at('12:00'))[0].status).toBe('late');
+    s = completeQuest(s, s.quests[0].id, at('10:40')).state;
+    expect(checkBlocks(s, day, at('12:00'))[0].status).toBe('done');
+    expect(pendingBlocks(s, at('12:00'))).toEqual([]);
+    expect(onTimeWeek(s, at('12:00'))).toEqual({ onTime: 0, total: 0 });
   });
 });

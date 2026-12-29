@@ -1,7 +1,7 @@
 // Acciones del árbol de misiones que necesitan las reglas del juego (crear misiones, fechas).
 import type { GameState, Quest } from './types';
 import { addQuest, dayKey, daysUntil, pendingQuests, shiftDay } from './game';
-import { childrenOf, descendants, effectiveDeadline } from './tree';
+import { ancestors, childrenOf, descendants, effectiveDeadline } from './tree';
 
 export const MAX_SESSIONS = 20;
 
@@ -38,6 +38,11 @@ export function splitIntoSessions(s: GameState, parentId: string, n: number, now
     }
   }
   return state;
+}
+
+/** Por dónde empezar una misión: ella misma o, si es grande, su siguiente submisión pendiente. */
+export function nextLeafOf(s: GameState, q: Quest, now: number): Quest {
+  return pendingQuests(s, now).find((x) => x.id === q.id || ancestors(s, x).some((a) => a.id === q.id)) ?? q;
 }
 
 /**

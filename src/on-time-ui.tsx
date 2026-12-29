@@ -1,8 +1,8 @@
-// Hoy y Deep Work: el bloque de ahora, con arranque de 5 minutos, cuántos bloques empezaste a su hora esta semana
+// Hoy y Deep Work: el bloque de ahora, con arranque de 5 minutos, cuántos bloques empezaste a su hora en los últimos 7 días
 // y «Ajustar hoy» para los imprevistos.
 import { useState } from 'react';
 import type { Game } from './screens';
-import { checkBlocks, onTimeWeek } from './on-time';
+import { checkBlocks, currentBlock, onTimeWeek } from './on-time';
 import { AdjustToday } from './adjust-today';
 import { dayKey } from './game';
 import { Icon } from './icons';
@@ -12,7 +12,7 @@ export function OnTimePanel({ game, now, start, startLabel = 'Empezar 5 min' }: 
   const [adjust, setAdjust] = useState(false);
   const blocks = checkBlocks(state, dayKey(now), now);
   const week = onTimeWeek(state, now);
-  const pick = blocks.find((b) => b.status === 'now' || b.status === 'late') ?? blocks.find((b) => b.status === 'next');
+  const pick = currentBlock(blocks, now);
   const note = blocks.length === 0 ? 'Sin bloques hoy.'
     : !pick ? 'Bloques de hoy hechos.'
     : pick.status === 'now' ? 'Toca ahora.'
@@ -24,7 +24,7 @@ export function OnTimePanel({ game, now, start, startLabel = 'Empezar 5 min' }: 
         <p className="academy-today-txt">
           <Icon name="hourglass" />
           <b>{pick ? `${pick.event.time} · ${pick.event.title}` : 'A su hora'}</b>
-          <span className="muted"> · {note}{week.total > 0 ? ` A su hora esta semana: ${week.onTime} de ${week.total}.` : ''}</span>
+          <span className="muted"> · {note}{week.total > 0 ? ` Últimos 7 días: ${week.onTime} de ${week.total} a su hora.` : ''}</span>
         </p>
         <div className="on-time-actions">
           <button className="ghost small" onClick={() => setAdjust(true)}>Ajustar hoy</button>

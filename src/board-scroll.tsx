@@ -4,8 +4,8 @@ import { useEffect, useState, type ReactNode } from 'react';
 import type { useGame } from './store';
 import type { Quest } from './types';
 import { BANDS, sealFor, setQuestDescription } from './board';
-import { addSubQuest } from './tree-actions';
-import { childrenOf, effectiveDeadline } from './tree';
+import { addSubQuest, nextLeafOf } from './tree-actions';
+import { childrenOf, effectiveDeadline, hasOpenChildren } from './tree';
 import { completeQuest, impactOf, questXp, undoQuest, updateQuest, setQuestDeadline } from './game';
 import { setQuestImpact } from './priorities';
 import { kingdomName } from './kingdoms';
@@ -23,7 +23,7 @@ export function QuestScroll({ game, quest, onClose, focusQuest, capNote, questOp
   questOpts: (q: Quest) => { party: boolean; sound: 'build' | 'reward' };
   more: ReactNode;
 }) {
-  const { state, act } = game;
+  const { state, act, toast } = game;
   const [desc, setDesc] = useState(quest.description ?? '');
   const [title, setTitle] = useState(quest.title);
   const [sub, setSub] = useState('');
@@ -85,8 +85,11 @@ export function QuestScroll({ game, quest, onClose, focusQuest, capNote, questOp
         <input value={sub} onChange={(e) => setSub(e.target.value)} placeholder="+ Añadir una tarea" maxLength={120} aria-label="Nueva tarea del encargo" />
       </form>
       <div className="scroll-actions">
-        <button type="button" className="primary" onClick={() => { onClose(); focusQuest(quest); }}><Icon name="play" /> Aceptar y empezar</button>
-        <button type="button" onClick={() => { act((st) => completeQuest(st, quest.id, Date.now()), capNote, questOpts(quest)); onClose(); }}><Icon name="check" /> Cumplido</button>
+        <button type="button" className="primary" onClick={() => { onClose(); focusQuest(nextLeafOf(state, quest, Date.now())); }}><Icon name="play" /> Aceptar y empezar</button>
+        <button type="button" onClick={() => {
+          if (hasOpenChildren(state, quest.id)) { toast('Primero cierra sus submisiones.', 'info'); return; }
+          act((st) => completeQuest(st, quest.id, Date.now()), capNote, questOpts(quest)); onClose();
+        }}><Icon name="check" /> Cumplido</button>
         <button type="button" className="link" aria-expanded={showMore} onClick={() => setShowMore(!showMore)}>{showMore ? 'Menos opciones' : 'Más opciones'}</button>
       </div>
       {showMore && <ul className="list scroll-more">{more}</ul>}

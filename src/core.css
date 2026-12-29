@@ -585,6 +585,7 @@ button.tg-session { font-family: inherit; justify-content: flex-start; align-ite
 .now-top-actions { display: inline-flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 14px; }
 .now-top:has(.rest-start-box) { flex-wrap: wrap; }
 .now-top-actions:has(.rest-start-box) { flex-basis: 100%; }
+@media (min-width: 375px) and (max-width: 480px) { .now-top .eyebrow { white-space: nowrap; letter-spacing: 0.08em; } .now-top-actions { flex-wrap: nowrap; gap: 10px; white-space: nowrap; } .now-top-actions:has(.rest-start-box) { flex-wrap: wrap; white-space: normal; } }
 .rest-start { display: inline-flex; align-items: center; gap: 5px; }
 .rest-start-box { flex-basis: 100%; display: grid; gap: 8px; margin-bottom: 8px; }
 .rest-start-box p { margin: 0; }

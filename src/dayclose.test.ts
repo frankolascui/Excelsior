@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_WINDOW, SLEEP_WINDOW, closeDay, closingRef, dayClosed, inWindow, shouldAutoOpen, windowMinutes } from './dayclose';
+import { closeStamp, pendingToday, DEFAULT_WINDOW, SLEEP_WINDOW, closeDay, closingRef, dayClosed, inWindow, shouldAutoOpen, windowMinutes } from './dayclose';
 import { dayLog } from './life';
-import { dayKey } from './game';
+import { pushToTomorrow } from './priorities';
+import { addQuest, completeQuest, createProfile, dayKey, emptyState } from './game';
 import type { GameState } from './types';
 
 const at = (h: number) => new Date(2026, 11, 9, h, 30).getTime();
@@ -44,5 +45,28 @@ describe('cierre del día', () => {
     const t = new Date(2026, 11, 10, 1, 0).getTime();
     expect(dayKey(closingRef(t, SLEEP_WINDOW))).toBe('2026-12-09');
     expect(dayKey(closingRef(new Date(2026, 11, 9, 22, 0).getTime(), SLEEP_WINDOW))).toBe('2026-12-09');
+  });
+});
+
+describe('misiones al cerrar el día', () => {
+  const now = at(21);
+  const today = dayKey(now);
+  it('salen las submisiones de una misión grande que vence hoy, y no lo pospuesto', () => {
+    let s = addQuest(createProfile(emptyState(), 'N', [], now), 'Examen', 'main', now, { deadline: today });
+    s = addQuest(s, 'Tema 1', 'daily', now, { parentId: s.quests[0].id });
+    s = addQuest(s, 'Pospuesta', 'daily', now, { deadline: today });
+    s = { ...s, quests: s.quests.map((q) => (q.title === 'Pospuesta' ? { ...q, startsOn: '2026-12-16' } : q)) };
+    expect(pendingToday(s, now).map((q) => q.title)).toEqual(['Tema 1']);
+    // pasada a mañana, deja de pedirse hoy
+    expect(pendingToday(pushToTomorrow(s, s.quests[1].id, now).state, now)).toEqual([]);
+  });
+  it('de madrugada, lo que completas cuenta para el día que cierras y la diaria vuelve hoy', () => {
+    const night = new Date(2026, 11, 10, 0, 40).getTime();
+    const ref = closingRef(night, SLEEP_WINDOW);
+    expect(closeStamp(now, now)).toBe(now);
+    expect(dayKey(closeStamp(ref, night))).toBe('2026-12-09');
+    let s = addQuest(createProfile(emptyState(), 'N', [], now), 'Leer', 'daily', now, { repeat: [0, 1, 2, 3, 4, 5, 6] });
+    s = completeQuest(s, s.quests[0].id, closeStamp(ref, night)).state;
+    expect(s.quests[1].startsOn).toBe('2026-12-10');
   });
 });

@@ -2,13 +2,16 @@
 import { useRef, useState, type CSSProperties } from 'react';
 import type { Game } from './screens';
 import type { Quest } from './types';
-import { completeQuest, dayKey, deleteQuest, pendingQuests, setQuestDeadline, undoQuest, updateQuest, xpOnDay } from './game';
+import { completeQuest, dayKey, deleteQuest, dueQuests, pendingQuests, setQuestDeadline, undoQuest, updateQuest, xpOnDay } from './game';
 import { addQuestTold, QuestItem, QuickAddQuest, shortDate } from './ui';
 import { eventColor, eventIcon, eventLabel, eventsOn, isKeyEvent, priorityEvents, remindersOn } from './life';
 import { countdown } from './life-ui';
 import { addDays, AgendaForm, mondayOf, ReminderRow, TimeGrid } from './agenda-ui';
 import { Fold } from './fold';
 import { InfoTip } from './infotip';
+import { withoutOldPractice } from './sss-paths';
+import { effectiveDeadline, withoutNested } from './tree';
+import { QuestNode } from './tree-ui';
 
 /** Si el panel de misiones y recordatorios del calendario está abierto (se recuerda). */
 const TASKS_KEY = 'excelsior:cal-tasks';
@@ -99,10 +102,12 @@ export function QuestCalendar({
   const goToday = () => select(today);
   const unit = view === 'month' ? 'Mes' : view === 'week' ? 'Semana' : view === 'four' ? 'Bloque de 4 días' : 'Día';
 
-  const selDue = pendingQuests(state, now).filter((q) => q.deadline === selected);
+  const dated = dueQuests(state, now); // también las misiones grandes con submisiones pendientes
+  const selDue = withoutNested(state, dated.filter((q) => q.deadline === selected));
   // Fecha límite de las misiones pendientes, por día (para el mes y la fila «todo el día»)
   const dueBy = new Map<string, Quest[]>();
-  for (const q of pendingQuests(state, now)) if (q.deadline) dueBy.set(q.deadline, [...(dueBy.get(q.deadline) ?? []), q]);
+  for (const q of dated) dueBy.set(q.deadline!, [...(dueBy.get(q.deadline!) ?? []), q]);
+  for (const [day, list] of dueBy) dueBy.set(day, withoutNested(state, list));
   const tasksPanel = useRef<HTMLElement>(null);
   const openDue = (day: string) => {
     select(day);
@@ -110,19 +115,20 @@ export function QuestCalendar({
     requestAnimationFrame(() => tasksPanel.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }));
   };
   const selDone = doneOn(selected);
-  const undated = pendingQuests(state, now).filter((q) => !q.deadline);
-  // Hoy también enseña lo atrasado, arriba del todo (pendingQuests ya viene ordenado por urgencia).
-  const overdue = selected === today ? pendingQuests(state, now).filter((q) => q.deadline && q.deadline < today) : [];
-  const pendingItem = (q: Quest) => (
+  const undated = pendingQuests(state, now).filter((q) => !effectiveDeadline(state, q));
+  // Hoy también enseña lo atrasado, arriba del todo (dueQuests ya viene ordenado por urgencia).
+  const overdue = selected === today ? withoutNested(state, dated.filter((q) => q.deadline! < today)) : [];
+  const pendingItem = (root: Quest) => <QuestNode key={root.id} state={root.sss ? withoutOldPractice(state, now) : state} quest={root} render={(q, extra) => (
     <QuestItem
-      key={q.id} quest={q}
+      key={q.id} quest={q} {...extra}
       onComplete={() => act((st) => completeQuest(st, q.id, Date.now()), capNote, questOpts(q))}
       onStart={() => focusQuest(q)}
-      onEdit={(t, v) => act((st) => updateQuest(st, q.id, { title: t, ...v }))}
+      onUndo={() => act((st) => ({ state: undoQuest(st, q.id), xp: 0 }))}
+      onEdit={q.sss ? undefined : (t, v) => act((st) => updateQuest(st, q.id, { title: t, ...v }))}
       onDeadline={(d) => act((st) => setQuestDeadline(st, q.id, d))}
-      onDelete={() => act((st) => deleteQuest(st, q.id))}
+      onDelete={q.sss ? undefined : () => act((st) => deleteQuest(st, q.id))}
     />
-  );
+  )} />;
 
   return (
     <>

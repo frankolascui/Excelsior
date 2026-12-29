@@ -8,11 +8,14 @@ import { bossStatus } from './bosses';
 import { dayKey, habitDayCount, habitPausedOn, impactOf, isHabitDone, levelInfo, shiftDay, totalXp } from './game';
 import { priorityIds, priorityQuests } from './priorities';
 import { eventsOn, eventLabel } from './life';
-import { ancestors } from './tree';
+import { ancestors, childrenOf } from './tree';
+import { closedAlone } from './activity';
+import { activeDays as daysWithActivity } from './decay';
 import { sessionProductivity } from './productivity';
 
 const WD = ['lun', 'mar', 'mié', 'jue', 'vie', 'sáb', 'dom'];
 const noon = (day: string) => new Date(`${day}T12:00:00`).getTime();
+const midnight = (day: string) => new Date(`${day}T00:00:00`).getTime();
 const addDays = (day: string, n: number) => dayKey(shiftDay(noon(day), n));
 
 /** Lunes (YYYY-MM-DD) de la semana de `ts`. */
@@ -79,24 +82,28 @@ export function weeklyAiReport(s: GameState, monday: string, now: number, nights
   const days = Array.from({ length: 7 }, (_, i) => addDays(monday, i));
   const sunday = days[6];
   const today = dayKey(now);
-  const from = noon(monday) - 12 * 3_600_000; // lunes 00:00
-  const to = noon(addDays(monday, 7)) - 12 * 3_600_000;
+  const from = midnight(monday);
+  const to = midnight(addDays(monday, 7));
   const inWeek = (ts: number | null | undefined) => typeof ts === 'number' && ts >= from && ts < to;
   const inDays = (d: string) => d >= monday && d <= sunday;
   const L: string[] = [];
 
   const txs = s.xp.filter((t) => inWeek(t.at));
   const xp = txs.reduce((n, t) => n + t.amount, 0);
-  const prevXp = s.xp.filter((t) => t.at >= from - 7 * 86_400_000 && t.at < from).reduce((n, t) => n + t.amount, 0);
+  // semana en curso: se compara con lo que llevabas a estas alturas de la anterior, no con la semana entera
+  const running = now < to;
+  const prevFrom = midnight(addDays(monday, -7));
+  const prevTo = running ? Math.min(from, shiftDay(now, -7)) : from;
+  const prevXp = s.xp.filter((t) => t.at >= prevFrom && t.at < prevTo).reduce((n, t) => n + t.amount, 0);
   const sessions = s.sessions.filter((x) => inWeek(x.endedAt)).sort((a, b) => a.endedAt - b.endedAt);
   const dwMin = sessions.reduce((n, x) => n + x.minutes, 0);
   const focus = dwMin ? Math.round(sessions.reduce((n, x) => n + (x.focusPct ?? 100) * x.minutes, 0) / dwMin) : null;
   const productive = sessions.reduce((n, x) => n + (sessionProductivity(x) ?? 0), 0);
   const study = sessions.filter((x) => x.study);
-  const closed = s.quests.filter((q) => inWeek(q.completedAt)).sort((a, b) => a.completedAt! - b.completedAt!);
+  const closed = s.quests.filter((q) => inWeek(q.completedAt) && !closedAlone(q)).sort((a, b) => a.completedAt! - b.completedAt!);
   const weekNights = nights.filter((n) => inDays(n.fecha)).sort((a, b) => a.fecha.localeCompare(b.fecha));
   const logs = (s.dayLogs ?? []).filter((d) => inDays(d.day)).sort((a, b) => a.day.localeCompare(b.day));
-  const activeDays = new Set(txs.map((t) => dayKey(t.at))).size;
+  const activeDays = [...daysWithActivity(s)].filter((d) => inDays(d) && d <= today).length;
   const habits = [...s.habits, ...(s.retiredHabits ?? []).filter((h) => s.habitCompletions.some((c) => c.habitId === h.id && inDays(c.day)))]
     .filter((h) => dayKey(h.createdAt) <= sunday);
 
@@ -107,7 +114,7 @@ export function weeklyAiReport(s: GameState, monday: string, now: number, nights
 
   // ---------- Resumen ----------
   L.push('', '## Resumen');
-  L.push(`- XP: ${xp}${prevXp ? ` (semana anterior ${prevXp}, ${xp >= prevXp ? '+' : ''}${Math.round(((xp - prevXp) / prevXp) * 100)} %)` : ''} · días activos ${activeDays}/7`);
+  L.push(`- XP: ${xp}${prevXp ? ` (semana anterior${running ? ', hasta el mismo momento' : ''}: ${prevXp}, ${xp >= prevXp ? '+' : ''}${Math.round(((xp - prevXp) / prevXp) * 100)} %)` : ''} · días activos ${activeDays}/7`);
   if (sessions.length) L.push(`- Deep Work: ${hm(dwMin)} de foco en ${sessions.length} ${sessions.length === 1 ? 'sesión' : 'sesiones'}${focus !== null ? ` · foco medio ${focus} %` : ''}${productive ? ` · ${productive.toFixed(1).replace('.', ',')} h productivas (sesiones valoradas)` : ''}`);
   if (study.length) L.push(`- Academy: ${study.length} repasos, ${study.reduce((n, x) => n + (x.study?.cards ?? 0), 0)} tarjetas`);
   L.push(`- Misiones cerradas: ${closed.length} · hábitos marcados: ${s.habitCompletions.filter((c) => inDays(c.day)).length}`);
@@ -154,11 +161,14 @@ export function weeklyAiReport(s: GameState, monday: string, now: number, nights
     L.push('', '## Misiones cerradas');
     for (const q of closed) L.push(`- ${WD[days.indexOf(dayKey(q.completedAt!))]} ${fmtTime(q.completedAt!)} · ${questLine(s, q)}${q.deadline ? ` · fecha límite ${q.deadline}` : ''}`);
   }
-  const late = s.quests.filter((q) => !q.completedAt && q.deadline && q.deadline <= sunday && !s.quests.some((c) => c.parentId === q.id && !c.completedAt))
+  const late = s.quests.filter((q) => !q.completedAt && q.deadline && q.deadline <= sunday)
     .sort((a, b) => a.deadline!.localeCompare(b.deadline!));
   if (late.length) {
     L.push('', '## Misiones con fecha hasta el domingo y aún sin cerrar');
-    for (const q of late) L.push(`- ${q.deadline} · ${questLine(s, q)}`);
+    for (const q of late) {
+      const left = childrenOf(s, q.id).filter((c) => !c.completedAt).length;
+      L.push(`- ${q.deadline} · ${questLine(s, q)}${left ? ` · le ${left === 1 ? 'falta 1 submisión' : `faltan ${left} submisiones`}` : ''}`);
+    }
   }
   const prio = days.filter((d) => d <= today && priorityIds(s, d).length);
   if (prio.length) {

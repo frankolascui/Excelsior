@@ -25,6 +25,7 @@ import {
   currentRest, deleteHabit, deleteQuest, focusPercent, habitStreakDays, levelInfo, pendingQuests, scheduledQuests, setQuestDeadline, setQuestRepeat, setPhase, timerTotals,
   pomodoroStatus, pomodoroStep, startTimer, stopTimer, suggest, questXp, setFocusHabit, FOCUS_HABIT_ID, PRIORITY_BONUS, impactOf, toggleHabit, setHabitDayCount, habitCleared, habitsInOrder, reorderHabits, totalXp, undoQuest, XP_RULES,
   isHabitDone,
+  habitsDue,
 } from './game';
 import {
   addQuestTold, MeasureList, ConfirmButton, deadlineLabel, formatClock, shortDate, formatMinutes, HabitItem, LevelBar, QuestItem,
@@ -166,7 +167,8 @@ export function Dashboard({
   const remCount = todayReminders(state, now).length;
   const room = Math.max(2, state.habits.length - 2) - remCount;
   const fillQuests = room > 0 ? pending.filter((q) => q.id !== hero?.id && !priorityOf(state, today, q) && !hasOpenChildren(state, q.id)).slice(0, room) : [];
-  const habitsDone = state.habits.filter((h) => isHabitDone(state, h.id, today)).length;
+  const dueHabits = habitsDue(state, now); // el mismo recuento que la barra de arriba
+  const habitsDone = dueHabits.filter((h) => isHabitDone(state, h.id, today)).length;
   const sssWeek = useSssWeek(now);
   const focus = sssWeek?.focus ?? weekFocus(state, now);
   const change = sssWeek?.change ?? currentChange(state, now);
@@ -174,7 +176,7 @@ export function Dashboard({
   // «Pasar a mañana»: sale de Las 3 de hoy y entra en las de mañana (si mañana aún tiene hueco)
   const toTomorrow = (sub: Quest) => {
     const q = state.quests.find((x) => x.id === priorityOf(state, today, sub)) ?? sub;
-    if (!pushToTomorrow(state, q.id, Date.now()).ok) { game.toast('Mañana ya tiene 3 prioridades. Cámbialas en Misiones → Mañana.', 'info'); return; }
+    if (!pushToTomorrow(state, q.id, Date.now()).ok) { game.toast('Mañana ya tiene 3 prioridades. Quita una en «Las 3 de mañana», aquí abajo.', 'info'); return; }
     act((st) => pushToTomorrow(st, q.id, Date.now()).state);
     game.toast('Pasada a mañana', 'info');
   };
@@ -314,7 +316,7 @@ export function Dashboard({
         {state.habits.length > 0 && <section className={`panel today-habits side-panel${habitFold.cls}`} aria-labelledby="hab-h">
           <header className="panel-head">
             <h3 id="hab-h"><Icon name="nav-habitos" /> Hábitos de hoy</h3>
-            <span className="count mono" title="Hechos hoy">{habitsDone}/{state.habits.length}</span>
+            {dueHabits.length > 0 && <span className="count mono" title="Hechos hoy, de los que tocan">{habitsDone}/{dueHabits.length}</span>}
             {habitFold.open && <button className="link" onClick={() => go('habitos')}>Gestionar <Icon name="arrow-right" /></button>}
             {habitFold.button}
           </header>
@@ -1112,7 +1114,7 @@ export function Character({ game }: { game: Game }) {
       <section className="stats" aria-label="Progreso acumulado">
         <Stat label="Deep Work total" value={formatMinutes(dwTotal)} />
         <Stat label="Misiones completadas" value={`${questsDone}`} />
-        <Stat label="Mejor racha activa" value={`${bestStreak} d`} />
+        <Stat label="Mejor racha de hábito" value={`${bestStreak} d`} />
         <Stat label="Días con progreso" value={`${activeDays}`} />
       </section>
 

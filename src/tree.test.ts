@@ -113,3 +113,28 @@ describe('árbol de misiones', () => {
     expect(migrate(s as never).quests).toHaveLength(s.quests.length);
   });
 });
+
+describe('lo que vence', () => {
+  it('una misión grande con submisiones pendientes sale con su fecha; la pospuesta y la cerrada, no', async () => {
+    const { addQuest, completeQuest, createProfile, dueQuests, emptyState, pendingQuests } = await import('./game');
+    let s = addQuest(createProfile(emptyState(), 'N', [], NOW), 'Examen', 'main', NOW, { deadline: dayKey(NOW + 2 * DAY) });
+    const id = s.quests[0].id;
+    s = addQuest(s, 'Tema 1', 'daily', NOW, { parentId: id });
+    expect(pendingQuests(s, NOW).map((q) => q.title)).toEqual(['Tema 1']);
+    expect(dueQuests(s, NOW).map((q) => q.title)).toEqual(['Examen']);
+    const later = { ...s, quests: s.quests.map((q) => (q.id === id ? { ...q, startsOn: dayKey(NOW + DAY) } : q)) };
+    expect(dueQuests(later, NOW)).toEqual([]);
+    const done = completeQuest(completeQuest(s, s.quests[1].id, NOW).state, id, NOW).state;
+    expect(dueQuests(done, NOW)).toEqual([]);
+  });  it('la submisión que vence con su misión no se repite suelta; empezar la grande lleva a su siguiente', async () => {
+    const { addQuest, createProfile, dueQuests, emptyState } = await import('./game');
+    const { withoutNested } = await import('./tree');
+    const { nextLeafOf } = await import('./tree-actions');
+    const deadline = dayKey(NOW + DAY);
+    let s = addQuest(createProfile(emptyState(), 'N', [], NOW), 'Examen', 'main', NOW, { deadline });
+    s = addQuest(s, 'Tema 1', 'daily', NOW, { parentId: s.quests[0].id, deadline });
+    expect(withoutNested(s, dueQuests(s, NOW)).map((q) => q.title)).toEqual(['Examen']);
+    expect(nextLeafOf(s, s.quests[0], NOW).title).toBe('Tema 1');
+    expect(nextLeafOf(s, s.quests[1], NOW).title).toBe('Tema 1');
+  });
+});

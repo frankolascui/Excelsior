@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { addHabit, addQuest, completeQuest, createProfile, emptyState, startTimer, stopTimer, toggleHabit } from './game';
 import { activeDayStreak, activityByDay, bestDayStreak, heatLevel, niceTicks } from './activity';
+import { weekSummary } from './summary';
 
 const NOW = new Date(2026, 9, 4, 10, 0).getTime();
 const DAY = 86_400_000;
@@ -33,3 +34,23 @@ describe('actividad diaria', () => {
   });
 });
 
+describe('con el tope de XP lleno', () => {
+  it('cuenta lo hecho sin XP, no el bonus de Las 3, y el día sigue la racha', () => {
+    let s = addQuest(base(), 'A', 'main', NOW);
+    s = completeQuest(s, s.quests[0].id, NOW).state;
+    const tx = s.xp[0];
+    const only = { ...s, xp: [{ ...tx, id: 'p', sourceId: 'prio:2026-10-04' }] }; // A se hizo con el tope lleno
+    expect(activityByDay(only, NOW, 2)[1].quests).toBe(1);
+    expect(activityByDay({ ...s, quests: [] }, NOW, 2)[1].quests).toBe(1); // borrada: queda su XP
+    const h = addHabit(base(), 'Meditar', NOW);
+    const noXp = { ...toggleHabit(h, h.habits[0].id, NOW).state, xp: [] };
+    const d = activityByDay(noXp, NOW, 2);
+    expect(d[1]).toMatchObject({ habits: 1, xp: 0 });
+    expect(activeDayStreak(d)).toBe(1);
+  });  it('la crónica cuenta misiones y hábitos hechos sin XP', () => {
+    let s = addHabit(addQuest(base(), 'A', 'main', NOW), 'Meditar', NOW);
+    s = completeQuest(s, s.quests[0].id, NOW).state; // domingo 4 oct
+    s = { ...toggleHabit(s, s.habits[0].id, NOW).state, xp: [] };
+    expect(weekSummary(s, NOW + 2 * DAY)).toMatchObject({ quests: 1, habits: 1, activeDays: 1, xp: 0 });
+  });
+});

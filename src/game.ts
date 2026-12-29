@@ -217,6 +217,12 @@ export function habitSatisfied(s: GameState, h: Habit, now: number): boolean {
   return h.frequency === 'weekly' ? habitWeekCount(s, h.id, now) >= (h.perWeek ?? 1) : isHabitDone(s, h.id, dayKey(now));
 }
 
+/** Los que tocan ese día: los diarios y los semanales aún sin cumplir esta semana (o marcados ese día). */
+export function habitsDue(s: GameState, now: number): Habit[] {
+  const day = dayKey(now);
+  return s.habits.filter((h) => h.frequency !== 'weekly' || isHabitDone(s, h.id, day) || !habitSatisfied(s, h, now));
+}
+
 const restingInWeek = (s: GameState, ts: number) => {
   const monday = new Date(`${weekStart(ts)}T12:00:00`).getTime();
   return Array.from({ length: 7 }, (_, i) => dayKey(shiftDay(monday, i))).some((d) => restingOn(s, d));
@@ -1019,6 +1025,18 @@ const QUEST_PRIORITY: Record<QuestType, number> = { main: 0, daily: 1, side: 2 }
  * luego lo vencido o que vence en 2 días (por fecha), luego por impacto (alto → medio → bajo), fecha más cercana y antigüedad.
  */
 export function pendingQuests(s: GameState, now = Date.now()): Quest[] {
+  return openQuests(s, now).filter((q) => isLeaf(s, q));
+}
+
+/**
+ * Lo que vence, para el calendario: todas las pendientes con fecha límite propia, también las misiones grandes
+ * con submisiones por hacer (pendingQuests solo da las hojas).
+ */
+export function dueQuests(s: GameState, now = Date.now()): Quest[] {
+  return openQuests(s, now).filter((q) => q.deadline);
+}
+
+function openQuests(s: GameState, now: number): Quest[] {
   const urgent = (q: Quest) => {
     // cuenta su fecha o la más cercana de las misiones de las que cuelga
     const d = daysUntil(effectiveDeadline(s, q), now);
@@ -1033,7 +1051,7 @@ export function pendingQuests(s: GameState, now = Date.now()): Quest[] {
   };
   return s.quests
     // Las tareas del plan de Academy de otros días no salen aún (solo las de hoy o atrasadas).
-    .filter((q) => isLeaf(s, q) && !(q.startsOn && q.startsOn > today) && !(q.academy?.task && q.academy.task.day > today))
+    .filter((q) => !q.completedAt && !(q.startsOn && q.startsOn > today) && !(q.academy?.task && q.academy.task.day > today))
     .sort((a, b) => {
       // una submisión de una misión grande elegida en Las 3 cuenta como de Las 3
       const ia = prioIndex(a), ib = prioIndex(b);

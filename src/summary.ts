@@ -3,6 +3,8 @@ import type { GameState } from './types';
 import { dayKey, shiftDay } from './game';
 import { bossStatus } from './bosses';
 import { priorityWeek } from './priorities';
+import { questsDoneAt } from './activity';
+import { activeDays } from './decay';
 
 /** Lunes (00:00) de la semana de `ts`. */
 export function weekStart(ts: number): number {
@@ -17,6 +19,8 @@ export function weekSummary(s: GameState, now: number) {
   const prevFrom = shiftDay(thisWeek, -14);
   const inRange = (at: number, a: number, b: number) => at >= a && at < b;
   const xpIn = (a: number, b: number) => s.xp.filter((t) => inRange(t.at, a, b));
+
+  const inDays = (day: string) => day >= dayKey(from) && day < dayKey(thisWeek);
 
   const txs = xpIn(from, thisWeek);
   const xp = txs.reduce((n, t) => n + t.amount, 0);
@@ -37,11 +41,11 @@ export function weekSummary(s: GameState, now: number) {
     xp,
     prevXp,
     deltaPct: prevXp ? Math.round(((xp - prevXp) / prevXp) * 100) : null,
-    activeDays: byDay.size,
+    activeDays: [...activeDays(s)].filter(inDays).length,
     deepWork,
     focusPct,
-    quests: txs.filter((t) => t.source === 'quest').length,
-    habits: txs.filter((t) => t.source === 'habit').length,
+    quests: questsDoneAt(s).filter((at) => inRange(at, from, thisWeek)).length,
+    habits: s.habitCompletions.filter((c) => inDays(c.day)).length,
     bestDay: best ? { day: best[0], xp: best[1] } : null,
     bossesDefeated: s.bosses.filter((b) => {
       const st = bossStatus(s, b, now);

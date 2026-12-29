@@ -749,7 +749,7 @@
 .acad .mastery { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
 .acad .mastery li { display: grid; grid-template-columns: minmax(120px, 1fr) 2fr 52px; gap: 12px; align-items: center; }
 .acad .mastery-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 15px; }
-.acad .seg { display: flex; gap: 2px; height: 8px; }
+.acad .seg { display: flex; align-items: stretch; gap: 2px; height: 8px; padding: 0; }
 .acad .seg span { border-radius: 99px; min-width: 4px; }
 .acad .mastery-num { font: 500 13px var(--mono); color: var(--muted); text-align: right; font-variant-numeric: tabular-nums; }
 .acad .weak-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }

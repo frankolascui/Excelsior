@@ -219,6 +219,14 @@
 :root[data-mode='light'] .acad .md .img-missing { color: #9a3412; }
 :root[data-mode='light'] .acad .steps li::before { color: var(--fg); }
 :root[data-mode='light'] .acad .md :is(em, h4) { color: color-mix(in srgb, var(--c2) 72%, #000); }
+/* el color de la asignatura se mezclaba con blanco (pensado para fondo oscuro): en claro, con negro */
+:root[data-mode='light'] .acad :is(.binder-label, .paper-head .eyebrow, .exam-head .eyebrow, .checks-title, .md h3, .tab:not(.active) .tab-num, .exams-tab:not(.active)) { color: color-mix(in srgb, var(--spine) 58%, #000); }
+:root[data-mode='light'] .acad .md ol > li::marker { color: color-mix(in srgb, var(--spine) 58%, #000); }
+:root[data-mode='light'] .acad .page-title { background-image: linear-gradient(120deg, var(--fg) 30%, color-mix(in srgb, var(--spine) 60%, #000)); }
+:root[data-mode='light'] .acad .pill:is(.new, .s0, .ex-pendiente) { color: #075985; }
+:root[data-mode='light'] .acad .pill:is(.due, .s2) { color: color-mix(in srgb, var(--ok) 65%, #000); }
+:root[data-mode='light'] .acad .pill:is(.ex-en-curso, .leech) { color: color-mix(in srgb, var(--warn) 70%, #000); }
+:root[data-mode='light'] .acad .pill.role-editor { color: color-mix(in srgb, var(--c2) 70%, #000); }
 
 /* Material: tablas, líneas y tareas en el modo oscuro */
 :root[data-mode='dark'] .acad .doc-page .doc-body hr { border-top-color: var(--line); }

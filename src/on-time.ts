@@ -1,12 +1,12 @@
 // «A su hora»: cruza los bloques del calendario con el inicio real del Deep Work.
 // Un bloque se cumple a su hora si empiezas una sesión entre 10 min antes y 10 min después de su hora.
 import type { CalendarEvent, GameState } from './types';
-import { dayKey } from './game';
-import { deleteSeries, eventSpan, eventsOn, fromMin, moveEvent } from './life';
+import { dayKey, restingOn } from './game';
+import { blockItems, deleteSeries, eventSpan, eventsOn, fromMin, moveEvent } from './life';
 
 export const ON_TIME_MARGIN_MIN = 10;
 
-export type BlockStatus = 'next' | 'now' | 'late' | 'on-time' | 'late-start';
+export type BlockStatus = 'next' | 'now' | 'late' | 'on-time' | 'late-start' | 'done';
 
 export interface BlockCheck {
   event: CalendarEvent;
@@ -26,6 +26,23 @@ function addDay(day: string, n: number): string {
   return dayKey(new Date(y, m - 1, d + n).getTime());
 }
 
+/** Todo lo que lleva dentro está hecho: el bloque ya no te pide nada, aunque no usaras el temporizador. */
+function allDone(s: GameState, event: CalendarEvent, day: string): boolean {
+  const items = blockItems(s, event, day);
+  return items.length > 0 && items.every((x) => x.done);
+}
+
+const blockEnd = (b: BlockCheck) => blockStart(b.event.day, '00:00') + (eventSpan(b.event)?.[1] ?? 0) * 60_000;
+
+/** El bloque que enseña Hoy: el de ahora; si no, uno atrasado que aún no ha terminado; el próximo; o el último que se pasó. */
+export function currentBlock(blocks: BlockCheck[], now: number): BlockCheck | undefined {
+  const late = blocks.filter((b) => b.status === 'late');
+  return blocks.find((b) => b.status === 'now')
+    ?? late.filter((b) => blockEnd(b) > now).at(-1)
+    ?? blocks.find((b) => b.status === 'next')
+    ?? late.at(-1);
+}
+
 /** Bloques con hora de un día y su estado según el Deep Work que empezaste. */
 export function checkBlocks(s: GameState, day: string, now: number): BlockCheck[] {
   const margin = ON_TIME_MARGIN_MIN * 60_000;
@@ -39,6 +56,7 @@ export function checkBlocks(s: GameState, day: string, now: number): BlockCheck[
       let status: BlockStatus;
       if (sessions.some((x) => x.startedAt <= startAt + margin)) status = 'on-time';
       else if (sessions.length > 0) status = 'late-start';
+      else if (allDone(s, event, day)) status = 'done';
       else if (now < startAt - margin) status = 'next';
       else if (now <= startAt + margin) status = 'now';
       else status = 'late';
@@ -46,15 +64,16 @@ export function checkBlocks(s: GameState, day: string, now: number): BlockCheck[
     });
 }
 
-/** Últimos 7 días (hoy incluido): bloques ya pasados y cuántos empezaste a su hora. */
+/** Últimos 7 días (hoy incluido): bloques ya pasados y cuántos empezaste a su hora. Los días de descanso no cuentan. */
 export function onTimeWeek(s: GameState, now: number): { onTime: number; total: number } {
   let onTime = 0;
   let total = 0;
   const today = dayKey(now);
   for (let i = 0; i < 7; i++) {
     const day = addDay(today, -i);
+    if (restingOn(s, day)) continue;
     for (const c of checkBlocks(s, day, now)) {
-      if (c.status === 'next' || c.status === 'now') continue; // aún no se ha pasado
+      if (c.status === 'next' || c.status === 'now' || c.status === 'done') continue; // aún no se ha pasado, o se hizo sin temporizador
       total++;
       if (c.status === 'on-time') onTime++;
     }
@@ -98,7 +117,7 @@ export function delayRest(s: GameState, delta: number, now: number): GameState {
 
 export function restBlocks(s: GameState, now: number): CalendarEvent[] {
   return pendingBlocks(s, now)
-    .filter((b) => blockStart(b.event.day, '00:00') + (eventSpan(b.event)?.[1] ?? 0) * 60_000 > now)
+    .filter((b) => blockEnd(b) > now)
     .map((b) => b.event);
 }
 

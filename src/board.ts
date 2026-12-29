@@ -30,7 +30,7 @@ export function sealFor(deadline: string | undefined, now: number): Seal | null 
   if (!deadline) return null;
   const days = daysLeft(deadline, now);
   if (days > 7) return null;
-  const label = days < 0 ? 'Vencida' : days === 0 ? 'Hoy' : days === 1 ? '1 día' : `${days} días`;
+  const label = days < 0 ? 'Vencida' : days === 0 ? 'Hoy' : days === 1 ? 'Mañana' : `${days} días`;
   return { label, days, tone: days <= 2 ? 'rose' : 'amber' };
 }
 

@@ -41,3 +41,18 @@ describe('informe semanal para la IA', () => {
     expect(firstReportMonday(s, [night], NOW)).toBe('2026-11-16');
   });
 });
+
+describe('informe: semana en curso y misiones grandes', () => {
+  it('compara con la semana anterior hasta el mismo momento', () => {
+    const s0 = createProfile(emptyState(), 'N', [], NOW - 20 * 24 * H);
+    const tx = (id: string, at: number, amount: number) => ({ id, at, amount, source: 'quest' as const, sourceId: id, label: id });
+    const s = { ...s0, xp: [tx('a', NOW - 8 * 24 * H, 100), tx('b', NOW - 4 * 24 * H, 900), tx('c', NOW - H, 100)] };
+    expect(weeklyAiReport(s, '2026-11-23', NOW)).toContain('XP: 100 (semana anterior, hasta el mismo momento: 100, +0 %)');
+    expect(weeklyAiReport(s, '2026-11-16', NOW)).toContain('XP: 1000 ·');
+  });
+  it('una misión grande vencida sale con lo que le falta', () => {
+    let s = addQuest(createProfile(emptyState(), 'N', [], NOW), 'Examen', 'main', NOW, { deadline: '2026-11-24' });
+    s = addQuest(s, 'Tema 1', 'daily', NOW, { parentId: s.quests[0].id });
+    expect(weeklyAiReport(s, '2026-11-23', NOW)).toMatch(/2026-11-24 · Examen .*le falta 1 submisión/);
+  });
+});

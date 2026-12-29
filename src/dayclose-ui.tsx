@@ -8,7 +8,7 @@ import { addBlockFor } from './life';
 import { PriorityPicker } from './priorities-ui';
 import { pushToTomorrow, priorityQuests } from './priorities';
 import { healthSettings } from './health-store';
-import { blockOf, closeDay, closingRef, plusHour, habitsToClose, pendingToday, loadWindow, saveWindow, windowMinutes, isLocked, loadDismissed, loadUnlocked, markDismissed, shouldAutoOpen, type CloseWindow } from './dayclose';
+import { blockOf, closeDay, closeStamp, closingRef, plusHour, habitsToClose, pendingToday, loadWindow, saveWindow, windowMinutes, isLocked, loadDismissed, loadUnlocked, markDismissed, shouldAutoOpen, type CloseWindow } from './dayclose';
 import { dayLog } from './life';
 import { healthFounded } from './health';
 import { SleepClockCard } from './health-diary-ui';
@@ -79,7 +79,7 @@ export function DayClosePanel({ game, auto, onClose, onDismiss }: { game: Game; 
               <ul className="dc-list">
                 {pending.map((q) => (
                   <li key={q.id}>
-                    <button className="check" aria-label={`Completar ${q.title}`} onClick={() => act((s) => completeQuest(s, q.id, Date.now()), undefined, { party: q.type === 'main' })}>✓</button>
+                    <button className="check" aria-label={`Completar ${q.title}`} onClick={() => act((s) => completeQuest(s, q.id, closeStamp(now, Date.now())), undefined, { party: q.type === 'main' })}>✓</button>
                     <span className="dc-title">{q.title}</span>
                     <button className="ghost small" onClick={() => later(q.id)}>→ mañana</button>
                   </li>
