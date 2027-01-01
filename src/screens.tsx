@@ -1,7 +1,7 @@
-import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { useMemo, useState, type FormEvent, type ReactNode } from 'react';
 import { sureThen } from './confirm';
 import type { useGame } from './store';
-import type { BlockTask, FocusPhase, GameState, Impact, Quest, QuestType } from './types';
+import type { BlockTask, GameState, Impact, Quest, QuestType } from './types';
 import { addGoal, avatarInfo, deleteGoal, formatNum, goalProgress, updateGoal } from './avatars';
 import { CustomizeToggle, XpEditor, type CustomValue } from './customize';
 import { addKingdom, citiesOf, realms, realmTotals, BUILDING_CHOICES, buildings, guessBuilding, KIND_INFO, type BuildingKind, closeKingdom, deleteKingdom, kingdomIdleDays, kingdomName, kingdomProgress, nextStage, renameKingdom, reopenKingdom, setKingdomDeadline, STALE_KINGDOM_DAYS } from './kingdoms';
@@ -13,7 +13,6 @@ import { HealthKingdom } from './health-ui';
 import { healthFounded } from './health';
 import { SleepClockCard } from './health-diary-ui';
 import { HEALTH_KINGDOM, navState, openSystemHabit } from './nav-state';
-import { AmbientPanel } from './ambient-ui';
 import { WeeklyChronicle } from './settings';
 import { HeroPath } from './heropath';
 import { useCloud } from './cloud';
@@ -21,14 +20,14 @@ import { sfx } from './sfx';
 import { confetti } from './confetti';
 import { XpChart } from './charts';
 import {
-  addHabit, addQuest, sameName, IMPACT_TYPE, cancelTimer, CUSTOM_LIMITS, maxPerWeek, updateHabit, updateQuest, completeQuest, createProfile, dayKey, deepWorkMinutesOnDay,
-  currentRest, deleteHabit, deleteQuest, focusPercent, habitStreakDays, levelInfo, pendingQuests, scheduledQuests, setQuestDeadline, setQuestRepeat, setPhase, timerTotals,
-  pomodoroStatus, pomodoroStep, startTimer, stopTimer, suggest, questXp, setFocusHabit, FOCUS_HABIT_ID, PRIORITY_BONUS, impactOf, toggleHabit, setHabitDayCount, habitCleared, habitsInOrder, reorderHabits, totalXp, undoQuest, XP_RULES,
+  addHabit, addQuest, sameName, IMPACT_TYPE, CUSTOM_LIMITS, maxPerWeek, updateHabit, updateQuest, completeQuest, createProfile, dayKey,
+  currentRest, deleteHabit, deleteQuest, habitStreakDays, levelInfo, pendingQuests, scheduledQuests, setQuestDeadline, setQuestRepeat,
+  suggest, questXp, setFocusHabit, FOCUS_HABIT_ID, PRIORITY_BONUS, impactOf, toggleHabit, setHabitDayCount, habitCleared, habitsInOrder, reorderHabits, totalXp, undoQuest, XP_RULES,
   isHabitDone,
   habitsDue,
 } from './game';
 import {
-  addQuestTold, MeasureList, ConfirmButton, deadlineLabel, formatClock, shortDate, formatMinutes, HabitItem, LevelBar, QuestItem,
+  addQuestTold, MeasureList, ConfirmButton, deadlineLabel, shortDate, formatMinutes, HabitItem, LevelBar, QuestItem,
   QuickAddQuest, useHabitFlip, useNow,
 } from './ui';
 import { HeroJournal, ReviewBanner, TimedGoals } from './ritual';
@@ -40,11 +39,9 @@ import { RemindersPanel } from './agenda-ui';
 import { AchievementsPanel } from './achievements-ui';
 import { Inventory } from './inventory';
 import { Icon } from './icons';
-import { MinimalTimer } from './minimal-timer';
 import { AcademyPanel, TodayStrip } from './today';
 import { RestCard, RestStart } from './rest-ui';
 import { OnTimePanel } from './on-time-ui';
-import { AdjustToday } from './adjust-today';
 import { SssPanel } from './sss-today-ui';
 import { QuestNode } from './tree-ui';
 import { QuestBoard } from './board-ui';
@@ -54,9 +51,6 @@ import { AreaPaths, OfferStrip } from './paths-ui';
 import { pathStepToday, withoutOldPractice } from './sss-paths';
 import { effectiveDeadline, hasOpenChildren, pathLabel, treeProgress } from './tree';
 import { addSubQuest, rootsInOrder, splitIntoSessions } from './tree-actions';
-import { SessionEdit } from './session-ui';
-import { RateDialog, SessionRating } from './productivity-ui';
-import { formatHours, productivityWeek, sessionProductivity } from './productivity';
 import { QuestTemplates } from './templates-ui';
 import { addBlockFor, laterReminders, todayReminders } from './life';
 import type { BlockWhen } from './block-add';
@@ -91,10 +85,10 @@ function treeActions(act: Game['act'], questId: string) {
 }
 export type Tab = 'hoy' | 'misiones' | 'reinos' | 'arena' | 'social' | 'gremios' | 'amigos' | 'deepwork' | 'habitos' | 'personaje' | 'ajustes';
 
-const CAP_QUEST = 'Tope diario de XP por misiones alcanzado: la misión cuenta igual. Sube de nivel para ampliarlo.';
+export const CAP_QUEST = 'Tope diario de XP por misiones alcanzado: la misión cuenta igual. Sube de nivel para ampliarlo.';
 const CAP_HABIT = 'Tope diario de XP por hábitos alcanzado. Sube de nivel para ampliarlo.';
 /** Sonido y confeti al completar: martillazos en los reinos, fiesta en las principales. */
-const questOpts = (q: Quest) => ({ party: q.type === 'main', sound: q.kingdomId ? ('build' as const) : ('reward' as const) });
+export const questOpts = (q: Quest) => ({ party: q.type === 'main', sound: q.kingdomId ? ('build' as const) : ('reward' as const) });
 
 // ---------- Registro ----------
 
@@ -547,375 +541,6 @@ export function Quests({ game, focusQuest, startFocus }: { game: Game; focusQues
   );
 }
 
-// ---------- Deep Work ----------
-
-
-interface SessionResult {
-  id?: string;
-  minutes: number;
-  xp: number;
-  questId: string | null;
-  label: string;
-  breakMinutes: number;
-  distractionMinutes: number;
-  distractions: number;
-  focusPct: number;
-}
-
-const POMO_KEY = 'excelsior:pomodoro';
-const POMODOROS = [{ focus: 50, rest: 10 }, { focus: 90, rest: 30 }];
-const LAST_MODE_KEY = 'excelsior:dw-last'; // 'free' | '50/10' | '90/30'
-function lastMode(): string {
-  try {
-    const v = localStorage.getItem(LAST_MODE_KEY);
-    return v === '50/10' || v === '90/30' ? v : 'free';
-  } catch {
-    return 'free';
-  }
-}
-
-const PHASE_LABEL = { focus: 'Foco', break: 'Descanso', distraction: 'Distracción' } as const;
-
-/**
- * El arco del temporizador. Se mueve con requestAnimationFrame directamente sobre el SVG:
- * antes dependía de un repintado de React cada 250 ms con transición CSS, y daba tirones
- * (y en la sesión libre, al cumplir cada minuto, el arco volvía hacia atrás dando la vuelta).
- */
-function RingFill({ r, progressAt }: { r: number; progressAt: (t: number) => number }) {
-  const ref = useRef<SVGCircleElement>(null);
-  const fn = useRef(progressAt);
-  fn.current = progressAt;
-  const C = 2 * Math.PI * r;
-  useEffect(() => {
-    let raf = 0;
-    let last = -1;
-    const paint = () => {
-      const p = Math.max(0, Math.min(1, fn.current(Date.now())));
-      const off = C * (1 - p);
-      // solo se repinta si se mueve al menos medio píxel: menos trabajo con el brillo del trazo
-      if (ref.current && Math.abs(off - last) >= 0.5) {
-        ref.current.style.strokeDashoffset = String(off);
-        last = off;
-      }
-      raf = requestAnimationFrame(paint);
-    };
-    paint();
-    return () => cancelAnimationFrame(raf);
-  }, [C]);
-  return <circle ref={ref} cx="140" cy="140" r={r} className="ring-fill" strokeDasharray={C} strokeDashoffset={C * (1 - progressAt(Date.now()))} transform="rotate(-90 140 140)" />;
-}
-
-export function DeepWork({ game, preselect, presetIntent = '', autoStart = false, clearPreselect }: { game: Game; preselect: string | null; presetIntent?: string; autoStart?: boolean; clearPreselect: () => void }) {
-  const { state, act } = game;
-  const now = useNow(250);
-  const [questId, setQuestId] = useState<string | null>(preselect);
-  const [result, setResult] = useState<SessionResult | null>(null);
-  const [editing, setEditing] = useState<string | null>(null);
-  const [rating, setRating] = useState<string | null>(null);
-  const [asking, setAsking] = useState<string | null>(null);
-  const [intent, setIntent] = useState(presetIntent);
-  const [mini, setMini] = useState(false);
-  const [adjusting, setAdjusting] = useState(false);
-  const [pomo, setPomo] = useState(() => {
-    try {
-      return localStorage.getItem(POMO_KEY) === '90' ? 1 : 0;
-    } catch {
-      return 0;
-    }
-  });
-  function pickPomo(i: number) {
-    setPomo(i);
-    try {
-      localStorage.setItem(POMO_KEY, String(POMODOROS[i].focus));
-    } catch {
-      /* ignorado */
-    }
-  }
-  const today = dayKey(now);
-  const sessionsToday = state.sessions.filter((x) => dayKey(x.endedAt) === today).reverse();
-  const timer = state.activeTimer;
-  const linkedQuest = questId ? state.quests.find((q) => q.id === questId && !q.completedAt) : null;
-  const finishing = useRef(false);
-  const last = lastMode();
-
-  function start(pomodoro?: { focus: number; rest: number }, label = intent) {
-    try {
-      localStorage.setItem(LAST_MODE_KEY, pomodoro ? `${pomodoro.focus}/${pomodoro.rest}` : 'free');
-    } catch {
-      /* ignorado */
-    }
-    act((s) => startTimer(s, linkedQuest?.id ?? null, 0, Date.now(), { intent: label, pomodoro }));
-    sfx.start();
-    setResult(null);
-    setIntent('');
-    clearPreselect();
-    finishing.current = false;
-  }
-
-  // «Empezar Deep Work» desde Hoy o una misión: arranca ya, con el último modo usado.
-  const autoStarted = useRef(false);
-  useEffect(() => {
-    if (!autoStart || autoStarted.current) return;
-    autoStarted.current = true;
-    if (state.activeTimer) { clearPreselect(); return; }
-    const m = lastMode();
-    start(POMODOROS.find((p) => `${p.focus}/${p.rest}` === m));
-  }, []); // eslint-disable-line react-hooks/exhaustive-deps
-
-  function stop() {
-    act((s) => {
-      const r = stopTimer(s, Date.now());
-      const x = r.session;
-      setAsking(x?.id ?? null);
-      setResult(x
-        ? {
-          id: x.id, minutes: x.minutes, xp: r.xp, questId: x.questId, label: x.label, breakMinutes: x.breakMinutes ?? 0,
-          distractionMinutes: x.distractionMinutes ?? 0, distractions: x.distractions ?? 0, focusPct: x.focusPct ?? 100,
-        }
-        : { minutes: 0, xp: 0, questId: null, label: '', breakMinutes: 0, distractionMinutes: 0, distractions: 0, focusPct: 100 });
-      return r;
-    }, `Sesión limitada a ${XP_RULES.maxSessionMinutes} min.`);
-  }
-
-  function phase(p: FocusPhase) {
-    act((s) => setPhase(s, p, Date.now()));
-    if (p === 'focus') sfx.focus();
-    else if (p === 'break') sfx.rest();
-    else sfx.distraction();
-  }
-
-  const totals = timer ? timerTotals(timer, now) : null;
-  const targetMs = timer ? timer.targetMinutes * 60000 : 0;
-  const pomoSt = timer ? pomodoroStatus(timer, now) : null;
-  const restOver = pomoSt?.restLeft === 0;
-
-  // Cuenta atrás (sesiones antiguas con minutos): al llegar a 0 de foco, suena y se registra sola.
-  useEffect(() => {
-    if (timer && totals && targetMs > 0 && totals.focusMs >= targetMs && !finishing.current) {
-      finishing.current = true;
-      sfx.done();
-      stop();
-    }
-  });
-  // Pomodoro: al acabar el foco, suena y empieza el descanso; al acabar el descanso, avisa.
-  useEffect(() => {
-    if (pomoSt && totals?.phase === 'focus' && pomoSt.focusLeft === 0) {
-      act((s) => pomodoroStep(s, Date.now()));
-      sfx.done();
-    }
-  });
-  const restAlarm = useRef(false);
-  useEffect(() => {
-    if (restOver && !restAlarm.current) sfx.focus();
-    restAlarm.current = restOver;
-  }, [restOver]);
-
-  if (timer && totals) {
-    const countdown = targetMs > 0;
-    const pomoMs = timer.pomodoro ? timer.pomodoro.focus * 60_000 : 0;
-    const resting = pomoSt?.restLeft != null;
-    let shown = countdown ? Math.max(0, targetMs - totals.focusMs) : totals.focusMs;
-    if (pomoSt) shown = resting ? pomoSt.restLeft! : pomoSt.focusLeft;
-    /** Avance del anillo en cualquier instante: el anillo se pinta solo, fotograma a fotograma, sin esperar a React. */
-    const progressAt = (t: number) => {
-      const tt = timerTotals(timer, t);
-      const ps = timer.pomodoro ? pomodoroStatus(timer, t) : null;
-      if (ps) return ps.restLeft != null ? 1 - ps.restLeft / timer.restMs! : 1 - ps.focusLeft / pomoMs;
-      return countdown ? Math.min(1, tt.focusMs / targetMs) : (tt.focusMs % 60000) / 60000;
-    };
-    const eyebrow = timer.pomodoro
-      ? `Pomodoro ${pomoSt!.done + (resting ? 0 : 1)} · ${timer.pomodoro.focus}/${timer.pomodoro.rest}`
-      : countdown ? `Cuenta atrás · ${timer.targetMinutes} min` : 'Sesión libre';
-    const title = timer.questId ? state.quests.find((q) => q.id === timer.questId)?.title : timer.intent;
-    const pct = focusPercent(totals.focusMs, totals.distractionMs);
-    const R = 120;
-    return (
-      <div className={`screen dw-screen focus-screen phase-${totals.phase}`}>
-        {mini && (
-          <MinimalTimer
-            onClose={() => setMini(false)}
-            read={(t) => {
-              const tt = timerTotals(timer, t);
-              const ps = timer.pomodoro ? pomodoroStatus(timer, t) : null;
-              const ms = ps ? (ps.restLeft != null ? ps.restLeft : ps.focusLeft) : countdown ? Math.max(0, targetMs - tt.focusMs) : tt.focusMs;
-              return { ms, progress: progressAt(t), phase: tt.phase, up: !ps && !countdown };
-            }}
-          />
-        )}
-        {adjusting && <AdjustToday game={game} now={now} onClose={() => setAdjusting(false)} />}
-        <button className="ghost small adjust-open" onClick={() => setAdjusting(true)}><Icon name="clock" /> Ajustar hoy</button>
-        <button className="icon-btn mini-open" onClick={() => setMini(true)} aria-label="Vista mínima" title="Vista mínima"><Icon name="maximize" /></button>
-        <p className="eyebrow">{eyebrow}</p>
-        {title && <h1 className="focus-label">{title}</h1>}
-        {timer.pomodoro && (
-          <div className="pomo-dots" aria-label={`${pomoSt!.done} pomodoros completados`}>
-            {Array.from({ length: Math.max(3, pomoSt!.done + 1) }, (_, i) => <i key={i} className={i < pomoSt!.done ? 'on' : ''} />)}
-          </div>
-        )}
-        <div className="ring" role="timer" aria-live="off">
-          <svg viewBox="0 0 280 280" aria-hidden="true">
-            <defs>
-              <linearGradient id="ring-grad" x1="0" y1="0" x2="1" y2="1">
-                <stop offset="0%" stopColor="var(--c1)" />
-                <stop offset="55%" stopColor="var(--c2)" />
-                <stop offset="100%" stopColor="var(--c3)" />
-              </linearGradient>
-            </defs>
-            <circle cx="140" cy="140" r={R} className="ring-track" />
-            <RingFill r={R} progressAt={progressAt} />
-          </svg>
-          <div className="ring-center">
-            <span className="phase-pill">{resting ? (pomoSt!.restLeft === 0 ? 'Descanso terminado' : 'Descanso') : PHASE_LABEL[totals.phase]}</span>
-            <span className="ring-time mono">{formatClock(shown)}</span>
-            <span className="ring-sub">{resting ? 'de descanso' : countdown || pomoSt ? 'quedan de foco' : 'de foco'} · +{Math.min(XP_RULES.maxSessionMinutes, Math.floor(totals.focusMs / 60000)) * XP_RULES.deepWorkPerMinute} XP</span>
-          </div>
-        </div>
-
-        {/* Sesión olvidada: se pregunta en vez de seguir sumando en silencio. */}
-        {totals.focusMs >= XP_RULES.maxSessionMinutes * 60_000 && (
-          <p className="still-there" role="status"><strong>¿Seguías ahí?</strong> Solo cuentan {formatMinutes(XP_RULES.maxSessionMinutes)}. Si paraste antes, pulsa «Terminar sesión» y corrige la hora de fin.</p>
-        )}
-        {resting && timer.restMs && now - (timer.phaseStartedAt ?? now) > timer.restMs + 5 * 60_000 && (
-          <p className="still-there" role="status"><strong>¿Seguías ahí?</strong> El bloque acabó hace {formatMinutes(Math.floor((now - (timer.phaseStartedAt ?? now)) / 60_000))}. Solo cuento hasta ahí.</p>
-        )}
-
-        <div className="focus-stats" aria-label="Tiempo de la sesión">
-          <div><span className="mono">{formatClock(totals.breakMs)}</span><span>Descanso</span></div>
-          <div><span className="mono">{formatClock(totals.distractionMs)}</span><span>Distracción{totals.distractions ? ` ×${totals.distractions}` : ''}</span></div>
-          <div className={pct >= 80 ? 'good' : pct >= 60 ? 'mid' : 'bad'}><span className="mono">{pct} %</span><span>Foco real</span></div>
-        </div>
-
-        <div className="focus-actions">
-          {totals.phase === 'focus' ? (
-            <button className="phase-btn rest focus-main" onClick={() => phase('break')}><Icon name="coffee" /> Descanso</button>
-          ) : (
-            <button className="primary big focus-main" onClick={() => phase('focus')}><Icon name="play" /> {resting ? 'Siguiente pomodoro' : 'Volver al foco'}</button>
-          )}
-          <div className="focus-sub">
-            <button className="secondary" onClick={stop}><Icon name="stop" /> Terminar sesión</button>
-            <ConfirmButton label="Descartar" confirmLabel="Sí, descartar" onConfirm={() => act(cancelTimer)} />
-          </div>
-        </div>
-        <AmbientPanel />
-      </div>
-    );
-  }
-
-  const week = productivityWeek(state, now);
-  const linked = result?.questId ? state.quests.find((q) => q.id === result.questId && !q.completedAt) : null;
-  // si corriges o borras la sesión recién guardada, la tarjeta lo refleja
-  const live = result?.id ? state.sessions.find((x) => x.id === result.id) : undefined;
-  const shown = result && result.id && !live ? null : result && live
-    ? {
-      ...result, minutes: live.minutes, xp: live.minutes * XP_RULES.deepWorkPerMinute,
-      focusPct: live.focusPct ?? 100, distractionMinutes: live.distractionMinutes ?? 0, distractions: live.distractions ?? 0,
-    }
-    : result;
-
-  return (
-    <div className="screen dw-screen">
-      {asking && !game.levelUp && <RateDialog game={game} id={asking} onClose={() => setAsking(null)} />}
-      <div className="with-info">
-        <h1 className="screen-title">Deep Work</h1>
-        <InfoTip label="Cómo funciona el Deep Work">
-          <p>Durante la sesión puedes marcar Descanso. Al terminar te pregunta si te distrajiste y cuánto: esos minutos se restan del foco. Solo el foco da 1 XP por minuto.</p>
-          <p>Foco real = foco ÷ (foco + distracción) × 100.</p>
-        </InfoTip>
-      </div>
-
-      <OnTimePanel game={game} now={now} startLabel="Empezar" start={(label) => { const m = lastMode(); start(POMODOROS.find((p) => `${p.focus}/${p.rest}` === m), label); }} />
-
-      {result && shown && (
-        <section className="panel result" aria-live="polite">
-          {result.minutes > 0 ? (
-            <>
-              <p className="eyebrow">Sesión registrada</p>
-              <h2>{formatMinutes(shown.minutes)} de foco · +{shown.xp} XP</h2>
-              <div className="focus-stats left">
-                <div className={shown.focusPct >= 80 ? 'good' : shown.focusPct >= 60 ? 'mid' : 'bad'}><span className="mono">{shown.focusPct} %</span><span>Foco real</span></div>
-                <div><span className="mono">{formatMinutes(shown.breakMinutes)}</span><span>Descanso</span></div>
-                <div><span className="mono">{formatMinutes(shown.distractionMinutes)}</span><span>Distracción{shown.distractions ? ` ×${shown.distractions}` : ''}</span></div>
-              </div>
-              <p className="now-sub">{result.label}</p>
-              {result.id && asking !== result.id && <SessionRating key={result.id} game={game} id={result.id} />}
-              {result.id && (editing === result.id
-                ? <SessionEdit game={game} id={result.id} onDone={() => setEditing(null)} />
-                : <button className="link session-fix" onClick={() => setEditing(result.id!)}><Icon name="clock" /> ¿Se te olvidó pararlo? Corregir la hora de fin</button>)}
-              {linked && (
-                <div className="row">
-                  <button className="primary" onClick={() => { act((s) => completeQuest(s, linked.id, Date.now()), CAP_QUEST, questOpts(linked)); setResult({ ...result, questId: null }); }}>
-                    <Icon name="check" /> Completar «{linked.title}» (+{questXp(linked)} XP)
-                  </button>
-                </div>
-              )}
-            </>
-          ) : (
-            <p>La sesión tuvo menos de un minuto de foco y no se ha guardado.</p>
-          )}
-        </section>
-      )}
-
-      {linkedQuest && (
-        <p className="linked">Para la misión <strong>{linkedQuest.title}</strong> <button className="link" onClick={() => setQuestId(null)}>Desvincular</button></p>
-      )}
-
-      {!linkedQuest && (
-        <label className="dw-intent">
-          <span>¿Qué vas a hacer en esta sesión? <span className="muted">(opcional)</span></span>
-          <input id="dw-intent" value={intent} onChange={(e) => setIntent(e.target.value)} maxLength={80} placeholder="Ej. Ejercicios de derivadas, leer el tema 4…" />
-        </label>
-      )}
-
-      <div className="modes" data-tour="modes">
-        <button className="mode-card" onClick={() => start()}>
-          <span className="mode-icon" aria-hidden="true"><Icon name="timer" /></span>
-          <span className="mode-title">Sesión libre</span>
-          <span className="mode-sub">Cronómetro. Paras cuando quieras.</span>
-          <span className={last === 'free' ? 'primary wide' : 'secondary wide'}><Icon name="play" /> Empezar</span>
-        </button>
-        <div className="mode-card as-div">
-          <span className="mode-icon" aria-hidden="true"><Icon name="repeat" /></span>
-          <span className="mode-title">Pomodoro</span>
-          <div className="segmented" role="radiogroup" aria-label="Pomodoro: foco y descanso">
-            {POMODOROS.map((p, i) => (
-              <button key={p.focus} role="radio" aria-checked={pomo === i} className={pomo === i ? 'seg on' : 'seg'} onClick={() => pickPomo(i)}>
-                {p.focus} / {p.rest}
-              </button>
-            ))}
-          </div>
-          <span className="mode-sub">Bloques largos para entrar en flow: {POMODOROS[pomo].focus} min de foco y {POMODOROS[pomo].rest} de descanso.</span>
-          <button className={last === 'free' ? 'secondary wide' : 'primary wide'} onClick={() => start(POMODOROS[pomo])}><Icon name="play" /> Empezar Pomodoro</button>
-        </div>
-      </div>
-      <AmbientPanel />
-
-      <section className="panel">
-        <header className="panel-head"><h3>Sesiones de hoy</h3><span className="count mono">{formatMinutes(deepWorkMinutesOnDay(state, today))}</span></header>
-        {week.rated > 0 && <p className="muted small-text">Últimos 7 días: <b className="mono">{formatHours(week.productive)}</b> productivas de {formatHours(week.focus)} valoradas</p>}
-        {sessionsToday.length === 0 ? <p className="empty">Todavía ninguna.</p> : (
-          <ul className="list plain">
-            {sessionsToday.map((x) => (
-              <li key={x.id} className={editing === x.id || rating === x.id ? 'session-row editing' : 'row-between session-row'}>
-                <span>{x.label}</span>
-                <span className="mono muted">
-                  {new Date(x.startedAt).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' })} · {formatMinutes(x.minutes)}
-                  {x.focusPct !== undefined && ` · ${x.focusPct} % foco`}
-                  {x.rating && ` · ${formatHours(sessionProductivity(x)!)} prod.`}
-                  {x.measured && ' · corregida'}
-                  {editing !== x.id && rating !== x.id && <button className="icon-btn" onClick={() => setRating(x.id)} aria-label={`Valorar ${x.label}`} title={x.rating ? 'Ajustar la valoración' : 'Valorar la sesión'}><Icon name="sliders" /></button>}
-                  {editing !== x.id && <button className="icon-btn" onClick={() => setEditing(x.id)} aria-label={`Corregir ${x.label}`} title="Corregir hora de fin"><Icon name="pencil" /></button>}
-                </span>
-                {editing === x.id && <SessionEdit game={game} id={x.id} onDone={() => setEditing(null)} />}
-                {rating === x.id && <SessionRating game={game} id={x.id} start="edit" onDone={() => setRating(null)} />}
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
-    </div>
-  );
-}
-
 // ---------- Hábitos ----------
 
 /** Gasta un escudo de racha del cofre en un día fallado. */
@@ -1131,13 +756,11 @@ export function Character({ game }: { game: Game }) {
 
       <Inventory game={game} />
 
-
     </div>
   );
 }
 
 // ---------- Reinos ----------
-
 
 // Reino abierto: se recuerda al cambiar de pestaña (p. ej. al volver de Deep Work) mientras dure la sesión.
 export function Kingdoms({ game, focusQuest }: { game: Game; focusQuest: (q: Quest) => void }) {

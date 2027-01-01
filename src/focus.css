@@ -1,0 +1,86 @@
+/* Panel Foco (Deep Work). Se carga antes que styles.css: todo va bajo .foco para ganar en especificidad. */
+
+/* ---------- En reposo: la esfera a la izquierda, el día y el sonido al lado ---------- */
+.foco .foco-grid { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 14px; align-items: start; }
+.foco .foco-side { display: grid; gap: 14px; min-width: 0; }
+.foco .foco-stage { align-items: center; gap: 20px; padding: 22px 24px 26px; }
+.foco .foco-what { width: 100%; display: grid; gap: 8px; }
+.foco .foco-q { font-family: var(--display); font-size: 20px; font-weight: 700; }
+.foco .foco-what input { width: 100%; font-size: 17px; padding: 12px 14px; }
+.foco .foco-linked { display: flex; align-items: center; gap: 10px; min-height: 50px; padding: 4px 6px 4px 14px; border: 1px solid var(--bd-accent); border-radius: 12px; background: var(--bg-accent); }
+.foco .foco-linked strong { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.foco .foco-picks { display: flex; flex-wrap: wrap; gap: 8px; }
+.foco .foco-picks .chip-btn { display: inline-flex; align-items: center; gap: 7px; max-width: 100%; min-width: 0; padding: 5px 12px; font-size: 14px; }
+.foco .foco-pick-t { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* ---------- La esfera (la misma en reposo y en marcha) ---------- */
+.foco .ring.idle { width: min(250px, 62vw); }
+.foco .ring .ring-track, .foco .ring .ring-fill, .foco .cycle-focus, .foco .cycle-rest { stroke-width: 9; }
+.foco .dial-tick { stroke: var(--muted); stroke-width: 1; opacity: 0.35; }
+.foco .dial-tick.major { stroke-width: 1.8; opacity: 0.7; }
+.foco .cycle-focus, .foco .cycle-rest { fill: none; stroke-linecap: round; transition: stroke-dasharray 0.45s cubic-bezier(0.22, 1, 0.36, 1), stroke-dashoffset 0.45s cubic-bezier(0.22, 1, 0.36, 1); }
+.foco .cycle-focus { stroke: url(#ring-grad); }
+.foco .cycle-rest { stroke: var(--rest); opacity: 0.75; }
+.foco .ring-center { justify-items: center; text-align: center; }
+.foco .ring.idle .ring-time { font-size: 46px; line-height: 1.1; }
+.foco .foco-go { display: grid; gap: 12px; justify-items: center; width: min(320px, 100%); }
+.foco .foco-go .segmented { display: grid; grid-template-columns: repeat(3, 1fr); width: 100%; }
+.foco .foco-go .seg { text-align: center; justify-content: center; white-space: nowrap; }
+.foco .foco-start { width: 100%; justify-content: center; }
+
+/* ---------- En marcha: el reloj manda; lo demás, pequeño y debajo ---------- */
+.foco.focus-screen { gap: 18px; }
+.foco .foco-run-head { display: grid; gap: 4px; justify-items: center; }
+.foco.focus-screen .ring { width: min(360px, 82vw, 52vh); min-width: 230px; }
+.foco.focus-screen .ring-time { font-size: clamp(44px, 13vw, 66px); line-height: 1.1; }
+.foco .pomo-dots { margin-top: 6px; gap: 6px; }
+.foco .pomo-dots i { width: 9px; height: 9px; }
+.foco .focus-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; width: min(440px, 100%); }
+.foco .focus-actions > button { white-space: nowrap; padding-inline: 12px; }
+.foco .foco-run-facts { display: flex; flex-wrap: wrap; gap: 4px 16px; color: var(--muted); font-size: 15px; }
+.foco .foco-run-facts b { color: var(--fg); font-weight: 500; }
+.foco .foco-run-facts .good b { color: var(--ok); }
+.foco .foco-run-facts .mid b { color: var(--warn, #f0b429); }
+.foco .foco-run-facts .bad b { color: var(--danger); }
+.foco.focus-screen .foco-run-facts { justify-content: center; }
+.foco .foco-tools { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 6px; }
+:root .foco .foco-tools .ghost.ghost { background: none; box-shadow: none; min-height: 36px; padding: 4px 10px; border-color: transparent; color: var(--muted); font-size: 14px; font-weight: 500; }
+:root .foco .foco-tools .ghost.ghost:hover { color: var(--fg); border-color: var(--line-strong); }
+:root .foco .foco-tools .ghost.danger.ghost:hover { color: var(--danger); }
+
+/* ---------- Resumen y día ---------- */
+.foco .result { position: relative; }
+.foco .foco-close { position: absolute; top: 10px; right: 10px; }
+.foco .foco-day .panel-head { align-items: center; }
+.foco .foco-total { display: flex; align-items: baseline; gap: 8px; }
+.foco .foco-total b { font-size: 28px; font-weight: 500; line-height: 1.1; }
+.foco .foco-sessions .session-row { display: block; padding: 8px 0; }
+.foco .foco-session { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: 8px; }
+.foco .foco-session-t { overflow-wrap: anywhere; line-height: 1.3; }
+.foco .foco-session-m { grid-column: 1; font-size: 13.5px; }
+.foco .foco-session-b { grid-column: 2; grid-row: 1 / span 2; display: flex; }
+.foco .foco-session-b .icon-btn { margin: 0; color: var(--muted); }
+.foco .foco-session-b .icon-btn:hover { color: var(--fg); }
+
+/* ---------- Sonido: seis botones iguales en rejilla ---------- */
+.foco .ambient { max-width: none; align-self: stretch; }
+.foco .ambient .panel-head { align-items: center; }
+.foco .ambient .ambient-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.foco .ambient .chip-btn { display: grid; justify-items: center; align-content: center; gap: 4px; min-height: 58px; padding: 8px 4px; border-radius: 12px; font-size: 13px; line-height: 1.15; }
+.foco .ambient .chip-btn .ico { width: 20px; height: 20px; }
+.foco .ambient .ambient-more { margin-top: 0; }
+.foco.focus-screen .ambient { width: min(560px, 100%); align-self: center; margin-top: 4px; }
+
+@media (min-width: 761px) { .foco.focus-screen .ambient .ambient-row { grid-template-columns: repeat(6, minmax(0, 1fr)); } }
+@media (max-width: 1080px) { .foco .foco-grid { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 640px) {
+  .foco .foco-stage { gap: 14px; padding: 16px 14px 18px; }
+  .foco .ring.idle { width: min(208px, 56vw); }
+  .foco .ring.idle .ring-time { font-size: 38px; }
+  .foco .foco-go { width: 100%; }
+  /* Lo de hoy en una sola fila que se desliza: «Empezar» queda a la vista sin bajar. */
+  .foco .foco-picks { flex-wrap: nowrap; overflow-x: auto; margin-inline: -14px; padding-inline: 14px; scrollbar-width: none; }
+  .foco .foco-picks::-webkit-scrollbar { display: none; }
+  .foco .foco-picks .chip-btn { flex: none; max-width: 78%; }
+}
+@media (prefers-reduced-motion: reduce) { .foco .cycle-focus, .foco .cycle-rest { transition: none; } }

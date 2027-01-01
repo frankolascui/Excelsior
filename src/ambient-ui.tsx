@@ -27,7 +27,7 @@ export function AmbientPanel() {
   }
   return (
     <section className="panel ambient" aria-labelledby="ambient-h">
-      <header className="panel-head"><h3 id="ambient-h">Sonido de fondo</h3></header>
+      <header className="panel-head"><h3 id="ambient-h">Sonido de fondo</h3><Volume value={a.volume} label="Volumen" className="ambient-vol" /></header>
       <div className="ambient-row">
         {AMBIENTS.map((x) => (
           <button
@@ -37,7 +37,6 @@ export function AmbientPanel() {
             <Icon name={x.icon} /> {x.name}
           </button>
         ))}
-        <Volume value={a.volume} label="Volumen" className="ambient-vol" />
       </div>
       <details className="ambient-more">
         <summary>Más opciones</summary>
