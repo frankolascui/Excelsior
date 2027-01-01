@@ -18,8 +18,7 @@ await page.goto(url);
 /** Sesión libre de Deep Work de `minutes` minutos; cierra la subida de nivel salvo que se pida conservarla. */
 async function deepWork(minutes, keepLevelUp = false) {
   await page.click('.nav-item:has-text("Deep Work")');
-  await page.click('[role=radio]:has-text("Libre")');
-  await page.click('.foco-start');
+  await page.click('button.mode-card:has-text("Sesión libre")');
   await page.clock.fastForward(minutes * 60_000);
   await page.waitForTimeout(300);
   await page.click('button:has-text("Terminar sesión")');
@@ -475,8 +474,7 @@ await page.fill('#ambient-link', 'https://www.youtube.com/watch?v=jfKfPfyJRdk');
 check(await page.isEnabled('.ambient-link button:has-text("Reproducir")'), 'acepta un enlace de YouTube');
 await page.fill('#dw-intent', 'Ejercicios de derivadas');
 await page.click('[role=radio]:has-text("50 / 10")');
-check((await page.textContent('.ring.idle .ring-time')) === '50:00', 'la esfera enseña el ritmo elegido antes de empezar');
-await page.click('.foco-start');
+await page.click('button:has-text("Empezar Pomodoro")');
 check(await seen('.focus-label:has-text("Ejercicios de derivadas")') && await seen('.eyebrow:has-text("Pomodoro 1")'), 'Pomodoro en marcha con lo que vas a hacer');
 await page.clock.fastForward('50:02');
 await page.waitForTimeout(500);

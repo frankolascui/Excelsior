@@ -91,7 +91,8 @@
 }
 
 /* ---------- Tarjetas con degradado oscuro fijo ---------- */
-:root[data-mode='light'] .info-pop, :root[data-mode='light'] .achv-pop,
+:root[data-mode='light'] .mode-card { background: linear-gradient(160deg, #fff, #f1ecfa) padding-box, var(--grad) border-box; }
+:root[data-mode='light'] .focus-stats > div, :root[data-mode='light'] .info-pop, :root[data-mode='light'] .achv-pop,
 :root[data-mode='light'] .tour { background: #fff; color: var(--fg); }
 :root[data-mode='light'] .ritual { background: linear-gradient(#fff, #fff) padding-box, var(--grad) border-box; }
 :root[data-mode='light'] .acad .sheet-area { background: linear-gradient(180deg, color-mix(in srgb, var(--spine) 8%, #fff), #fff 220px); }
@@ -196,7 +197,7 @@
 /* Enlaces y textos de acento rosa: más profundos para que se lean sobre blanco */
 :root[data-mode='light'] .link:not(.danger-text) { color: color-mix(in srgb, var(--c2) 78%, #000); }
 :root[data-mode='light'] .eyebrow { color: color-mix(in srgb, var(--c2) 70%, #000); }
-:root[data-mode='light'] :is(.attr-level, .hero-title, .levelbar-title, .rate-result .mono, .rate-foot .mono, .streak) { color: color-mix(in srgb, var(--c2) 78%, #000); }
+:root[data-mode='light'] :is(.attr-level, .hero-title, .levelbar-title, .rate-result .mono, .rate-foot .mono, .focus-stats .mid .mono, .streak) { color: color-mix(in srgb, var(--c2) 78%, #000); }
 
 :root[data-mode='light'] .kingdom:not(.complete) {
   background: linear-gradient(180deg, #fff, color-mix(in srgb, var(--c2) 5%, #fff)) padding-box,
