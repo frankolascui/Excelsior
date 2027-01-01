@@ -31,15 +31,19 @@ interface SessionResult {
   focusPct: number;
 }
 
-const POMO_KEY = 'excelsior:pomodoro';
-const POMODOROS = [{ focus: 50, rest: 10 }, { focus: 90, rest: 30 }];
-const LAST_MODE_KEY = 'excelsior:dw-last'; // 'free' | '50/10' | '90/30'
-function lastMode(): string {
+type Pomodoro = { focus: number; rest: number };
+const MODES: { id: string; title: string; sub: string; pomodoro?: Pomodoro }[] = [
+  { id: 'free', title: 'Libre', sub: 'Paras cuando quieras' },
+  { id: '50/10', title: '50 min', sub: 'y 10 de descanso', pomodoro: { focus: 50, rest: 10 } },
+  { id: '90/30', title: '90 min', sub: 'y 30 de descanso', pomodoro: { focus: 90, rest: 30 } },
+];
+const LAST_MODE_KEY = 'excelsior:dw-last';
+/** El último modo usado (sesión libre si aún no hay ninguno). */
+function lastMode() {
   try {
-    const v = localStorage.getItem(LAST_MODE_KEY);
-    return v === '50/10' || v === '90/30' ? v : 'free';
+    return MODES.find((m) => m.id === localStorage.getItem(LAST_MODE_KEY)) ?? MODES[0];
   } catch {
-    return 'free';
+    return MODES[0];
   }
 }
 
@@ -109,21 +113,6 @@ export function DeepWork({ game, preselect, presetIntent = '', autoStart = false
   const [intent, setIntent] = useState(presetIntent);
   const [mini, setMini] = useState(false);
   const [adjusting, setAdjusting] = useState(false);
-  const [pomo, setPomo] = useState(() => {
-    try {
-      return localStorage.getItem(POMO_KEY) === '90' ? 1 : 0;
-    } catch {
-      return 0;
-    }
-  });
-  function pickPomo(i: number) {
-    setPomo(i);
-    try {
-      localStorage.setItem(POMO_KEY, String(POMODOROS[i].focus));
-    } catch {
-      /* ignorado */
-    }
-  }
   const today = dayKey(now);
   const sessionsToday = state.sessions.filter((x) => dayKey(x.endedAt) === today).reverse();
   const timer = state.activeTimer;
@@ -151,8 +140,7 @@ export function DeepWork({ game, preselect, presetIntent = '', autoStart = false
     if (!autoStart || autoStarted.current) return;
     autoStarted.current = true;
     if (state.activeTimer) { clearPreselect(); return; }
-    const m = lastMode();
-    start(POMODOROS.find((p) => `${p.focus}/${p.rest}` === m));
+    start(lastMode().pomodoro);
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   function stop() {
@@ -303,7 +291,7 @@ export function DeepWork({ game, preselect, presetIntent = '', autoStart = false
     : result;
 
   return (
-    <div className="screen dw-screen">
+    <div className="screen dw-screen foco foco-home">
       {asking && !game.levelUp && <RateDialog game={game} id={asking} onClose={() => setAsking(null)} />}
       <div className="with-info">
         <h1 className="screen-title">Deep Work</h1>
@@ -313,7 +301,7 @@ export function DeepWork({ game, preselect, presetIntent = '', autoStart = false
         </InfoTip>
       </div>
 
-      <OnTimePanel game={game} now={now} startLabel="Empezar" start={(label) => { const m = lastMode(); start(POMODOROS.find((p) => `${p.focus}/${p.rest}` === m), label); }} />
+      <OnTimePanel game={game} now={now} startLabel="Empezar" start={(label) => start(lastMode().pomodoro, label)} />
 
       {result && shown && (
         <section className="panel result" aria-live="polite">
@@ -321,12 +309,12 @@ export function DeepWork({ game, preselect, presetIntent = '', autoStart = false
             <>
               <p className="eyebrow">Sesión registrada</p>
               <h2>{formatMinutes(shown.minutes)} de foco · +{shown.xp} XP</h2>
-              <div className="focus-stats left">
-                <div className={shown.focusPct >= 80 ? 'good' : shown.focusPct >= 60 ? 'mid' : 'bad'}><span className="mono">{shown.focusPct} %</span><span>Foco real</span></div>
-                <div><span className="mono">{formatMinutes(shown.breakMinutes)}</span><span>Descanso</span></div>
-                <div><span className="mono">{formatMinutes(shown.distractionMinutes)}</span><span>Distracción{shown.distractions ? ` ×${shown.distractions}` : ''}</span></div>
-              </div>
-              <p className="now-sub">{result.label}</p>
+              <p className="foco-run-facts">
+                <span>{result.label}</span>
+                <span className={focusTone(shown.focusPct)}>Foco real <b>{shown.focusPct} %</b></span>
+                {shown.breakMinutes > 0 && <span>Descanso <b>{formatMinutes(shown.breakMinutes)}</b></span>}
+                {shown.distractionMinutes > 0 && <span>Distracción <b>{formatMinutes(shown.distractionMinutes)}</b></span>}
+              </p>
               {result.id && asking !== result.id && <SessionRating key={result.id} game={game} id={result.id} />}
               {result.id && (editing === result.id
                 ? <SessionEdit game={game} id={result.id} onDone={() => setEditing(null)} />
@@ -345,41 +333,33 @@ export function DeepWork({ game, preselect, presetIntent = '', autoStart = false
         </section>
       )}
 
-      {linkedQuest && (
-        <p className="linked">Para la misión <strong>{linkedQuest.title}</strong> <button className="link" onClick={() => setQuestId(null)}>Desvincular</button></p>
-      )}
+      <div className="foco-what">
+        {linkedQuest ? (
+          <>
+            <span className="foco-what-label">Para la misión <button className="link" onClick={() => setQuestId(null)}>Desvincular</button></span>
+            <strong className="foco-what-quest">{linkedQuest.title}</strong>
+          </>
+        ) : (
+          <>
+            <label className="foco-what-label" htmlFor="dw-intent">¿Qué vas a hacer?</label>
+            <input id="dw-intent" value={intent} onChange={(e) => setIntent(e.target.value)} maxLength={80} placeholder="Ej. Ejercicios de derivadas" autoComplete="off" />
+          </>
+        )}
+      </div>
 
-      {!linkedQuest && (
-        <label className="dw-intent">
-          <span>¿Qué vas a hacer en esta sesión? <span className="muted">(opcional)</span></span>
-          <input id="dw-intent" value={intent} onChange={(e) => setIntent(e.target.value)} maxLength={80} placeholder="Ej. Ejercicios de derivadas, leer el tema 4…" />
-        </label>
-      )}
-
-      <div className="modes" data-tour="modes">
-        <button className="mode-card" onClick={() => start()}>
-          <span className="mode-icon" aria-hidden="true"><Icon name="timer" /></span>
-          <span className="mode-title">Sesión libre</span>
-          <span className="mode-sub">Cronómetro. Paras cuando quieras.</span>
-          <span className={last === 'free' ? 'primary wide' : 'secondary wide'}><Icon name="play" /> Empezar</span>
-        </button>
-        <div className="mode-card as-div">
-          <span className="mode-icon" aria-hidden="true"><Icon name="repeat" /></span>
-          <span className="mode-title">Pomodoro</span>
-          <div className="segmented" role="radiogroup" aria-label="Pomodoro: foco y descanso">
-            {POMODOROS.map((p, i) => (
-              <button key={p.focus} role="radio" aria-checked={pomo === i} className={pomo === i ? 'seg on' : 'seg'} onClick={() => pickPomo(i)}>
-                {p.focus} / {p.rest}
-              </button>
-            ))}
-          </div>
-          <span className="mode-sub">Bloques largos para entrar en flow: {POMODOROS[pomo].focus} min de foco y {POMODOROS[pomo].rest} de descanso.</span>
-          <button className={last === 'free' ? 'secondary wide' : 'primary wide'} onClick={() => start(POMODOROS[pomo])}><Icon name="play" /> Empezar Pomodoro</button>
-        </div>
+      <div className="foco-modes" data-tour="modes">
+        {MODES.map((m) => (
+          <button key={m.id} type="button" data-mode-id={m.id} className={m.id === last.id ? 'foco-mode last' : 'foco-mode'} onClick={() => start(m.pomodoro)}
+            aria-label={m.pomodoro ? `Empezar Pomodoro: ${m.pomodoro.focus} de foco y ${m.pomodoro.rest} de descanso` : 'Empezar sesión libre'}>
+            <span className="foco-mode-t">{m.title}</span>
+            <span className="foco-mode-s">{m.sub}</span>
+            <span className="foco-mode-go"><Icon name="play" /> Empezar</span>
+          </button>
+        ))}
       </div>
       <AmbientPanel />
 
-      <section className="panel">
+      <section className="panel foco-day">
         <header className="panel-head"><h3>Sesiones de hoy</h3><span className="count mono">{formatMinutes(deepWorkMinutesOnDay(state, today))}</span></header>
         {week.rated > 0 && <p className="muted small-text">Últimos 7 días: <b className="mono">{formatHours(week.productive)}</b> productivas de {formatHours(week.focus)} valoradas</p>}
         {sessionsToday.length === 0 ? <p className="empty">Todavía ninguna.</p> : (
@@ -387,7 +367,7 @@ export function DeepWork({ game, preselect, presetIntent = '', autoStart = false
             {sessionsToday.map((x) => (
               <li key={x.id} className={editing === x.id || rating === x.id ? 'session-row editing' : 'row-between session-row'}>
                 <span>{x.label}</span>
-                <span className="mono muted">
+                <span className="muted foco-session-m">
                   {new Date(x.startedAt).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' })} · {formatMinutes(x.minutes)}
                   {x.focusPct !== undefined && ` · ${x.focusPct} % foco`}
                   {x.rating && ` · ${formatHours(sessionProductivity(x)!)} prod.`}

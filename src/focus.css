@@ -1,12 +1,12 @@
-/* Sesión de Deep Work en marcha. Se carga antes que styles.css: todo va bajo .foco para ganar en especificidad. */
-.foco .ring :is(.ring-track, .ring-fill) { stroke-width: 9; }
+/* Panel Foco. Se carga antes que styles.css: todo va bajo .foco para ganar en especificidad. */
+.foco .ring :is(.ring-track, .ring-fill) { stroke-width: 6; }
 .foco .dial-tick { stroke: var(--muted); stroke-width: 1; opacity: 0.35; }
 .foco .dial-tick.major { stroke-width: 1.8; opacity: 0.7; }
 .foco .ring-center { justify-items: center; text-align: center; }
 .foco.focus-screen { gap: 18px; }
 .foco .foco-run-head { display: grid; gap: 4px; justify-items: center; }
-.foco.focus-screen .ring { width: min(360px, 82vw, 52vh); min-width: 230px; }
-.foco.focus-screen .ring-time { font-size: clamp(44px, 13vw, 66px); line-height: 1.1; }
+.foco.focus-screen .ring { width: min(420px, 86vw, 56vh); min-width: 230px; }
+.foco.focus-screen .ring-time { font-family: inherit; font-size: clamp(56px, 17vw, 86px); font-weight: 300; line-height: 1; letter-spacing: -0.02em; }
 .foco .pomo-dots { margin-top: 6px; gap: 6px; }
 .foco .pomo-dots i { width: 9px; height: 9px; }
 .foco .focus-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; width: min(440px, 100%); }
@@ -21,4 +21,65 @@
 :root .foco .foco-tools .ghost.ghost { background: none; box-shadow: none; min-height: 36px; padding: 4px 10px; border-color: transparent; color: var(--muted); font-size: 14px; font-weight: 500; }
 :root .foco .foco-tools .ghost.ghost:hover { color: var(--fg); border-color: var(--line-strong); }
 :root .foco .foco-tools .ghost.danger.ghost:hover { color: var(--danger); }
-.foco .foco-tools .mini-open { position: static; opacity: 1; }
+
+/* ---------- Ligero: sin cajas dentro de cajas. Solo los tres modos tienen superficie. ---------- */
+.foco.foco-home { gap: 26px; }
+:root[data-mode] .foco .panel:is(.ambient, .foco-day, .academy-today) { background: none; border: 0; border-radius: 0; box-shadow: none; padding: 0; }
+.foco .mono { font-family: inherit; }
+.foco :is(.mono, .foco-mode, .foco-session-m, .foco-run-facts) { font-variant-numeric: lining-nums tabular-nums; }
+.foco .foco-what { display: grid; gap: 2px; }
+.foco .foco-what-label { display: flex; gap: 10px; align-items: baseline; color: var(--muted); font-size: 15px; }
+:root .foco .foco-what input, .foco .foco-what-quest { font-family: var(--display); font-size: 34px; font-weight: 700; line-height: 1.25; }
+:root .foco .foco-what input { width: 100%; padding: 4px 0 10px; border: 0; border-bottom: 1px solid var(--line-strong); border-radius: 0; background: none; box-shadow: none; outline: none; transition: border-color 0.2s ease; }
+:root .foco .foco-what input::placeholder { color: var(--muted); opacity: 0.45; }
+:root .foco .foco-what input:focus { border-image: var(--grad) 1; }
+.foco .foco-what-quest { overflow-wrap: anywhere; }
+
+.foco .foco-modes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+.foco .foco-mode { display: grid; justify-items: start; gap: 2px; padding: 24px 24px 20px; text-align: left; color: var(--fg); border: 1px solid transparent; border-radius: 22px; background: color-mix(in srgb, var(--fg) 7%, transparent); transition: background 0.2s ease, border-color 0.2s ease, transform 0.2s ease; }
+.foco .foco-mode:hover { background: color-mix(in srgb, var(--c2) 14%, transparent); transform: translateY(-2px); }
+.foco .foco-mode:focus-visible { outline: 2px solid var(--c2); outline-offset: 2px; }
+.foco .foco-mode-t { font-size: 40px; font-weight: 300; line-height: 1.1; letter-spacing: -0.02em; white-space: nowrap; }
+.foco .foco-mode-s { color: var(--muted); font-size: 15px; }
+.foco .foco-mode-go { display: inline-flex; align-items: center; gap: 7px; margin-top: 22px; font-size: 16px; font-weight: 700; color: var(--muted); transition: color 0.2s ease; }
+.foco .foco-mode:hover .foco-mode-go { color: var(--fg); }
+/* El último modo usado es el único con color: es el que arranca Hoy. */
+.foco .foco-mode.last { background: linear-gradient(135deg, color-mix(in srgb, var(--c1) 26%, transparent), color-mix(in srgb, var(--c3) 30%, transparent)); }
+.foco .foco-mode.last .foco-mode-go { padding: 9px 18px; margin: 13px 0 -2px; border-radius: 99px; background: var(--grad); color: #fff; }
+
+/* El bloque del calendario acompaña; el botón con color es el del modo. */
+:root[data-mode] .foco .academy-today button { background: none; border-color: transparent; box-shadow: none; color: var(--muted); font-size: 14px; font-weight: 600; min-height: 34px; padding: 4px 10px; }
+:root[data-mode] .foco .academy-today button.primary { color: var(--fg); border: 1px solid var(--line-strong); border-radius: 99px; padding-inline: 16px; }
+:root[data-mode] .foco .academy-today button:hover { color: var(--fg); background: color-mix(in srgb, var(--c2) 16%, transparent); }
+.foco .academy-today-txt { font-size: 15px; }
+:root[data-mode] .foco .result { border: 0; border-radius: 22px; box-shadow: none; padding: 20px 24px; background: color-mix(in srgb, var(--ok) 10%, transparent); }
+
+.foco .ambient { max-width: none; align-self: stretch; }
+.foco .ambient .chip-btn { border-color: transparent; background: none; color: var(--muted); padding: 6px 12px; }
+.foco .ambient .chip-btn:hover { color: var(--fg); background: color-mix(in srgb, var(--fg) 6%, transparent); }
+.foco .ambient .chip-btn.on { color: var(--fg); border-color: transparent; background: color-mix(in srgb, var(--c2) 22%, transparent); }
+.foco .ambient .ambient-row { gap: 4px; margin-inline: -12px 0; }
+.foco .ambient-vol { margin-left: auto; color: var(--muted); }
+.foco .ambient .ambient-more { margin-top: -4px; }
+:root[data-mode] .foco .panel-head h3 { font-size: 15px; font-weight: 500; color: var(--muted); }
+.foco .foco-day .count { font-size: 15px; color: var(--fg); }
+.foco .foco-session-m { font-size: 14px; }
+
+.foco .focus-actions.focus-actions > button { border-radius: 99px; }
+.foco.focus-screen .ambient { width: min(700px, 100%); align-self: center; margin-top: 6px; }
+.foco.focus-screen .ambient .panel-head { justify-content: center; }
+.foco.focus-screen .ambient .ambient-row { justify-content: center; margin-inline: 0; }
+.foco.focus-screen .ambient-more { text-align: center; }
+.foco.focus-screen .ambient-vol { margin-inline: auto; }
+
+@media (max-width: 640px) {
+  .foco.foco-home { gap: 22px; }
+  :root .foco .foco-what input, .foco .foco-what-quest { font-size: 26px; }
+  .foco .foco-modes { grid-template-columns: minmax(0, 1fr); gap: 10px; }
+  .foco .foco-mode { grid-template-columns: minmax(0, 1fr) auto; align-items: center; padding: 14px 18px; border-radius: 18px; }
+  .foco .foco-mode-t { font-size: 30px; }
+  .foco .foco-mode-s { grid-row: 2; }
+  .foco .foco-mode .foco-mode-go.foco-mode-go { grid-column: 2; grid-row: 1 / span 2; margin: 0; }
+  .foco .ambient-vol { margin-left: 12px; }
+}
+:root[data-mode='light'] .foco .foco-mode:not(.last, :hover) { background: #fff; }
