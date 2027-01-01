@@ -206,7 +206,7 @@ await page.evaluate(() => { location.hash = '#deepwork'; });
 await page.click('[data-testid="tab-focus"], .deep-tabs-row button:has-text("Foco")').catch(() => {});
 await page.waitForTimeout(500);
 await page.fill('#dw-intent', 'Ejercicios de derivadas');
-await page.click('[data-mode-id="free"]');
+await page.click('button.mode-card:has-text("Sesión libre")');
 await page.waitForTimeout(500);
 check(!(await page.isVisible('button:has-text("Me distraje")')), 'sin «Me distraje» durante la sesión');
 await page.clock.fastForward('52:00');
