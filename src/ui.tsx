@@ -260,6 +260,7 @@ export function QuestItem({
 const TYPES: QuestType[] = ['main', 'daily', 'side'];
 
 /** Crea la misión y, si ya tenías otra pendiente con el mismo nombre, lo dice (sin impedirlo). */
+type At = Pick<SmartAdd, 'time' | 'end'>;
 type ToldGame = Pick<Game, 'state' | 'act' | 'toast'>;
 
 /** Aviso «Hecha · Deshacer» después de completar una misión. */
@@ -277,7 +278,7 @@ export function SmartChips({ smart, onOff }: { smart: SmartAdd; onOff: (p: Smart
     <p className="smart-chips" aria-live="polite">
       <b>{smart.title}</b>
       {smart.day && chip('day', 'nav-habitos', dayWords(smart.day))}
-      {smart.time && chip('time', 'clock', smart.time)}
+      {smart.time && chip('time', 'clock', smart.end ? `${smart.time}–${smart.end}` : smart.time)}
       {smart.impact && chip('impact', 'flag', 'Impacto alto')}
     </p>
   );
@@ -298,7 +299,7 @@ export function QuickCapture({ game }: { game: ToldGame }) {
     <form className="capture" onSubmit={(e) => {
       e.preventDefault();
       if (!title.trim()) return;
-      addQuestTold(game, smart.title, 'daily', { deadline: smart.day, impact: smart.impact }, smart.time);
+      addQuestTold(game, smart.title, 'daily', { deadline: smart.day, impact: smart.impact }, smart);
       setTitle('');
     }}>
       <input id="capture" value={title} onChange={(e) => setTitle(e.target.value)} maxLength={100} placeholder="+ Apuntar una misión: pan mañana a las 18" aria-label="Apuntar una misión" />
@@ -311,14 +312,15 @@ export function QuickCapture({ game }: { game: ToldGame }) {
 export function addQuestTold(
   game: ToldGame,
   title: string, type: QuestType, opts?: Parameters<typeof addQuest>[4],
-  /** Con hora, además se pone un bloque de media hora en el calendario. */
-  time?: string,
+  /** Con hora, además se pone un bloque en el calendario (de media hora si no dices el final). */
+  at?: At,
 ) {
+  const time = at?.time;
   const twin = game.state.quests.find((q) => !q.completedAt && sameName(q.title, title));
   const day = opts?.deadline;
   game.act((s) => {
     const next = addQuest(s, title, type, Date.now(), opts), q = next.quests[next.quests.length - 1];
-    return time && day && next !== s ? addBlockFor(next, { kind: 'quest', id: q.id }, q.title, { day, time, end: blockEndFor(time) }, Date.now()) : next;
+    return time && day && next !== s ? addBlockFor(next, { kind: 'quest', id: q.id }, q.title, { day, time, end: at?.end ?? blockEndFor(time) }, Date.now()) : next;
   });
   if (time && day) game.toast(`${dayWords(day)} a las ${time}: también está en tu calendario.`, 'info', 4000);
   if (twin) game.toast(`Ya tenías «${twin.title}» pendiente: ahora hay dos.`, 'info', 4500);
@@ -326,7 +328,7 @@ export function addQuestTold(
 
 export function QuickAddQuest({
   onAdd, autoFocus = false, fixedDeadline, compact = false,
-}: { onAdd: (title: string, type: QuestType, custom: CustomValue & { deadline?: string; repeat?: number[]; impact?: Impact }, time?: string) => void; autoFocus?: boolean; fixedDeadline?: string; compact?: boolean }) {
+}: { onAdd: (title: string, type: QuestType, custom: CustomValue & { deadline?: string; repeat?: number[]; impact?: Impact }, at?: At) => void; autoFocus?: boolean; fixedDeadline?: string; compact?: boolean }) {
   const { title, smart, off, setTitle } = useSmartTitle(!!fixedDeadline);
   const [deadline, setDeadline] = useState('');
   const [repeat, setRepeat] = useState<number[] | null>(null);
@@ -342,7 +344,7 @@ export function QuickAddQuest({
     e.preventDefault();
     if (!title.trim()) return;
     const day = fixedDeadline ?? (deadline || smart.day);
-    onAdd(smart.title, type, { xp: custom.xp, deadline: day, repeat: repeat ?? undefined, impact: TYPE_IMPACT[type] }, smart.time);
+    onAdd(smart.title, type, { xp: custom.xp, deadline: day, repeat: repeat ?? undefined, impact: TYPE_IMPACT[type] }, smart);
     setTitle('');
     setType(null);
     setDeadline('');
@@ -365,7 +367,7 @@ export function QuickAddQuest({
       />
       {compact && <button type="submit" className="primary" disabled={!title.trim()}><Icon name="plus" /> Crear</button>}
       </div>
-      <SmartChips smart={{ ...smart, day: fixedDeadline ? undefined : deadline || smart.day }} onOff={(p) => { if (p === 'day') setDeadline(''); off(p); }} />
+      <SmartChips smart={{ ...smart, day: fixedDeadline ? undefined : deadline || smart.day, impact: picked ? undefined : smart.impact }} onOff={(p) => { if (p === 'day') setDeadline(''); off(p); }} />
       {(!compact || title.trim()) && <div className="quick-add-row">
         <div className="segmented" role="radiogroup" aria-label="Impacto de la misión" title="¿Cuánto te acerca a lo que de verdad quieres?">
           {TYPES.map((t) => (

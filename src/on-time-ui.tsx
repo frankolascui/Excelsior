@@ -13,7 +13,7 @@ export function OnTimePanel({ game, now, start, startLabel = 'Empezar 5 min', qu
   const blocks = checkBlocks(state, dayKey(now), now);
   const week = onTimeWeek(state, now);
   const pick = currentBlock(blocks, now);
-  if (quiet && !pick) return null;
+  if (quiet && !pick && !adjust) return null;
   const note = blocks.length === 0 ? 'Sin bloques hoy.'
     : !pick ? 'Bloques de hoy hechos.'
     : pick.status === 'now' ? 'Toca ahora.'

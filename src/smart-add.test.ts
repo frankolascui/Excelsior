@@ -18,11 +18,21 @@ describe('apuntar una misión en una línea', () => {
     ['Cine a las 8 de la tarde', { title: 'Cine', day: '2027-01-02', time: '20:00' }],
     ['Merendar a las 5', { title: 'Merendar', day: '2027-01-02', time: '17:00' }],
     ['mañana, llamar al banco!', { title: 'llamar al banco', day: '2027-01-03', impact: 'alto' }],
+    ['Examen el martes 12 de enero', { title: 'Examen', day: '2027-01-12' }],
+    ['Dentista el martes 12 a las 10', { title: 'Dentista', day: '2027-01-12', time: '10:00' }],
+    ['Mudanza lunes 18', { title: 'Mudanza', day: '2027-01-18' }],
+    ['Comprar el lunes 3 cuadernos', { title: 'Comprar 3 cuadernos', day: '2027-01-04' }],
+    ['Clase de 18:00 a 20:00', { title: 'Clase', day: '2027-01-02', time: '18:00', end: '20:00' }],
+    ['Estudiar de 16:00 a 18:30 mañana', { title: 'Estudiar', day: '2027-01-03', time: '16:00', end: '18:30' }],
+    ['Cine el sábado a las 8 y media de la tarde', { title: 'Cine', day: '2027-01-09', time: '20:30' }],
+    ['Comer a las 2 menos cuarto', { title: 'Comer', day: '2027-01-02', time: '13:45' }],
+    ['Cena a las 9 el viernes por la noche', { title: 'Cena', day: '2027-01-08', time: '21:00' }],
+    ['Cenar a las 21 con Ana', { title: 'Cenar con Ana', day: '2027-01-02', time: '21:00' }],
     ['Enviar MAÑANA el informe', { title: 'Enviar el informe', day: '2027-01-03' }],
   ])('%s', (text, want) => expect(p(text)).toEqual(want));
 
   it.each([
-    'Terminar el tema 3', 'Leer 20 páginas', 'Repasar la clase del viernes', 'Rutina de la mañana', 'Ordenar esta mañana', 'Subir el 15 % de peso',
+    'Llamar a las 2 abuelas', 'Cena a las 12 de la noche', '¡Ir al gym!', 'Llamar a Domingo', 'Gimnasio lunes y jueves', 'Gimnasio lunes, miércoles y viernes', 'Trabajar de lunes a viernes', 'Terminar el tema 3', 'Leer 20 páginas', 'Repasar la clase del viernes', 'Rutina de la mañana', 'Ordenar esta mañana', 'Subir el 15 % de peso',
     'Ver los lunes al sol', 'Reunión importante con Ana', 'Leer el capítulo 2.3', 'Hacer 3x10 dominadas', 'Quedar a las 25', 'mañana', 'Entregar el 31 de febrero', 'Preparar lunes-viernes',
   ])('no toca «%s»', (text) => expect(p(text)).toEqual({ title: text }));
 
