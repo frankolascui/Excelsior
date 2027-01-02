@@ -7,12 +7,13 @@ import { AdjustToday } from './adjust-today';
 import { dayKey } from './game';
 import { Icon } from './icons';
 
-export function OnTimePanel({ game, now, start, startLabel = 'Empezar 5 min' }: { game: Game; now: number; start: (label: string) => void; startLabel?: string }) {
+export function OnTimePanel({ game, now, start, startLabel = 'Empezar 5 min', quiet = false }: { game: Game; now: number; start: (label: string) => void; startLabel?: string; /** Hoy: sin ningún bloque pendiente no sale («Ajustar hoy» va en la tarjeta de la misión, con AdjustLink). */ quiet?: boolean }) {
   const { state } = game;
   const [adjust, setAdjust] = useState(false);
   const blocks = checkBlocks(state, dayKey(now), now);
   const week = onTimeWeek(state, now);
   const pick = currentBlock(blocks, now);
+  if (quiet && !pick) return null;
   const note = blocks.length === 0 ? 'Sin bloques hoy.'
     : !pick ? 'Bloques de hoy hechos.'
     : pick.status === 'now' ? 'Toca ahora.'
@@ -35,5 +36,17 @@ export function OnTimePanel({ game, now, start, startLabel = 'Empezar 5 min' }: 
       </div>
       {adjust && <AdjustToday game={game} now={now} start={start} onClose={() => setAdjust(false)} />}
     </section>
+  );
+}
+
+/** Hoy sin bloques pendientes: «Ajustar hoy» queda como enlace en la tarjeta de la misión. */
+export function AdjustLink({ game, now, start }: { game: Game; now: number; start: (label: string) => void }) {
+  const [open, setOpen] = useState(false);
+  if (!open && currentBlock(checkBlocks(game.state, dayKey(now), now), now)) return null; // ya está en «A su hora»
+  return (
+    <>
+      <button type="button" className="link" onClick={() => setOpen(true)}>Ajustar hoy</button>
+      {open && <AdjustToday game={game} now={now} start={start} onClose={() => setOpen(false)} />}
+    </>
   );
 }

@@ -8,6 +8,7 @@ import { kingdomName } from './kingdoms';
 import { pathLabel } from './tree';
 import { nextLeafOf } from './tree-actions';
 import { Icon } from './icons';
+import { toldDone } from './ui';
 import { QuestScroll } from './board-scroll';
 import './board.css';
 import { useBackClose } from './back';
@@ -131,6 +132,7 @@ export function QuestBoard({ game, roots, now, focusQuest, capNote, questOpts, r
                     // con submisiones pendientes no se cierra: se abre para verlas en vez de no hacer nada
                     if (c.subs > 0) { setOpen(c.quest.id); toast('Primero cierra sus submisiones.', 'info'); return; }
                     act((st) => completeQuest(st, (c.step ?? c.quest).id, Date.now()), capNote, questOpts(c.step ?? c.quest));
+                    toldDone(game, c.step ?? c.quest);
                   }}
                   onStart={() => focusQuest(c.step ?? nextLeafOf(state, c.quest, now))}
                 />

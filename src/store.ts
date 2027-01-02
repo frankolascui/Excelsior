@@ -79,6 +79,8 @@ export interface Toast {
   id: number;
   text: string;
   tone: 'xp' | 'info' | 'level';
+  /** Botón del aviso («Deshacer»). Al pulsarlo, el aviso se cierra. */
+  action?: { label: string; run: () => void };
 }
 
 export function useGame() {
@@ -93,10 +95,12 @@ export function useGame() {
   const [achieved, setAchieved] = useState<AchievementDef[]>([]);
   const dismissAchievement = useCallback(() => setAchieved([]), []);
 
-  const toast = useCallback((text: string, tone: Toast['tone'] = 'xp', ms = 2600) => {
+  const toast = useCallback((text: string, tone: Toast['tone'] = 'xp', ms = 2600, action?: Toast['action']) => {
     const id = Date.now() + Math.random();
-    setToasts((t) => [...t, { id, text, tone }]);
-    setTimeout(() => setToasts((t) => t.filter((x) => x.id !== id)), ms);
+    const close = () => setToasts((t) => t.filter((x) => x.id !== id));
+    // Solo queda un «Deshacer» a la vista: el de lo último que hiciste.
+    setToasts((t) => [...(action ? t.filter((x) => !x.action) : t), { id, text, tone, ...(action && { action: { label: action.label, run: () => { close(); action.run(); } } }) }]);
+    setTimeout(close, ms);
   }, []);
 
   useEffect(() => save(state), [state]);

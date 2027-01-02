@@ -207,3 +207,22 @@ html { scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--muted) 2
 }
 .prio-option.on .prio-box { color: #1a0b1f; font-weight: 800; }
 .hero-line .ritual-cta { margin: 4px 4px 4px 0; }
+
+/* Hoy: «Mañana» y «Foco» esperan a que pases por la fila (con ratón o teclado); en táctil se ven siempre, solo el icono. */
+@media (hover: hover) and (min-width: 761px) {
+  .now-rest li .ghost { opacity: 0; transition: opacity .12s; }
+  .now-rest li:is(:hover, :focus-within) .ghost { opacity: 1; }
+}
+/* Apuntar en una línea: lo que se ha entendido, antes de guardar. */
+.capture { flex-wrap: wrap; }
+.capture input { flex: 1 1 180px; }
+.smart-chips { flex-basis: 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0; font-size: 13px; }
+.quick-add .smart-chips { margin-top: 8px; }
+.smart-chips b { overflow-wrap: anywhere; }
+.smart-chip { display: inline-flex; align-items: center; gap: 5px; padding: 2px 2px 2px 9px; border: 1px solid var(--line); border-radius: 99px; background: var(--surface-2); white-space: nowrap; }
+.smart-chip > svg { width: 13px; height: 13px; color: var(--c1); }
+.smart-chip button { display: grid; place-items: center; width: 24px; height: 24px; padding: 0; border: 0; border-radius: 50%; background: none; box-shadow: none; color: var(--muted); cursor: pointer; }
+.smart-chip button:hover { color: var(--fg); }
+.smart-chip button svg { width: 11px; height: 11px; }
+.toast button { margin: -6px -10px -6px 10px; padding: 6px 12px; border: 0; border-radius: 99px; background: none; box-shadow: none; color: var(--c1); font: inherit; font-weight: 700; cursor: pointer; pointer-events: auto; }
+.toast button:hover { text-decoration: underline; }

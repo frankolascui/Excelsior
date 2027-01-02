@@ -28,7 +28,7 @@ import {
 } from './game';
 import {
   addQuestTold, MeasureList, ConfirmButton, deadlineLabel, shortDate, formatMinutes, HabitItem, LevelBar, QuestItem,
-  QuickAddQuest, useHabitFlip, useNow,
+  QuickAddQuest, QuickCapture, toldDone, useHabitFlip, useNow,
 } from './ui';
 import { HeroJournal, ReviewBanner, TimedGoals } from './ritual';
 import { QuestCalendar } from './calendar';
@@ -41,7 +41,8 @@ import { Inventory } from './inventory';
 import { Icon } from './icons';
 import { AcademyPanel, TodayStrip } from './today';
 import { RestCard, RestStart } from './rest-ui';
-import { OnTimePanel } from './on-time-ui';
+import { deepWorkVsBase } from './dw-base';
+import { AdjustLink, OnTimePanel } from './on-time-ui';
 import { SssPanel } from './sss-today-ui';
 import { QuestNode } from './tree-ui';
 import { QuestBoard } from './board-ui';
@@ -166,7 +167,8 @@ export function Dashboard({
   const sssWeek = useSssWeek(now);
   const focus = sssWeek?.focus ?? weekFocus(state, now);
   const change = sssWeek?.change ?? currentChange(state, now);
-  const complete = (q: Quest) => act((st) => completeQuest(st, q.id, Date.now()), CAP_QUEST, questOpts(q));
+  const dw = deepWorkVsBase(state, now);
+  const complete = (q: Quest) => { act((st) => completeQuest(st, q.id, Date.now()), CAP_QUEST, questOpts(q)); toldDone(game, q); };
   // «Pasar a mañana»: sale de Las 3 de hoy y entra en las de mañana (si mañana aún tiene hueco)
   const toTomorrow = (sub: Quest) => {
     const q = state.quests.find((x) => x.id === priorityOf(state, today, sub)) ?? sub;
@@ -204,8 +206,7 @@ export function Dashboard({
     <div className="screen">
       {!fresh && <TodayStrip state={state} now={now} />}
       <ReviewBanner state={state} now={now} guide={guide} />
-      {!fresh && startFocus && <OnTimePanel game={game} now={now} start={startFocus} />}
-      {healthFounded(state) && <SleepClockCard onRecord={() => openSystemHabit('health')} />}
+      {!fresh && startFocus && <OnTimePanel game={game} now={now} start={startFocus} quiet />}
       <section className="now" aria-labelledby="now-h" data-tour="now">
         <div className="now-top">
           <p className="eyebrow" id="now-h">
@@ -258,7 +259,7 @@ export function Dashboard({
               <>
                 <h2>Crea tu primera misión.</h2>
                 <p className="now-sub">Algo concreto que quieras hacer hoy. Una sola línea basta.</p>
-                <QuickAddQuest onAdd={(t, ty, c) => addQuestTold(game, t, ty, c)} />
+                <QuickAddQuest onAdd={(t, ty, c, h) => addQuestTold(game, t, ty, c, h)} />
               </>
             )}
             {s.kind === 'done' && (
@@ -290,19 +291,22 @@ export function Dashboard({
               <div className="now-foot">
                 {prioQs.length === 0 && pending.length > 0 && <button className="link" onClick={() => setPicking(true)}><Icon name="flag" /> Elegir las 3 de hoy</button>}
                 {more > 0 && <button className="link" onClick={() => go('misiones')}>{more} {more === 1 ? 'misión más' : 'misiones más'} <Icon name="arrow-right" /></button>}
-                <QuickCapture onAdd={(t) => addQuestTold(game, t, 'daily')} />
+                {!fresh && startFocus && <AdjustLink game={game} now={now} start={startFocus} />}
+                <QuickCapture game={game} />
               </div>
             )}
             {!fresh && <ArenaOrders state={state} now={now} brief />}
-            {(focus || change) && (
+            {(focus || change || dw) && (
               <div className="now-week">
                 {focus && <p className="top3-change"><Icon name="target" /> Lo importante de la semana: <em>{focus}</em></p>}
                 {change && <p className="top3-change"><Icon name="sparkles" /> Esta semana pruebas: <em>{change}</em></p>}
+                {dw && <p className="top3-change" data-testid="dw-base"><Icon name="hourglass" /> Deep Work esta semana: <em>{formatMinutes(dw.week)} <span className="muted">(tu media, {formatMinutes(dw.base)})</span></em></p>}
               </div>
             )}
           </>
         )}
       </section>
+      {healthFounded(state) && <SleepClockCard onRecord={() => openSystemHabit('health')} />}
       <WeeklyChronicle game={game} guide={guide} now={now} go={go} />
 
       {/* Por orden de uso: hábitos a la izquierda; lo diario a la derecha. Las dos columnas acaban a la misma altura (CSS). */}
@@ -356,17 +360,6 @@ export function Dashboard({
 
       {!fresh && <HeroLine state={state} now={now} onOpen={() => go('personaje')} />}
     </div>
-  );
-}
-
-/** Apuntar una misión en una línea (sin opciones): se completa en Misiones si hace falta. */
-function QuickCapture({ onAdd }: { onAdd: (title: string) => void }) {
-  const [title, setTitle] = useState('');
-  return (
-    <form className="capture" onSubmit={(e) => { e.preventDefault(); if (!title.trim()) return; onAdd(title); setTitle(''); }}>
-      <input id="capture" value={title} onChange={(e) => setTitle(e.target.value)} maxLength={80} placeholder="+ Apuntar una misión" aria-label="Apuntar una misión" />
-      {title.trim() && <button type="submit" className="primary small"><Icon name="plus" /> Añadir</button>}
-    </form>
   );
 }
 
@@ -485,7 +478,7 @@ export function Quests({ game, focusQuest, startFocus }: { game: Game; focusQues
     <div className="screen">
       {title}
       <section className="panel" data-tour="quest-add">
-        <QuickAddQuest autoFocus compact onAdd={(t, ty, c) => addQuestTold(game, t, ty, c)} />
+        <QuickAddQuest autoFocus compact onAdd={(t, ty, c, h) => addQuestTold(game, t, ty, c, h)} />
         <QuestTemplates game={game} />
       </section>
       <CleanupPanel game={game} now={now} />

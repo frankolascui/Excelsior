@@ -11,6 +11,7 @@ import { setQuestImpact } from './priorities';
 import { kingdomName } from './kingdoms';
 import { DatePicker, ImpactPicker } from './pickers';
 import { Icon } from './icons';
+import { toldDone } from './ui';
 
 type Game = ReturnType<typeof useGame>;
 const RANK = { alto: 'A', medio: 'B', bajo: 'C' } as const;
@@ -88,7 +89,7 @@ export function QuestScroll({ game, quest, onClose, focusQuest, capNote, questOp
         <button type="button" className="primary" onClick={() => { onClose(); focusQuest(nextLeafOf(state, quest, Date.now())); }}><Icon name="play" /> Aceptar y empezar</button>
         <button type="button" onClick={() => {
           if (hasOpenChildren(state, quest.id)) { toast('Primero cierra sus submisiones.', 'info'); return; }
-          act((st) => completeQuest(st, quest.id, Date.now()), capNote, questOpts(quest)); onClose();
+          act((st) => completeQuest(st, quest.id, Date.now()), capNote, questOpts(quest)); toldDone(game, quest); onClose();
         }}><Icon name="check" /> Cumplido</button>
         <button type="button" className="link" aria-expanded={showMore} onClick={() => setShowMore(!showMore)}>{showMore ? 'Menos opciones' : 'Más opciones'}</button>
       </div>

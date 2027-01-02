@@ -541,7 +541,8 @@ function arenaOrders(s: GameState, now: number) {
 /** Órdenes de la Arena: en el Tablón, todas; en Hoy, solo la primera. */
 export function ArenaOrders({ state, now, brief = false }: { state: GameState; now: number; brief?: boolean }) {
   if (!isUnlocked(state, 'arena') || restingOn(state, dayKey(now))) return null;
-  const list = arenaOrders(state, now).sort((a, b) => Number(b.urgent) - Number(a.urgent)).slice(0, brief ? 1 : 4);
+  // En Hoy solo sale lo que corre prisa; todo lo demás está en Misiones y en la Arena.
+  const list = arenaOrders(state, now).filter((o) => !brief || o.urgent).sort((a, b) => Number(b.urgent) - Number(a.urgent)).slice(0, brief ? 1 : 4);
   if (!list.length) return null;
   const rows = list.map((o) => (
     <button key={o.id} type="button" className={`arena-order${o.urgent ? ' urgent' : ''}`} onClick={() => goArena(o.view)}>

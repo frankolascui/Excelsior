@@ -375,7 +375,7 @@ export default function App() {
 
       <div className="toasts" aria-live="polite">
         {game.toasts.map((t) => (
-          <div key={t.id} className={`toast toast-${t.tone}`}>{rich(t.text)}</div>
+          <div key={t.id} className={`toast toast-${t.tone}`}>{rich(t.text)}{t.action && <button type="button" onClick={t.action.run}>{t.action.label}</button>}</div>
         ))}
       </div>
 

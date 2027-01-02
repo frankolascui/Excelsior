@@ -228,7 +228,7 @@ export function QuestCalendar({
             {selected >= today && (
               <div className="cal-add">
                 <p className="muted small-text">Nueva misión con fecha límite el {shortDate(selected)}:</p>
-                <QuickAddQuest fixedDeadline={selected} onAdd={(t, ty, c) => addQuestTold(game, t, ty, c)} />
+                <QuickAddQuest fixedDeadline={selected} onAdd={(t, ty, c, h) => addQuestTold(game, t, ty, c, h)} />
               </div>
             )}
             {undated.length > 0 && (
